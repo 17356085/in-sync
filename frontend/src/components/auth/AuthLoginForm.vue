@@ -106,11 +106,20 @@
       </button>
       <button
         v-if="mode === 'phone-password' || mode === 'email-password'"
+        id="auth-login-forgot-password"
         type="button"
         class="hover:underline"
         @click="mode === 'email-password' ? switchMode('email-code') : switchMode('phone-code')"
       >
         验证码登录
+      </button>
+      <button
+        v-if="mode === 'phone-password' || mode === 'email-password'"
+        type="button"
+        class="hover:underline"
+        @click="emit('forgot-password')"
+      >
+        忘记密码？
       </button>
       <button
         v-else
@@ -224,6 +233,7 @@ const emit = defineEmits<{
   success: []
   notify: [message: string]
   'switch-register': []
+  'forgot-password': []
 }>()
 
 const mode = ref<LoginMode>('phone-password')

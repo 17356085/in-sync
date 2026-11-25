@@ -24,7 +24,7 @@ public class AuthService {
         authVerifyService.verify(req.getVerifyToken(), req.getVerifyProvider(), req.getVerifyScene(), "login");
         User user = passwordAuthenticator.authenticate(req.getEmail(), req.getPhone(), req.getPassword());
 
-        String token = jwtTokenProvider.generateToken(user.getId(), user.getUsername());
+        String token = jwtTokenProvider.generateToken(user.getId(), user.getUsername(), user.getAuthVersion());
         UserDto dto = new UserDto();
         dto.setId(user.getId());
         dto.setUsername(user.getUsername());

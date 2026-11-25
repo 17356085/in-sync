@@ -1,10 +1,12 @@
 package com.example.demo.auth;
 
+import com.example.demo.user.repo.UserRepository;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
+import java.util.Optional;
 import javax.crypto.SecretKey;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -12,6 +14,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class JwtTokenProviderTest {
 
@@ -21,10 +25,13 @@ class JwtTokenProviderTest {
 
     private JwtTokenProvider provider;
     private SecretKey signingKey;
+    private UserRepository userRepository;
 
     @BeforeEach
     void setUp() {
-        provider = new JwtTokenProvider();
+        userRepository = mock(UserRepository.class);
+        when(userRepository.findAuthVersionById(42L)).thenReturn(Optional.of(0L));
+        provider = new JwtTokenProvider(userRepository);
         ReflectionTestUtils.setField(provider, "secret", SECRET);
         ReflectionTestUtils.setField(provider, "issuer", ISSUER);
         ReflectionTestUtils.setField(provider, "ttlMinutes", 60L);
@@ -46,6 +53,44 @@ class JwtTokenProviderTest {
         String token = provider.generateToken(42L, "alice");
 
         assertThat(provider.getUserIdFromToken(token)).isEqualTo(42L);
+    }
+
+    @Test
+    void preexisting_token_without_auth_version_is_accepted_for_version_zero_account() {
+        String token = signedToken("42", ISSUER, Date.from(Instant.now().plusSeconds(60)), signingKey);
+
+        assertThat(provider.getUserIdFromToken(token)).isEqualTo(42L);
+    }
+
+    @Test
+    void token_with_matching_auth_version_is_accepted() {
+        String token = provider.generateToken(42L, "alice", 0L);
+
+        assertThat(provider.getUserIdFromToken(token)).isEqualTo(42L);
+    }
+
+    @Test
+    void token_with_mismatched_auth_version_is_rejected() {
+        when(userRepository.findAuthVersionById(42L)).thenReturn(Optional.of(1L));
+        String token = provider.generateToken(42L, "alice", 0L);
+
+        assertThat(provider.getUserIdFromToken(token)).isNull();
+    }
+
+    @Test
+    void token_for_missing_user_is_rejected() {
+        when(userRepository.findAuthVersionById(42L)).thenReturn(Optional.empty());
+        String token = provider.generateToken(42L, "alice", 0L);
+
+        assertThat(provider.getUserIdFromToken(token)).isNull();
+    }
+
+    @Test
+    void preexisting_token_is_rejected_for_nonzero_account_version() {
+        when(userRepository.findAuthVersionById(42L)).thenReturn(Optional.of(1L));
+        String token = signedToken("42", ISSUER, Date.from(Instant.now().plusSeconds(60)), signingKey);
+
+        assertThat(provider.getUserIdFromToken(token)).isNull();
     }
 
     @Test

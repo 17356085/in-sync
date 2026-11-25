@@ -41,6 +41,15 @@ spring:
     multipart:
       max-file-size: 10MB
       max-request-size: 12MB
+  mail:
+    properties:
+      "[mail.smtp.connectiontimeout]": 3000
+      "[mail.smtp.timeout]": 5000
+      "[mail.smtp.writetimeout]": 5000
+      "[mail.smtp.auth]": ${SMTP_AUTH:false}
+      "[mail.smtp.starttls.enable]": ${SMTP_STARTTLS:true}
+      "[mail.smtp.starttls.required]": ${SMTP_STARTTLS:true}
+      "[mail.smtp.ssl.checkserveridentity]": true
   rabbitmq:
     connection-timeout: ${RABBITMQ_CONNECTION_TIMEOUT:5s}
     publisher-confirm-type: correlated
@@ -70,6 +79,8 @@ management:
       export:
         enabled: false
   health:
+    mail:
+      enabled: false
     rabbit:
       enabled: ${app.rabbit.enabled:false}
 
@@ -111,6 +122,8 @@ app:
     rate-limit:
       fail-closed: ${APP_AI_RATE_LIMIT_FAIL_CLOSED:true}
   auth:
+    recovery:
+      mail-from: ${ACCOUNT_RECOVERY_MAIL_FROM:}
     verify:
       # off: 不校验；mock: 校验 mock 票据；turnstile: 调用 Cloudflare Turnstile siteverify
       mode: ${APP_AUTH_VERIFY_MODE:turnstile}

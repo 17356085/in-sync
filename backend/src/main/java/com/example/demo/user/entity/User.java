@@ -33,6 +33,9 @@ public class User {
     @Column(name = "password_hash", nullable = false, length = 255)
     private String passwordHash;
 
+    @Column(name = "auth_version", nullable = false)
+    private long authVersion = 0L;
+
     @Column(name = "email_verified", nullable = false)
     private boolean emailVerified = false;
 
@@ -56,6 +59,9 @@ public class User {
 
     public String getPasswordHash() { return passwordHash; }
     public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
+
+    public long getAuthVersion() { return authVersion; }
+    public void rotateAuthVersion() { authVersion++; }
 
     public boolean isEmailVerified() { return emailVerified; }
     public void setEmailVerified(boolean emailVerified) { this.emailVerified = emailVerified; }

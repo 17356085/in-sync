@@ -8,6 +8,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import java.io.IOException;
 import java.util.Collections;
@@ -17,9 +18,12 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final JwtTokenService jwtTokenService;
+    private final SessionAuthorityClient sessionAuthority;
 
-    public JwtAuthenticationFilter(JwtTokenService jwtTokenService) {
+    @Autowired
+    public JwtAuthenticationFilter(JwtTokenService jwtTokenService, SessionAuthorityClient sessionAuthority) {
         this.jwtTokenService = jwtTokenService;
+        this.sessionAuthority = sessionAuthority;
     }
 
     @Override
@@ -31,9 +35,11 @@ public final class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (SecurityContextHolder.getContext().getAuthentication() == null) {
             String token = extractBearerToken(request);
             if (token != null) {
-                jwtTokenService.findUserId(token).ifPresent(userId ->
+                jwtTokenService.findSession(token)
+                        .filter(session -> sessionAuthority.validate(token, session.userId(), session.expiresAt()))
+                        .ifPresent(session ->
                         SecurityContextHolder.getContext().setAuthentication(
-                                new UsernamePasswordAuthenticationToken(userId, null, Collections.emptyList())
+                                new UsernamePasswordAuthenticationToken(session.userId(), null, Collections.emptyList())
                         )
                 );
             }

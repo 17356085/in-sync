@@ -658,6 +658,18 @@ onBeforeUnmount(() => {
         </div>
       </fieldset>
     </section>
+
+    <section class="space-y-3 border-t border-gray-200 pt-6 dark:border-gray-700">
+      <div>
+        <h2 class="text-base font-semibold">找回邮箱</h2>
+        <p class="ui-muted mt-1 text-sm">验证当前保存的邮箱后，它才能用于找回密码。</p>
+      </div>
+      <div>
+        <router-link id="settings-account-recovery-email" to="/settings/recovery-email" class="ui-button">
+          验证找回邮箱
+        </router-link>
+      </div>
+    </section>
   </div>
 </template>
 

@@ -73,6 +73,7 @@ if (-not (Test-Path $blueAlbumEnvFile)) {
         'RABBITMQ_MANAGEMENT_PORT=25673',
         'APP_RABBIT_ENABLED=true', 'JWT_ISSUER=MagicAlbum', "JWT_SECRET=$(New-LocalSecret)",
         "INTERNAL_SERVICE_TOKEN=$(New-LocalSecret)",
+        'USER_SESSION_VALIDATION_URL=http://127.0.0.1:8080/api/v1/auth/session',
         'NOTIFICATION_SERVICE_MODE=remote', 'NOTIFICATION_SERVICE_BASE_URL=http://127.0.0.1:8081',
         'APP_AUTH_VERIFY_MODE=off', 'AI_PROVIDER=mock', 'VITE_AUTH_VERIFY_MODE=off',
         'VITE_API_BASE_URL=/api/v1', 'VITE_USE_API_MOCK=false',
@@ -84,6 +85,9 @@ if (-not (Test-Path $blueAlbumEnvFile)) {
 
 $runtimeValues = Read-LocalRuntimeEnvironment -Path $blueAlbumEnvFile
 $runtimeValues = Add-LocalRuntimeCompatibilityDefaults -Values $runtimeValues
+if (-not $runtimeValues.Contains('USER_SESSION_VALIDATION_URL')) {
+    $runtimeValues['USER_SESSION_VALIDATION_URL'] = 'http://127.0.0.1:8080/api/v1/auth/session'
+}
 Assert-LocalRuntimeConfiguration -Values $runtimeValues
 $portConfiguration = Get-LocalPortConfiguration -Values $runtimeValues
 
@@ -119,7 +123,7 @@ foreach ($port in $portsToCheck) {
     }
 }
 
-$isolatedNames = @(Get-LocalEnvironmentNamesToIsolate)
+$isolatedNames = @((Get-LocalEnvironmentNamesToIsolate) + @('USER_SESSION_VALIDATION_URL')) | Select-Object -Unique
 $environmentNames = @($isolatedNames + @($runtimeValues.Keys) + @('JAVA_HOME', 'Path')) | Select-Object -Unique
 $environmentSnapshot = Get-LocalEnvironmentSnapshot -Names $environmentNames
 $started = [System.Collections.Generic.List[object]]::new()

@@ -24,6 +24,16 @@ export interface LoginWithEmailPasswordPayload {
 
 export interface LoginWithEmailPasswordRequest extends LoginWithEmailPasswordPayload, AuthVerifyPayload {}
 
+export interface PasswordResetRequest {
+  email: string
+}
+
+export interface PasswordResetConfirmation {
+  email: string
+  code: string
+  newPassword: string
+}
+
 export interface StartEmailCodeLoginRequest extends AuthVerifyPayload {
   channel: 'email'
   address: string

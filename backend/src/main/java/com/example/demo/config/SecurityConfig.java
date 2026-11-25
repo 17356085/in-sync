@@ -70,6 +70,8 @@ public class SecurityConfig {
                 .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                 .requestMatchers(
                         "/api/v1/auth/login",
+                        "/api/v1/auth/password-reset/request",
+                        "/api/v1/auth/password-reset/confirm",
                         "/api/v1/auth/code/start",
                         "/api/v1/auth/code/finish",
                         "/api/v1/auth/oauth/authorize",

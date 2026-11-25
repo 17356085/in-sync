@@ -24,10 +24,7 @@ public final class JwtTokenService {
     private final JwtParser parser;
 
     public Optional<java.time.Instant> findExpiration(String compactToken) {
-        try {
-            var claims = parser.parseSignedClaims(compactToken).getPayload();
-            return Optional.ofNullable(claims.getExpiration()).map(java.util.Date::toInstant);
-        } catch (Exception invalid) { return Optional.empty(); }
+        return findSession(compactToken).map(Session::expiresAt);
     }
 
     public JwtTokenService(
@@ -44,6 +41,10 @@ public final class JwtTokenService {
     }
 
     public Optional<Long> findUserId(String compactToken) {
+        return findSession(compactToken).map(Session::userId);
+    }
+
+    public Optional<Session> findSession(String compactToken) {
         if (!StringUtils.hasText(compactToken)) {
             return Optional.empty();
         }
@@ -61,12 +62,16 @@ public final class JwtTokenService {
             }
 
             long userId = Long.parseLong(subject);
-            return userId > 0 ? Optional.of(userId) : Optional.empty();
+            return userId > 0
+                    ? Optional.of(new Session(userId, claims.getExpiration().toInstant()))
+                    : Optional.empty();
         } catch (Exception ignored) {
             // Treat every malformed, expired, incorrectly signed, or mismatched token as unauthenticated.
             return Optional.empty();
         }
     }
+
+    public record Session(long userId, java.time.Instant expiresAt) {}
 
     private String validateSecret(String secret) {
         if (!StringUtils.hasText(secret)) {

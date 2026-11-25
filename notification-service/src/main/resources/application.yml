@@ -29,6 +29,7 @@ app:
       secret: ${NOTIFICATION_JWT_SECRET:${JWT_SECRET:}}
       issuer: ${NOTIFICATION_JWT_ISSUER:${JWT_ISSUER:}}
     internal-service-token: ${NOTIFICATION_INTERNAL_SERVICE_TOKEN:${INTERNAL_SERVICE_TOKEN:}}
+    user-session-validation-url: ${USER_SESSION_VALIDATION_URL:}
 
 logging:
   pattern:

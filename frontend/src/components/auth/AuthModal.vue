@@ -40,6 +40,7 @@
                 @success="onLoginSuccess"
                 @notify="showToast"
                 @switch-register="switchAuthView('register')"
+                @forgot-password="onForgotPassword"
               />
 
               <AuthRegisterForm
@@ -82,6 +83,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import AuthLoginForm from './AuthLoginForm.vue'
 import AuthQrLogin from './AuthQrLogin.vue'
 import AuthRegisterForm from './AuthRegisterForm.vue'
@@ -100,6 +102,7 @@ const emit = defineEmits<{
 
 const authView = ref<AuthView>('login')
 const authStore = useAuthStore()
+const router = useRouter()
 const dialogPanel = ref<HTMLElement | null>(null)
 let previousFocus: HTMLElement | null = null
 const seedPhone = ref('')
@@ -168,6 +171,13 @@ function onClose(): void {
   oauthRequestId += 1
   authStore.invalidateAuthOperations()
   emit('close')
+}
+
+function onForgotPassword(): void {
+  // Release the modal focus trap and pending auth work before navigating. The
+  // deferred modal restores focus to the original login trigger as it closes.
+  onClose()
+  void router?.push({ name: 'auth-password-reset' })
 }
 
 async function notifyThirdParty(provider: OAuthProvider): Promise<void> {

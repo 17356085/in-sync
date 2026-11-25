@@ -1,0 +1,195 @@
+package com.example.demo.auth.service.recovery;
+
+import com.example.demo.auth.JwtTokenProvider;
+import com.example.demo.user.entity.User;
+import com.example.demo.user.repo.UserRepository;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.aot.DisabledInAotMode;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.after;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@DisabledInAotMode
+@MockitoBean(types = StringRedisTemplate.class)
+@TestPropertySource(properties = {
+        "spring.datasource.url=jdbc:h2:mem:account_recovery;DB_CLOSE_DELAY=-1;MODE=MySQL;DATABASE_TO_UPPER=false",
+        "spring.datasource.driver-class-name=org.h2.Driver",
+        "spring.jpa.hibernate.ddl-auto=create-drop",
+        "spring.flyway.enabled=false",
+        "app.auth.verify.mode=off",
+        "app.rate-limit.fail-closed=false"
+})
+class AccountRecoveryIT {
+    private static final String OLD_PASSWORD = "ExistingPass123";
+    private static final String NEW_PASSWORD = "NewRecoveryPass456";
+    private static final String RESET = "/api/v1/auth/password-reset";
+    private static final String VERIFY = "/api/v1/users/me/recovery-email";
+
+    @Autowired MockMvc mvc;
+    @Autowired UserRepository users;
+    @Autowired PasswordEncoder passwords;
+    @Autowired JwtTokenProvider tokens;
+    @Autowired JdbcTemplate jdbc;
+    @MockitoBean SmtpRecoveryMailer mailer;
+
+    @BeforeEach
+    void configureMail() {
+        when(mailer.isConfigured()).thenReturn(true);
+    }
+
+    @Test
+    void verifies_saved_email_then_resets_password_and_revokes_previous_session() throws Exception {
+        User account = user(false);
+        String oldToken = tokens.generateToken(account.getId(), account.getUsername());
+        mvc.perform(get(VERIFY).header("Authorization", bearer(oldToken)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.verified").value(false));
+        mvc.perform(post(VERIFY + "/request").header("Authorization", bearer(oldToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"" + OLD_PASSWORD + "\"}"))
+                .andExpect(status().isAccepted());
+        String verification = codeSentTo(account.getEmail(), false);
+        reset(account.getEmail(), verification, NEW_PASSWORD).andExpect(status().isBadRequest());
+        mvc.perform(post(VERIFY + "/confirm").header("Authorization", bearer(oldToken))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"" + verification + "\"}"))
+                .andExpect(status().isNoContent());
+        assertThat(users.findById(account.getId()).orElseThrow().isEmailVerified()).isTrue();
+
+        requestReset(account.getEmail()).andExpect(status().isAccepted()).andExpect(content().string(""));
+        String recoveryCode = codeSentTo(account.getEmail(), true);
+        reset(account.getEmail(), recoveryCode, NEW_PASSWORD).andExpect(status().isNoContent());
+        mvc.perform(get(VERIFY).header("Authorization", bearer(oldToken))).andExpect(status().isUnauthorized());
+        reset(account.getEmail(), recoveryCode, NEW_PASSWORD).andExpect(status().isBadRequest());
+        login(account.getEmail(), OLD_PASSWORD).andExpect(status().isUnauthorized());
+        login(account.getEmail(), NEW_PASSWORD).andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").isNotEmpty());
+        User saved = users.findById(account.getId()).orElseThrow();
+        assertThat(passwords.matches(NEW_PASSWORD, saved.getPasswordHash())).isTrue();
+        assertThat(saved.getAuthVersion()).isEqualTo(1);
+    }
+
+    @Test
+    void unverified_accounts_get_the_same_acknowledgment_as_unknown() throws Exception {
+        User unverified = user(false);
+        String unknown = UUID.randomUUID() + "@example.test";
+        requestReset(unverified.getEmail()).andExpect(status().isAccepted()).andExpect(content().string(""));
+        requestReset(unknown).andExpect(status().isAccepted()).andExpect(content().string(""));
+        verify(mailer, after(250).never()).sendCode(eq(unverified.getEmail()), org.mockito.ArgumentMatchers.anyString(), eq(true));
+        verify(mailer, after(250).never()).sendCode(eq(unknown), org.mockito.ArgumentMatchers.anyString(), eq(true));
+    }
+
+    @Test
+    void locks_out_a_challenge_after_five_bad_codes() throws Exception {
+        User account = user(true);
+        requestReset(account.getEmail()).andExpect(status().isAccepted());
+        String correct = codeSentTo(account.getEmail(), true);
+        String wrong = correct.equals("00000000") ? "10000000" : "00000000";
+        for (int attempt = 0; attempt < 5; attempt++) {
+            reset(account.getEmail(), wrong, NEW_PASSWORD).andExpect(status().isBadRequest());
+        }
+        reset(account.getEmail(), correct, NEW_PASSWORD).andExpect(status().isBadRequest());
+        login(account.getEmail(), OLD_PASSWORD).andExpect(status().isOk());
+    }
+
+    @Test
+    void rejects_expired_code_and_code_from_a_replaced_contact() throws Exception {
+        User expired = user(true);
+        requestReset(expired.getEmail()).andExpect(status().isAccepted());
+        String expiredCode = codeSentTo(expired.getEmail(), true);
+        jdbc.update("UPDATE account_email_challenges SET expires_at = 0 WHERE challenge_key = ?", "RESET:" + expired.getId());
+        reset(expired.getEmail(), expiredCode, NEW_PASSWORD).andExpect(status().isBadRequest());
+
+        User moved = user(true);
+        requestReset(moved.getEmail()).andExpect(status().isAccepted());
+        String staleCode = codeSentTo(moved.getEmail(), true);
+        String token = tokens.generateToken(moved.getId(), moved.getUsername());
+        String replacement = UUID.randomUUID() + "@example.test";
+        mvc.perform(patch("/api/v1/users/me/basic").header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"" + replacement + "\"}"))
+                .andExpect(status().isOk());
+        reset(moved.getEmail(), staleCode, NEW_PASSWORD).andExpect(status().isBadRequest());
+        reset(replacement, staleCode, NEW_PASSWORD).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void only_one_concurrent_confirmation_can_change_credentials() throws Exception {
+        User account = user(true);
+        requestReset(account.getEmail()).andExpect(status().isAccepted());
+        String code = codeSentTo(account.getEmail(), true);
+        Callable<Integer> confirm = () -> reset(account.getEmail(), code, NEW_PASSWORD)
+                .andReturn().getResponse().getStatus();
+        try (var lane = Executors.newFixedThreadPool(2)) {
+            var first = lane.submit(confirm);
+            var second = lane.submit(confirm);
+            assertThat(java.util.List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(204, 400);
+        }
+        assertThat(users.findById(account.getId()).orElseThrow().getAuthVersion()).isEqualTo(1);
+    }
+
+    private User user(boolean verified) {
+        User user = new User();
+        String suffix = UUID.randomUUID().toString();
+        user.setUsername("recovery-" + suffix);
+        user.setEmail(suffix + "@example.test");
+        user.setEmailVerified(verified);
+        user.setPasswordHash(passwords.encode(OLD_PASSWORD));
+        return users.saveAndFlush(user);
+    }
+
+    private String codeSentTo(String email, boolean reset) {
+        var code = ArgumentCaptor.forClass(String.class);
+        verify(mailer, timeout(4000)).sendCode(eq(email), code.capture(), eq(reset));
+        assertThat(code.getValue()).matches("[0-9]{8}");
+        return code.getValue();
+    }
+
+    private ResultActions requestReset(String email) throws Exception {
+        return mvc.perform(post(RESET + "/request").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + email + "\"}"));
+    }
+
+    private ResultActions reset(String email, String code, String password) throws Exception {
+        return mvc.perform(post(RESET + "/confirm").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + email + "\",\"code\":\"" + code + "\",\"newPassword\":\"" + password + "\"}"));
+    }
+
+    private ResultActions login(String email, String password) throws Exception {
+        return mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}"));
+    }
+
+    private static String bearer(String token) {
+        return "Bearer " + token;
+    }
+}

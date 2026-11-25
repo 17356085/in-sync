@@ -19,7 +19,7 @@ public class ChatRealtimeSessionController {
         this.tokens = tokens;
     }
 
-    @GetMapping("/api/v1/chat/realtime/session")
+    @GetMapping({"/api/v1/chat/realtime/session", "/api/v1/auth/session"})
     public ResponseEntity<Session> session(@RequestHeader(value = HttpHeaders.AUTHORIZATION, defaultValue = "") String authorization) {
         Session session = authorization.startsWith("Bearer ") ? tokens.getSessionFromToken(authorization.substring(7)) : null;
         if (session == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);

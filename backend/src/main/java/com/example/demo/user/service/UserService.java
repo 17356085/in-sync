@@ -18,7 +18,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -29,7 +28,6 @@ import java.util.Set;
 
 @Service
 public class UserService {
-    private static final int MAX_PASSWORD_UTF8_BYTES = 72;
     private static final Set<String> PUBLIC_SEARCH_FIELDS = Set.of("username", "nickname");
 
     private final UserRepository userRepository;
@@ -54,7 +52,7 @@ public class UserService {
     }
 
     public UserDto register(RegisterRequest req) {
-        validatePasswordUtf8Length(req.getPassword());
+        PasswordPolicy.requireBcryptLength(req.getPassword());
         authVerifyService.verify(req.getVerifyToken(), req.getVerifyProvider(), req.getVerifyScene(), "register");
         // 唯一性校验
         if (userRepository.existsByUsername(req.getUsername())) {
@@ -202,18 +200,9 @@ public class UserService {
         String next = (req.getNewPassword() == null) ? "" : req.getNewPassword();
         if (current.isBlank() || next.isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "密码不能为空");
         if (!passwordEncoder.matches(current, u.getPasswordHash())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "当前密码不正确");
-        if (next.length() < 8) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "新密码长度至少8位");
-        if (!next.matches("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).+$")) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "新密码需包含大小写字母和数字");
-        }
-        validatePasswordUtf8Length(next);
+        PasswordPolicy.requireNewPassword(next);
         u.setPasswordHash(passwordEncoder.encode(next));
         userRepository.save(u);
     }
 
-    private void validatePasswordUtf8Length(String password) {
-        if (password != null && password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_UTF8_BYTES) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "密码过长，请减少字符数量");
-        }
-    }
 }

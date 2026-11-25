@@ -15,3 +15,8 @@ export interface BasicInfoPayload {
 export interface BasicInfoResponse extends BasicInfoPayload {
   id: Id
 }
+
+export interface RecoveryEmailStatus {
+  email: string | null
+  verified: boolean
+}

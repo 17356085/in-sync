@@ -17,11 +17,13 @@ const routes: RouteRecordRaw[] = [
   { path: '/users/:id', name: 'user-profile', component: () => import('@/pages/UserProfile.vue'), meta: { publicViewKey: 'user-profile' } },
   { path: '/auth/oauth/callback', name: 'auth-oauth-callback', component: () => import('@/pages/AuthOAuthCallback.vue') },
   { path: '/auth/qr/confirm', name: 'auth-qr-confirm', component: () => import('@/pages/AuthQrConfirm.vue') },
+  { path: '/auth/password-reset', name: 'auth-password-reset', component: () => import('@/pages/AuthPasswordReset.vue') },
   { path: '/threads/new', name: 'thread-create', component: () => import('@/pages/ThreadCreate.vue'), meta: { requiresAuth: true } },
   { path: '/threads/:id/edit', name: 'thread-edit', component: () => import('@/pages/ThreadEdit.vue'), meta: { requiresAuth: true } },
   { path: '/threads/:id', name: 'thread-detail', component: () => import('@/pages/ThreadDetail.vue') },
   { path: '/settings', name: 'settings', component: () => import('@/pages/Settings.vue'), meta: { requiresAuth: true } },
   { path: '/settings/account', redirect: { path: '/settings', query: { tab: 'account' } } },
+  { path: '/settings/recovery-email', name: 'settings-recovery-email', component: () => import('@/pages/SettingsRecoveryEmail.vue'), meta: { requiresAuth: true } },
   { path: '/my/threads', name: 'my-threads', component: () => import('@/pages/MyThreads.vue'), meta: { requiresAuth: true } },
   { path: '/my/posts', name: 'my-posts', component: () => import('@/pages/MyPosts.vue'), meta: { requiresAuth: true } },
   { path: '/my/bookmarks', name: 'my-bookmarks', component: () => import('@/pages/MyBookmarks.vue'), meta: { requiresAuth: true } },
@@ -70,7 +72,8 @@ const pageTitles: Record<string, string> = {
   'thread-create': '发帖', 'thread-edit': '编辑帖子', 'thread-detail': '帖子',
   settings: '设置', 'my-threads': '我的帖子', 'my-posts': '我的评论', 'my-bookmarks': '我的收藏',
   'admin-reports': '举报审核', 'admin-community': '社区管理', history: '最近浏览', me: '我的',
-  'auth-oauth-callback': '授权登录', 'auth-qr-confirm': '确认登录',
+  'auth-oauth-callback': '授权登录', 'auth-qr-confirm': '确认登录', 'auth-password-reset': '重置密码',
+  'settings-recovery-email': '验证找回邮箱',
 }
 
 router.afterEach((to, _from, failure) => {

@@ -58,6 +58,25 @@ docker compose --env-file .env up -d --build
 
 访问 [http://127.0.0.1:5173](http://127.0.0.1:5173)。停止时执行 `docker compose --env-file .env down`，保留命名卷中的数据库和上传文件。使用 `down -v` 会删除命名卷，先确认数据已有备份。开发配置仅绑定本机回环地址，使用本地认证和 Mock AI。浏览器旅程、重启和数据恢复见 [运行验收](m0-runtime-verification.md)。
 
+## 找回密码邮件
+
+登录窗口的「忘记密码？」使用已验证的邮箱。普通密码注册的用户可在「设置 → 账户信息 → 验证找回邮箱」完成验证。设置并验证邮箱后，才可用它找回密码。用户重置密码后需要使用新密码重新登录。
+
+核心服务使用 SMTP 发送验证码。完整 Compose 从私有 `.env` 读取 `SPRING_MAIL_HOST`、`SPRING_MAIL_PORT`、`SPRING_MAIL_USERNAME`、`SPRING_MAIL_PASSWORD`、`SMTP_AUTH` 和 `ACCOUNT_RECOVERY_MAIL_FROM`，配置名称见 [环境变量模板](../../.env.example)。邮件服务器要求认证时启用 `SMTP_AUTH`，远程邮件服务保持默认的必需 STARTTLS。Compose 使用容器能够访问的邮件地址。自管的通知服务可通过 `USER_SESSION_VALIDATION_URL` 指向 Core 的私网 `/api/v1/auth/session`，让密码重置即时影响新的通知请求。完整 Compose 和 PowerShell 本地启动已配置该地址。
+
+本机演练可以让 Mailpit 接收邮件并通过回环地址查看。使用测试账号和测试邮箱。下列命令适用于 PowerShell 本地开发模式，启动新版本前如有同一项目正在运行，先执行 `./scripts/Stop-Local.ps1 -KeepDependencies`。
+
+```powershell
+docker run -d --name insync-recovery-mail -p 127.0.0.1:11025:1025 -p 127.0.0.1:8025:8025 -e MP_ALLOWED_HOSTS=127.0.0.1,localhost axllent/mailpit:v1.34.0
+$env:SPRING_MAIL_HOST = '127.0.0.1'
+$env:SPRING_MAIL_PORT = '11025'
+$env:ACCOUNT_RECOVERY_MAIL_FROM = 'account@insync.test'
+$env:SMTP_STARTTLS = 'false'
+./scripts/Start-Local.ps1
+```
+
+在 [本地收件箱](http://127.0.0.1:8025) 查看验证码。邮件不会离开本机。演练结束后可用 `docker stop insync-recovery-mail` 停止收件箱。
+
 ## 管理员初始化
 
 管理员初始化默认关闭。先用可信账号登录，通过当前用户接口读回持久化 ID。在 PowerShell 模式的私有 `test-artifacts/local-runtime/runtime.env`，或 Compose 模式的私有 `.env` 中设置 `APP_ADMIN_USER_ID`，再重启后端。可用 `APP_ADMIN_EMAIL` 核对邮箱一致性。仅配置邮箱时，邮箱必须已经验证，后端才会接受配置。

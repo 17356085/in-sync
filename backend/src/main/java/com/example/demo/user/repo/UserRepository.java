@@ -5,6 +5,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface UserRepository extends JpaRepository<User, Long> {
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
@@ -14,6 +15,12 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM User u WHERE u.id = :id")
     java.util.Optional<User> findByIdForAccountUpdate(@org.springframework.data.repository.query.Param("id") Long id);
+
+    @Query("SELECT u.authVersion FROM User u WHERE u.id = :id")
+    java.util.Optional<Long> findAuthVersionById(@Param("id") Long id);
+
+    @Query("SELECT u.id FROM User u WHERE LOWER(u.email) = :normalizedEmail")
+    java.util.List<Long> findIdsByNormalizedEmail(@Param("normalizedEmail") String normalizedEmail);
 
     boolean existsByUsername(String username);
     boolean existsByEmail(String email);

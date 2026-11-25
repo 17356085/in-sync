@@ -12,7 +12,8 @@ const requestAuthGenerations = new WeakMap<InternalAxiosRequestConfig, number>()
 const publicAuthenticationPaths = new Set([
   '/auth/login', '/users/register', '/auth/code/start', '/auth/code/finish',
   '/auth/oauth/authorize', '/auth/oauth/exchange', '/auth/qr', '/auth/qr/status',
-  '/auth/qr/cancel', '/auth/qr/exchange',
+  '/auth/qr/cancel', '/auth/qr/exchange', '/auth/password-reset/request',
+  '/auth/password-reset/confirm',
 ])
 
 export class AuthSessionChangedError extends Error {

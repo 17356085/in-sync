@@ -1,5 +1,6 @@
 package com.example.demo.auth;
 
+import com.example.demo.user.repo.UserRepository;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import jakarta.annotation.PostConstruct;
@@ -7,14 +8,18 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import javax.crypto.SecretKey;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
 @Component
 public class JwtTokenProvider {
+
+    private static final String AUTH_VERSION_CLAIM = "authVersion";
 
     private static final Set<String> INSECURE_SECRETS = Set.of(
             "",
@@ -30,6 +35,21 @@ public class JwtTokenProvider {
 
     @Value("${app.security.jwt.access-token-ttl-minutes:60}")
     private long ttlMinutes;
+
+    private final UserRepository userRepository;
+
+    /**
+     * Test-only construction path for standalone token tests that do not have a repository.
+     * The Spring-managed bean uses the repository-injected constructor below.
+     */
+    public JwtTokenProvider() {
+        this.userRepository = null;
+    }
+
+    @Autowired
+    public JwtTokenProvider(UserRepository userRepository) {
+        this.userRepository = Objects.requireNonNull(userRepository, "userRepository");
+    }
 
     @PostConstruct
     public void validateConfiguration() {
@@ -58,6 +78,16 @@ public class JwtTokenProvider {
     }
 
     public String generateToken(Long userId, String username) {
+        long authVersion = userRepository == null
+                ? 0L
+                : userRepository.findAuthVersionById(userId).orElse(0L);
+        return generateToken(userId, username, authVersion);
+    }
+
+    public String generateToken(Long userId, String username, long authVersion) {
+        if (authVersion < 0) {
+            throw new IllegalArgumentException("authVersion must not be negative");
+        }
         Instant now = Instant.now();
         Instant exp = now.plusSeconds(ttlMinutes * 60);
         return Jwts.builder()
@@ -66,6 +96,7 @@ public class JwtTokenProvider {
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(exp))
                 .claim("username", username)
+                .claim(AUTH_VERSION_CLAIM, authVersion)
                 .signWith(getKey())
                 .compact();
     }
@@ -88,10 +119,35 @@ public class JwtTokenProvider {
                 return null;
             }
             long userId = Long.parseLong(sub);
-            return userId > 0 ? new Session(userId, claims.getExpiration().toInstant().getEpochSecond()) : null;
+            if (userId <= 0) {
+                return null;
+            }
+            Long tokenAuthVersion = readAuthVersion(claims.get(AUTH_VERSION_CLAIM));
+            if (tokenAuthVersion == null || tokenAuthVersion < 0) {
+                return null;
+            }
+            if (userRepository != null) {
+                Long currentAuthVersion = userRepository.findAuthVersionById(userId).orElse(null);
+                if (currentAuthVersion == null || currentAuthVersion.longValue() != tokenAuthVersion) {
+                    return null;
+                }
+            }
+            return new Session(userId, claims.getExpiration().toInstant().getEpochSecond());
         } catch (Exception e) {
             return null;
         }
+    }
+
+    private Long readAuthVersion(Object rawAuthVersion) {
+        if (rawAuthVersion == null) {
+            // Tokens issued before authVersion was introduced are valid for version-zero accounts.
+            return 0L;
+        }
+        if (!(rawAuthVersion instanceof Number number)) {
+            return null;
+        }
+        long version = number.longValue();
+        return number.doubleValue() == version ? version : null;
     }
 
     public record Session(long userId, long expiresAt) {}
