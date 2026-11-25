@@ -1,9 +1,13 @@
 <script setup lang="ts">
-import { ref, useId } from 'vue'
+import { defineAsyncComponent, ref, useId } from 'vue'
 import { useMarkdownTextareaState } from '@/components/markdown/useMarkdownTextareaState'
+
+const LiveMarkdownSurface = defineAsyncComponent(() => import('@/components/LiveMarkdownSurface.vue'))
 
 const props = withDefaults(defineProps<{
   modelValue: string
+  live?: boolean
+  id?: string
   rows?: number
   maxLength?: number
   placeholder?: string
@@ -55,20 +59,25 @@ const {
   onTextareaCompositionStart,
   onTextareaInput,
   onTextareaKeydown,
+  onLiveKeydown,
+  onLiveUpdate,
   previewHtml,
   rootRef,
+  liveSurfaceRef,
+  sourceMode,
   showImagePanel,
   showLinkPanel,
   showPreview,
   submitImagePanel,
   submitLinkPanel,
   textareaRef,
+  toggleSourceMode,
 } = useMarkdownTextareaState(props, emit)
 </script>
 
 <template>
   <div ref="rootRef" class="space-y-4">
-    <div class="space-y-2">
+    <div class="space-y-2" :class="{ 'lg:flex lg:flex-wrap lg:items-center lg:gap-2 lg:space-y-0': live }">
       <div
         :class="mobilePreviewExclusive && showPreview ? 'hidden lg:flex' : 'grid grid-cols-4 gap-2 lg:flex lg:flex-nowrap'"
         class="min-w-0"
@@ -100,7 +109,18 @@ const {
         <button type="button" class="ui-button min-h-11 min-w-[48px] px-3 py-2 text-sm" :disabled="disabled" @click="insertMarkdown('ordered-list')">有序列表</button>
       </div>
       <div class="flex min-h-11 items-center gap-2">
-        <button type="button" class="ui-button min-h-11 flex-1 px-3 py-2 text-sm lg:flex-none" :disabled="disabled" :aria-pressed="showPreview" @click="showPreview = !showPreview">
+        <button
+          v-if="live"
+          type="button"
+          data-testid="markdown-source-toggle"
+          class="ui-button min-h-11 flex-1 px-3 py-2 text-sm lg:flex-none"
+          :disabled="disabled"
+          :aria-pressed="sourceMode"
+          @click="toggleSourceMode"
+        >
+          {{ sourceMode ? '返回编辑' : '源代码' }}
+        </button>
+        <button v-if="!live" type="button" class="ui-button min-h-11 flex-1 px-3 py-2 text-sm lg:flex-none" :disabled="disabled" :aria-pressed="showPreview" @click="showPreview = !showPreview">
           <template v-if="showPreview">
             <span v-if="mobilePreviewExclusive" class="lg:hidden">返回编辑</span>
             <span :class="mobilePreviewExclusive ? 'hidden lg:inline' : ''">隐藏预览</span>
@@ -199,7 +219,24 @@ const {
 
     <input ref="fileInputRef" type="file" accept="image/*" class="hidden" :disabled="disabled || uploading || imageUploadInFlight" @change="onSelectImage" />
 
-    <div class="grid gap-3 lg:grid-cols-2">
+    <div v-if="live" class="relative">
+      <LiveMarkdownSurface
+        ref="liveSurfaceRef"
+        :id="id"
+        :model-value="modelValue"
+        :disabled="disabled"
+        :max-length="maxLength"
+        :placeholder="placeholder"
+        :source-mode="sourceMode"
+        @keydown="onLiveKeydown"
+        @update:model-value="onLiveUpdate"
+      />
+      <div v-if="uploading" class="ui-panel absolute right-3 top-2 px-2 py-1 text-xs">
+        上传中 {{ uploadProgress }}%
+      </div>
+    </div>
+
+    <div v-else class="grid gap-3 lg:grid-cols-2">
       <div :class="['relative', mobilePreviewExclusive && showPreview ? 'hidden lg:block' : '']">
         <textarea
           ref="textareaRef"

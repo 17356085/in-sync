@@ -205,7 +205,7 @@ class TestThreadCreate:
 
         Selenium 学习要点 — 完整表单提交流程：
           1. 导航到创建页
-          2. 填写表单（select + input + textarea）
+          2. 填写表单（select + input + Markdown 编辑器）
           3. 等待可用按钮并提交
           4. 验证成功反馈中的真实帖子链接
           5. 通过同一认证 API 客户端读回持久化结果
@@ -222,9 +222,9 @@ class TestThreadCreate:
         content = unique_thread_content()
         create.fill_form(title=title, content=content, tags="测试, 自动化")
         # Markdown 编辑器会根据键盘输入自动续写列表前缀；这属于正常的
-        # 编辑行为。捕获可见 textarea 的实际 value，后续严格按该值读回。
+        # 编辑行为。捕获编辑器中的 Markdown，后续严格按该值读回。
         captured_editor_content = create.get_content_editor_value()
-        assert captured_editor_content.strip(), "可见正文 textarea 的实际 value 不得为空"
+        assert captured_editor_content.strip(), "编辑器中的 Markdown 不得为空"
         assert "## 自动化测试内容" in captured_editor_content, "正文首段必须保留"
         assert "验证 Markdown 渲染" in captured_editor_content, "正文核心文本必须保留"
         thread_id = None

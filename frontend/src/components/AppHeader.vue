@@ -1,6 +1,6 @@
 <template>
   <header class="community-header fixed inset-x-0 top-0 z-40 overflow-visible">
-    <div class="mx-auto h-full max-w-7xl px-3 sm:px-6 lg:h-auto lg:py-3">
+    <div class="community-shell mx-auto h-full px-3 sm:px-6 lg:h-auto lg:py-3">
       <div class="flex h-full min-w-0 items-center gap-0 sm:gap-2 lg:h-auto">
         <button v-if="isMobileChildRoute" type="button" class="mr-auto inline-flex h-12 items-center gap-2 pr-3 font-semibold lg:hidden" aria-label="返回上一页" @click="goBack">
           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m15 5-7 7 7 7" stroke-linecap="round" stroke-linejoin="round" /></svg>

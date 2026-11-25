@@ -255,7 +255,7 @@ function getAuthorAvatarUrl(thread: Thread): string {
 </script>
 
 <template>
-  <div class="ui-page discover-page mx-auto max-w-5xl">
+  <div class="ui-page discover-page mx-auto w-full max-w-[1480px]">
     <h1 class="sr-only">发现</h1>
 
     <div v-if="q || tag || (sectionId !== null && currentSectionName)" class="ui-toolbar mb-4 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface)]" aria-label="当前筛选">
@@ -283,31 +283,33 @@ function getAuthorAvatarUrl(thread: Thread): string {
       <h2>暂无帖子</h2>
       <p>换一个关键词或标签试试。</p>
     </div>
-    <div v-else class="ui-panel overflow-hidden">
-      <ul>
-        <li v-for="t in items" :key="t.id" class="ui-list-row">
-          <div class="flex min-w-0 flex-col items-start gap-5 lg:flex-row">
-            <div v-if="firstImageUrl(t.content)" class="order-2 h-40 w-full shrink-0 overflow-hidden rounded-lg border border-[var(--ui-border)] bg-[var(--ui-subtle)] md:order-none md:w-56">
+    <div v-else class="ui-panel discover-results overflow-hidden">
+      <ul class="discover-results__list">
+        <li v-for="t in items" :key="t.id" class="ui-list-row discover-thread">
+          <div class="discover-thread__layout flex min-w-0 flex-col items-start lg:flex-row">
+            <div v-if="firstImageUrl(t.content)" class="discover-thread__media order-2 h-40 w-full shrink-0 overflow-hidden rounded-lg border border-[var(--ui-border)] bg-[var(--ui-subtle)] lg:order-none lg:w-48">
               <img :src="firstImageUrl(t.content)" alt="帖子图片" loading="lazy" class="h-full w-full object-contain" />
             </div>
 
-            <div class="order-1 w-full min-w-0 flex-1 md:order-none">
-              <router-link :to="`/threads/${t.id}`" class="group block">
-                <h2 class="mb-2 line-clamp-2 break-words text-lg font-semibold leading-snug text-[var(--ui-ink)] group-hover:text-[var(--ui-accent)]" v-html="renderTitleMarkdownHtml(t.title)" />
-              </router-link>
-              <p class="line-clamp-3 text-sm leading-6 text-[var(--ui-muted)]">{{ textExcerpt(t.content) }}</p>
-              <div v-if="t.tags?.length" class="mt-3 flex flex-wrap gap-2">
-                <router-link
-                  v-for="tag in t.tags"
-                  :key="tag"
-                  :to="{ name: 'discover', query: { tag, page: 1, sectionId: t.sectionId } }"
-                  class="ui-tag"
-                >
-                  #{{ tag }}
+            <div class="discover-thread__body order-1 w-full min-w-0 flex-1 md:order-none">
+              <div class="discover-thread__copy">
+                <router-link :to="`/threads/${t.id}`" class="group block">
+                  <h2 class="mb-2 line-clamp-2 break-words text-lg font-semibold leading-snug text-[var(--ui-ink)] group-hover:text-[var(--ui-accent)]" v-html="renderTitleMarkdownHtml(t.title)" />
                 </router-link>
+                <p class="discover-thread__excerpt line-clamp-3 text-[var(--ui-muted)]">{{ textExcerpt(t.content) }}</p>
+                <div v-if="t.tags?.length" class="mt-3 flex flex-wrap gap-2">
+                  <router-link
+                    v-for="tag in t.tags"
+                    :key="tag"
+                    :to="{ name: 'discover', query: { tag, page: 1, sectionId: t.sectionId } }"
+                    class="ui-tag"
+                  >
+                    #{{ tag }}
+                  </router-link>
+                </div>
               </div>
 
-              <div class="mt-4 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-xs text-[var(--ui-muted)]">
+              <div class="discover-thread__meta mt-4 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-xs text-[var(--ui-muted)]">
                 <router-link :to="t.authorId ? ('/users/' + t.authorId) : '/users'" class="inline-flex max-w-full min-w-0 items-center gap-2 text-[var(--ui-ink)] hover:text-[var(--ui-accent)]">
                   <img
                     :src="getAuthorAvatarUrl(t) || `https://api.dicebear.com/7.x/initials/svg?seed=${t.authorNickname || t.authorUsername || t.authorId || 'U'}`"
@@ -327,7 +329,7 @@ function getAuthorAvatarUrl(thread: Thread): string {
           </div>
         </li>
       </ul>
-      <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ui-border)] px-4 py-4 sm:px-6">
+      <div class="discover-results__pagination flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ui-border)] px-4 py-4 sm:px-6">
         <div class="ui-muted text-xs">共 {{ total }} 条 · 每页 {{ size }} 条</div>
         <nav class="ui-pagination-controls" aria-label="帖子分页">
           <button class="ui-button min-h-9 px-3 py-1" :disabled="page <= 1" @click="prevPage">上一页</button>
@@ -354,6 +356,37 @@ function getAuthorAvatarUrl(thread: Thread): string {
   </template>
 
 <style scoped>
+.discover-thread { padding: clamp(18px, 1.6vw, 28px); }
+.discover-thread__layout { gap: clamp(16px, 1.4vw, 24px); }
+.discover-thread__copy { max-width: 72ch; }
+.discover-thread__excerpt { font-size: 0.9375rem; line-height: 1.75; }
+.discover-thread__meta time { cursor: default; user-select: none; }
+@media (min-width: 1500px) {
+  .discover-results {
+    overflow: visible;
+    border: 0;
+    background: transparent;
+  }
+  .discover-results__list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .discover-thread,
+  .discover-thread:last-child {
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-surface);
+  }
+  .discover-thread:only-child { grid-column: 1 / -1; }
+  .discover-thread__media { width: clamp(7rem, 9vw, 10rem); height: 7.5rem; }
+  .discover-results__pagination {
+    margin-top: 16px;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-surface);
+  }
+}
 @media (max-width: 1023px) {
   .discover-page h2 { overflow-wrap: anywhere; font-size: 17px; line-height: 1.5; }
   .discover-page nav[aria-label="帖子分页"] { width: 100%; justify-content: space-between; }

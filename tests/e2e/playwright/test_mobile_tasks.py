@@ -44,24 +44,26 @@ def test_touch_navigation_targets_and_reading_space(phone: Page) -> None:
     expect(nav.get_by_role("link", name="我的", exact=True)).to_have_attribute("aria-current", "page")
 
 
-def test_touch_composer_focus_preview_and_publish_feedback(phone: Page) -> None:
+def test_touch_composer_live_markdown_and_publish_feedback(phone: Page) -> None:
     install_fixtures(phone)
     phone.goto(BASE_URL + "/discover", wait_until="networkidle")
     phone.locator(".mobile-create").tap()
     expect(phone).to_have_url(BASE_URL + "/threads/new")
-    editor = phone.locator("textarea").first
+    editor = phone.get_by_role("textbox", name="帖子正文", exact=True)
     expect(editor).to_be_visible()
     expect(phone.get_by_role("button", name="返回编辑", exact=True)).to_be_hidden()
     box = editor.bounding_box()
     assert box and box["y"] < phone.viewport_size["height"] - 80
-    editor.fill("手机触屏撰写的正文")
+    editor.fill("手机触屏撰写的 **正文**")
     nav = phone.get_by_role("navigation", name="移动端导航")
     expect(nav).to_be_hidden()
-    phone.get_by_role("button", name="正文预览", exact=True).tap()
-    expect(editor).to_be_hidden()
-    expect(phone.locator(".prose")).to_contain_text("手机触屏撰写的正文")
-    phone.get_by_role("button", name="返回编辑", exact=True).tap()
-    expect(editor).to_have_value("手机触屏撰写的正文")
+    source_toggle = phone.get_by_test_id("markdown-source-toggle")
+    source_toggle.tap()
+    expect(editor).to_be_visible()
+    expect(editor).to_have_text("手机触屏撰写的 **正文**")
+    source_toggle.tap()
+    expect(editor.locator(".cm-md-strong")).to_have_text("正文")
+    expect(editor).to_have_text("手机触屏撰写的 正文")
     phone.get_by_role("button", name="发布", exact=True).filter(visible=True).tap()
     error = phone.get_by_text("请完整填写分区、标题与内容", exact=True).filter(visible=True)
     expect(error).to_be_visible()

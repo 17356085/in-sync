@@ -995,7 +995,7 @@ def test_m0_r01_r04_browser_journey(
             page_a.get_by_text("标签（可选）", exact=True).click()
             expect(page_a.get_by_label("标签", exact=True)).to_be_visible()
             page_a.locator("#thread-create-tags").fill("m0journey")
-            page_a.locator("textarea[placeholder='请输入帖子正文，支持 Markdown']").fill(thread_content)
+            page_a.get_by_role("textbox", name="帖子正文", exact=True).fill(thread_content)
             page_a.get_by_role("button", name="发布", exact=True).click()
             expect(page_a.get_by_role("status").filter(has_text="发布成功")).to_be_visible(timeout=10000)
             view_link = page_a.get_by_role("link", name="查看帖子", exact=True)

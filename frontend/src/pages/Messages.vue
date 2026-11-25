@@ -654,7 +654,7 @@ onUnmounted(() => {
   <section class="ui-page ui-panel messages" :class="{ 'messages--open': target || creating }">
     <aside class="messages__list" aria-label="消息导航">
       <div class="messages__top">
-        <h1 class="ui-title">消息</h1>
+        <h1 class="ui-title messages__title">消息</h1>
         <button type="button" class="ui-button" @click="startGroup">发起群聊</button>
       </div>
       <nav class="messages__tabs" aria-label="消息分类">
@@ -732,7 +732,7 @@ onUnmounted(() => {
     <section v-else-if="target" class="messages__main">
       <header class="messages__header">
         <button type="button" class="ui-button messages__back" @click="back">返回</button>
-        <h2 class="min-w-0 flex-1 truncate font-semibold" :title="title">{{ title }}</h2>
+        <h2 class="messages__title min-w-0 flex-1 truncate font-semibold" :title="title">{{ title }}</h2>
         <button v-if="group && !invited && !roomError" type="button" class="ui-button" :aria-expanded="managerOpen" @click="manage">成员</button>
         <button v-if="direct" type="button" class="ui-button" :disabled="busy" @click="setBlocked(direct.peer.id, !direct.blockedByMe)">
           {{ direct.blockedByMe ? '解除拉黑' : '拉黑' }}
@@ -819,19 +819,26 @@ onUnmounted(() => {
 <style scoped>
 .messages {
   display: grid;
-  grid-template-columns: minmax(13rem, 0.42fr) minmax(0, 1fr);
+  width: 100%;
+  max-width: 1480px;
+  margin-inline: auto;
+  grid-template-columns: minmax(16rem, 0.34fr) minmax(0, 1fr);
   min-width: 0;
   min-height: 28rem;
   height: clamp(28rem, calc(100dvh - 9rem), 56rem);
   overflow: hidden;
 }
 .messages__list, .messages__main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.messages__main { overflow: hidden; }
 .messages__list { border-inline-end: 1px solid var(--ui-border); }
 .messages__top, .messages__header {
   display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
   padding: 0.85rem 1rem; border-block-end: 1px solid var(--ui-border);
+  user-select: none;
 }
 .messages__top .ui-title { font-size: 1.125rem; white-space: nowrap; }
+.messages__title { cursor: default; user-select: none; }
+.messages :where(button:not(:disabled), a) { cursor: pointer; }
 .messages__tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; padding: 0.5rem; }
 .messages__tab { padding: 0.5rem 0.55rem; border-radius: 0.5rem; font-size: 0.875rem; color: var(--ui-muted); }
 .messages__tab[aria-pressed="true"], .messages__entry[aria-pressed="true"] { background: var(--ui-subtle); color: var(--ui-accent); }
@@ -840,11 +847,11 @@ onUnmounted(() => {
 .messages__entry:hover, .messages__tab:hover { background: var(--ui-subtle); }
 .messages__dot { width: 0.48rem; height: 0.48rem; border-radius: 100%; flex: none; background: var(--ui-accent); }
 .messages__count { color: var(--ui-accent); margin-inline-start: 0.3rem; font-size: 0.75rem; }
-.messages__content { padding: 1rem; display: grid; gap: 0.75rem; align-content: start; overflow: auto; }
-.messages__empty { align-self: center; text-align: center; padding: 1rem; font-size: 0.875rem; }
-.messages__history { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 0.9rem; padding: 1rem; }
+.messages__content { min-height: 0; padding: 1rem; display: grid; gap: 0.75rem; align-content: start; overflow: auto; }
+.messages__empty { align-self: center; text-align: center; padding: 1rem; font-size: 0.875rem; cursor: default; user-select: none; }
+.messages__history { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: clamp(0.75rem, 1.5vw, 1.1rem); padding: clamp(1rem, 2vw, 1.5rem); }
 .messages__management { overflow: auto; max-height: 48%; padding: 0.75rem 1rem; border-block-end: 1px solid var(--ui-border); }
-.messages__bubble { align-self: flex-start; max-width: 86%; }
+.messages__bubble { align-self: flex-start; max-width: min(86%, 72ch); }
 .messages__bubble--mine { align-self: flex-end; }
 .messages__text {
   border: 1px solid var(--ui-border); border-radius: 0.75rem; padding: 0.55rem 0.75rem; margin-top: 0.25rem;
@@ -854,7 +861,7 @@ onUnmounted(() => {
 .messages__composer { display: grid; gap: 0.45rem; padding: 0.75rem 1rem; border-block-start: 1px solid var(--ui-border); }
 .messages__back { display: none; }
 @media (max-width: 767px) {
-  .messages { grid-template-columns: minmax(0, 1fr); height: clamp(25rem, calc(100dvh - 9rem), 56rem); min-height: 25rem; }
+  .messages { max-width: none; grid-template-columns: minmax(0, 1fr); height: clamp(25rem, calc(100dvh - 9rem), 56rem); min-height: 25rem; }
   .messages--open .messages__list, .messages__empty { display: none; }
   .messages__list { border: 0; }
   .messages__back { display: inline-flex; }

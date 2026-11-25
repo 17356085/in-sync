@@ -364,19 +364,13 @@ onUnmounted(() => {
 <template>
   <div class="ui-page">
     <header
-      class="ui-page-header sticky grid min-h-14 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 bg-[var(--ui-bg)] lg:static lg:flex lg:min-h-0 lg:bg-transparent"
+      class="ui-page-header sticky mx-auto grid w-full max-w-6xl min-h-14 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 bg-[var(--ui-bg)] lg:static lg:flex lg:min-h-0 lg:bg-transparent"
       style="top: calc(56px + env(safe-area-inset-top)); z-index: var(--ui-z-navigation);"
     >
-      <div class="min-w-0 flex-1">
-        <div class="flex min-w-0 items-center gap-2">
-          <h1 class="ui-title truncate">编辑帖子</h1>
-        </div>
-      </div>
-      <div class="flex shrink-0 flex-nowrap items-center justify-end gap-2 lg:hidden">
-        <button type="button" class="ui-button-primary min-h-12 whitespace-nowrap px-3 py-2 text-sm" :disabled="editorBusy" @click="submit">
-          {{ submitting ? '保存中...' : saveUnconfirmed ? '再次保存' : '保存修改' }}
-        </button>
-      </div>
+      <h1 class="ui-title min-w-0 flex-1 truncate">编辑帖子</h1>
+      <button type="button" class="ui-button-primary min-h-12 whitespace-nowrap px-3 py-2 text-sm" :disabled="editorBusy" @click="submit">
+        {{ submitting ? '保存中...' : saveUnconfirmed ? '再次保存' : '保存修改' }}
+      </button>
       <button type="button" class="ui-button min-h-11 px-3 py-2 text-sm hidden lg:inline-flex" @click="cancel">
         返回我的帖子
       </button>
@@ -387,64 +381,67 @@ onUnmounted(() => {
       <span v-else-if="success" class="col-span-2 min-w-0 whitespace-normal break-words px-2 py-1 text-xs text-emerald-700 dark:text-emerald-300 lg:hidden" role="status" aria-live="polite">{{ success }}</span>
     </header>
 
-    <div class="ui-panel p-4 lg:p-6">
+    <div class="ui-panel mx-auto w-full max-w-6xl p-4 lg:p-6">
       <div v-if="loading" class="ui-muted ui-empty" role="status" aria-live="polite">正在加载帖子...</div>
       <div v-else-if="threadLoadError" class="ui-error ui-empty" role="alert" aria-live="assertive">
         <p>{{ threadLoadError }}</p>
         <button type="button" class="ui-button mt-3" @click="retryThread">重试</button>
       </div>
-      <div v-else class="space-y-4">
-      <div>
-        <label for="thread-edit-section" class="mb-1 block text-sm font-medium">分区</label>
-        <select id="thread-edit-section" v-model="form.sectionId" :disabled="submitting || sectionsLoading" class="ui-field min-h-12 text-base focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]">
-          <option value="">保持原分区</option>
-          <option v-for="section in sections" :key="section.id" :value="section.id">{{ section.name }}</option>
-        </select>
-        <p v-if="sectionsLoading" class="ui-muted mt-1 text-xs" role="status" aria-live="polite">正在加载分区...</p>
-        <div v-else-if="sectionsError" class="ui-error mt-2 flex flex-wrap items-center gap-2 text-sm" role="alert" aria-live="assertive">
-          <span>{{ sectionsError }}</span>
-          <button type="button" class="ui-button min-h-9 px-3 py-1 text-sm" @click="loadSections">重试</button>
+      <div v-else class="space-y-6">
+        <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(14rem,18rem)] lg:items-start">
+          <section class="min-w-0 lg:order-first" aria-label="帖子正文">
+            <div class="mx-auto w-full max-w-[78ch] space-y-5">
+              <div>
+                <label for="thread-edit-title" class="mb-1 block text-sm font-medium">标题</label>
+                <input id="thread-edit-title" v-model="form.title" :disabled="submitting" type="text" class="ui-field min-h-12 text-base focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]" placeholder="请输入标题" />
+              </div>
+
+              <div>
+                <p class="mb-1 text-sm font-medium">正文（支持 Markdown）</p>
+                <MarkdownTextareaEditor
+                  id="thread-edit-content"
+                  v-model="form.content"
+                  :live="true"
+                  :max-length="THREAD_CONTENT_MAX_LENGTH"
+                  :uploading="isUploading"
+                  :upload-progress="uploadProgress"
+                  :upload-image="uploadThreadImage"
+                  :disabled="submitting"
+                  placeholder="请输入帖子正文，支持 Markdown"
+                />
+              </div>
+            </div>
+          </section>
+
+          <aside class="space-y-4 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-subtle)]/45 p-4 lg:order-last" aria-label="帖子设置">
+            <p class="text-sm font-semibold text-[var(--ui-ink)]">帖子设置</p>
+            <div>
+              <label for="thread-edit-section" class="mb-1 block text-sm font-medium">分区</label>
+              <select id="thread-edit-section" v-model="form.sectionId" :disabled="submitting || sectionsLoading" class="ui-field min-h-12 text-base focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]">
+                <option value="">保持原分区</option>
+                <option v-for="section in sections" :key="section.id" :value="section.id">{{ section.name }}</option>
+              </select>
+              <p v-if="sectionsLoading" class="ui-muted mt-1 text-xs" role="status" aria-live="polite">正在加载分区...</p>
+              <div v-else-if="sectionsError" class="ui-error mt-2 flex flex-wrap items-center gap-2 text-sm" role="alert" aria-live="assertive">
+                <span>{{ sectionsError }}</span>
+                <button type="button" class="ui-button min-h-9 px-3 py-1 text-sm" @click="loadSections">重试</button>
+              </div>
+              <p v-else-if="sections.length === 0" class="ui-muted mt-2 text-sm" role="status">暂无可用分区</p>
+            </div>
+            <ThreadTagField id="thread-edit-tags" v-model="form.tags" :disabled="submitting" />
+          </aside>
         </div>
-        <p v-else-if="sections.length === 0" class="ui-muted mt-2 text-sm" role="status">暂无可用分区</p>
-      </div>
 
-      <div>
-        <label for="thread-edit-title" class="mb-1 block text-sm font-medium">标题</label>
-        <input id="thread-edit-title" v-model="form.title" :disabled="submitting" type="text" class="ui-field min-h-12 text-base focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]" placeholder="请输入标题" />
+        <div class="flex flex-col items-stretch gap-3 border-t border-[var(--ui-border)] pt-4 sm:flex-row sm:flex-wrap sm:items-center">
+          <button type="button" class="ui-button min-h-11 px-3 py-2 text-sm" :disabled="editorBusy" @click="beautifyContent">{{ beautifying ? '美化中...' : '美化内容' }}</button>
+          <button type="button" class="ui-button min-h-11 px-3 py-2 text-sm" @click="cancel">取消</button>
+          <span v-if="success" class="hidden text-sm text-emerald-700 dark:text-emerald-300 lg:inline" role="status" aria-live="polite">{{ success }}</span>
+          <span v-if="error" class="ui-error hidden py-2 text-sm lg:inline" role="alert" aria-live="assertive">
+            {{ error }}
+            <router-link v-if="saveUnconfirmed" data-testid="unconfirmed-edit-link" :to="`/threads/${threadId}`" target="_blank" rel="noopener noreferrer" class="ml-1 text-[var(--ui-accent)] underline">在新标签页查看帖子</router-link>
+          </span>
+        </div>
       </div>
-
-      <ThreadTagField id="thread-edit-tags" v-model="form.tags" :disabled="submitting" />
-
-      <div>
-        <label class="mb-1 block text-sm font-medium">内容（支持 Markdown）</label>
-        <MarkdownTextareaEditor
-          v-model="form.content"
-          :max-length="THREAD_CONTENT_MAX_LENGTH"
-          :rows="16"
-          :uploading="isUploading"
-          :upload-progress="uploadProgress"
-          :upload-image="uploadThreadImage"
-          :disabled="submitting"
-          :preview-default-collapsed="true"
-          :mobile-preview-exclusive="true"
-          placeholder="请输入帖子正文，支持 Markdown"
-          preview-label="正文预览"
-        />
-      </div>
-
-      <div class="flex flex-col items-stretch gap-3 border-t border-gray-200 pt-4 dark:border-gray-700 lg:flex-row lg:flex-wrap lg:items-center">
-        <button type="button" class="ui-button min-h-11 px-3 py-2 text-sm" :disabled="editorBusy" @click="beautifyContent">{{ beautifying ? '美化中...' : '美化内容' }}</button>
-        <button type="button" :disabled="editorBusy" class="ui-button-primary min-h-12 px-3 py-2 text-sm hidden lg:inline-flex" @click="submit">
-          {{ submitting ? '保存中...' : saveUnconfirmed ? '再次保存' : '保存修改' }}
-        </button>
-        <button type="button" class="ui-button min-h-11 px-3 py-2 text-sm" @click="cancel">取消</button>
-        <span v-if="success" class="hidden text-sm text-emerald-700 dark:text-emerald-300 lg:inline" role="status" aria-live="polite">{{ success }}</span>
-        <span v-if="error" class="ui-error hidden py-2 text-sm lg:inline" role="alert" aria-live="assertive">
-          {{ error }}
-          <router-link v-if="saveUnconfirmed" data-testid="unconfirmed-edit-link" :to="`/threads/${threadId}`" target="_blank" rel="noopener noreferrer" class="ml-1 text-[var(--ui-accent)] underline">在新标签页查看帖子</router-link>
-        </span>
-      </div>
-    </div>
     </div>
   </div>
 </template>

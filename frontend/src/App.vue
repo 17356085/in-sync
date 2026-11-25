@@ -332,7 +332,7 @@ onUnmounted(() => {
     <div class="relative flex-1">
       <AppHeader />
 
-    <main id="main-content" tabindex="-1" class="community-layout mx-auto grid w-full min-w-0 max-w-7xl grid-cols-1 items-start gap-8 px-4 py-6 sm:px-6 md:py-8">
+    <main id="main-content" tabindex="-1" class="community-shell community-layout mx-auto grid w-full min-w-0 grid-cols-1 items-start gap-8 px-4 py-6 sm:px-6 md:py-8">
       <div tabindex="0" aria-label="社区侧栏" class="community-sidebar-scroll ui-scroll ui-scroll-on-interaction hidden min-w-0 lg:sticky lg:top-24 lg:block lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
         <SidebarLeft />
       </div>
@@ -345,7 +345,7 @@ onUnmounted(() => {
     </div>
     <!-- 页脚置于外层 flex 列容器中，通过 mt-auto 固定在底部 -->
     <footer class="community-footer mt-auto w-full">
-      <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-6 py-6 text-xs ui-muted"><span>© {{ new Date().getFullYear() }} {{ SITE_NAME }}</span><span>分享所爱，遇见同好。</span></div>
+      <div class="community-shell mx-auto flex flex-wrap items-center justify-between gap-2 px-6 py-6 text-xs ui-muted"><span>© {{ new Date().getFullYear() }} {{ SITE_NAME }}</span><span>分享所爱，遇见同好。</span></div>
     </footer>
     <router-link v-if="showMobileCreate && !inputActive" to="/threads/new" class="mobile-create" aria-label="发帖">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke-linecap="round" /></svg>
@@ -366,7 +366,9 @@ onUnmounted(() => {
 .community-footer { border-top: 1px solid var(--ui-border); }
 .skip-link { position: fixed; top: 8px; left: 16px; z-index: var(--ui-z-skip-link); transform: translateY(-150%); padding: 8px 16px; border-radius: 8px; color: var(--ui-surface); background: var(--ui-ink); }
 .skip-link:focus { transform: translateY(0); }
-@media (min-width: 1024px) { .community-layout { grid-template-columns: 220px minmax(0, 1fr); } }
+@media (min-width: 1024px) {
+  .community-layout { grid-template-columns: minmax(220px, 240px) minmax(0, 1fr); column-gap: clamp(24px, 2.5vw, 48px); }
+}
 .community-sidebar-scroll { padding-inline-end: 8px; }
 .community-sidebar-scroll:focus-visible {
   outline: 2px solid var(--ui-accent);

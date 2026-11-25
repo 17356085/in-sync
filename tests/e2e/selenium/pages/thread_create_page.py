@@ -6,7 +6,7 @@ Selenium 学习要点 — 复杂表单处理：
      from selenium.webdriver.support.ui import Select
      Select(element).select_by_visible_text("分区名")
 
-  2. Markdown 编辑器：本质是 <textarea>
+  2. Markdown 编辑器：通过可编辑的正文区域输入
      用 send_keys() 输入 Markdown 文本
 
   3. 标签输入：输入文本后按 Enter/Space 解析为标签徽章
@@ -46,8 +46,8 @@ class ThreadCreatePage(BasePage):
     TITLE_INPUT_CSS = "input[placeholder*='请输入标题']"
     TAG_INPUT_CSS = "input[placeholder*='用空格或逗号分隔']"
     TAGS_SUMMARY_XPATH = "//summary[contains(normalize-space(.),'标签（可选）')]"
-    # MarkdownTextareaEditor 组件中包含 textarea
-    CONTENT_EDITOR_CSS = "textarea[placeholder*='请输入帖子正文']"
+    CONTENT_EDITOR_CSS = "#thread-create-content[role='textbox']"
+    SOURCE_TOGGLE_CSS = "[data-testid='markdown-source-toggle']"
 
     # 按钮
     # 源码: <button @click="submit">{{ submitting ? '发布中...' : '发布' }}</button>
@@ -88,8 +88,17 @@ class ThreadCreatePage(BasePage):
         return self.driver.find_element(By.CSS_SELECTOR, self.CONTENT_EDITOR_CSS)
 
     def get_content_editor_value(self) -> str:
-        """读取当前可见正文 textarea 的实际 value。"""
-        return self._visible_element_by_css(self.CONTENT_EDITOR_CSS).get_attribute("value") or ""
+        """切换到源码视图，按可见的行读取提交前的 Markdown。"""
+        source_toggle = self._visible_element_by_css(self.SOURCE_TOGGLE_CSS)
+        was_source_mode = source_toggle.get_attribute("aria-pressed") == "true"
+        if not was_source_mode:
+            source_toggle.click()
+        try:
+            lines = self.content_editor.find_elements(By.CSS_SELECTOR, ".cm-line")
+            return "\n".join(line.get_attribute("textContent") or "" for line in lines)
+        finally:
+            if not was_source_mode:
+                source_toggle.click()
 
     @property
     def submit_btn(self) -> WebElement:
@@ -247,11 +256,14 @@ class ThreadCreatePage(BasePage):
         填写 Markdown 内容
 
         Selenium 学习要点：
-          textarea 用 send_keys() 输入
+          可编辑正文用 send_keys() 输入
           如果要用 Markdown 语法，直接输入 Markdown 文本即可
         """
-        self.content_editor.clear()
-        self.content_editor.send_keys(content)
+        editor = WebDriverWait(self.driver, 10).until(
+            EC.element_to_be_clickable((By.CSS_SELECTOR, self.CONTENT_EDITOR_CSS))
+        )
+        editor.clear()
+        editor.send_keys(content)
 
     def fill_form(
         self,

@@ -35,8 +35,8 @@ function createWrapper() {
     global: {
       stubs: {
         MarkdownTextareaEditor: {
-          props: ['modelValue', 'uploadImage', 'disabled', 'previewDefaultCollapsed', 'mobilePreviewExclusive'],
-          template: '<textarea :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+          props: ['modelValue', 'id', 'live', 'uploadImage', 'disabled'],
+          template: '<textarea :id="id" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
         },
         RouterLink: {
           props: ['to'],
@@ -62,12 +62,12 @@ describe('ThreadCreate', () => {
     })
   })
 
-  it('starts the post editor in mobile-first edit mode', async () => {
+  it('uses the live editor surface for writing', async () => {
     const wrapper = createWrapper()
     await flushPromises()
     expect(wrapper.findComponent(MarkdownTextareaEditor).props()).toMatchObject({
-      previewDefaultCollapsed: true,
-      mobilePreviewExclusive: true,
+      live: true,
+      id: 'thread-create-content',
     })
     wrapper.unmount()
   })

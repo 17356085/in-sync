@@ -87,12 +87,40 @@ def test_content_and_header_fit(page: Page, width: int, dark: bool, path: str) -
     if path != "/threads/new":
         expect(page.locator("main").get_by_text(LONG_TITLE, exact=True)).to_be_visible()
     else:
-        expect(page.locator("textarea").first).to_be_visible()
+        expect(page.get_by_role("textbox", name="帖子正文", exact=True)).to_be_visible()
     output = os.getenv("TEST_LAYOUT_ARTIFACTS")
     if output:
         target = Path(output)
         target.mkdir(parents=True, exist_ok=True)
         page.screenshot(path=str(target / f"{path.strip('/').replace('/', '-')}-{width}-{'dark' if dark else 'light'}.png"), full_page=True)
+    assert_header_fits(page, width)
+
+
+@pytest.mark.ui
+@pytest.mark.parametrize(("width", "columns"), ((1440, 1), (1920, 2), (2560, 2)))
+def test_discover_uses_desktop_width_without_stretching_a_single_card(
+    page: Page, width: int, columns: int,
+) -> None:
+    page.set_viewport_size({"width": width, "height": 1080})
+    install_fixtures(page)
+    page.route("**/api/v1/threads?*", lambda route: route.fulfill(json={
+        "items": [THREAD, {**THREAD, "id": 42, "title": "另一篇社区帖子"}],
+        "total": 2,
+        "page": 1,
+        "size": 10,
+    }))
+    page.goto(BASE_URL + "/discover")
+    rows = page.locator(".discover-page .ui-list-row")
+    expect(rows).to_have_count(2)
+    first, second = (row.bounding_box() for row in rows.all())
+    assert first and second
+    if columns == 2:
+        assert first["x"] < second["x"] and first["y"] == second["y"]
+        assert 500 <= first["width"] < 800
+    else:
+        assert first["x"] == second["x"] and first["y"] < second["y"]
+    shell = page.locator(".community-layout").bounding_box()
+    assert shell and shell["width"] >= min(width * 0.91, 1900)
     assert_header_fits(page, width)
 
 
@@ -222,7 +250,7 @@ def test_editor_link_keyboard_and_route_leave_draft(page: Page, width: int) -> N
     page.set_viewport_size({"width": width, "height": 844})
     install_fixtures(page)
     page.goto(BASE_URL + "/threads/new", wait_until="networkidle")
-    editor = page.locator("textarea").first
+    editor = page.get_by_role("textbox", name="帖子正文", exact=True)
     editor.fill("最后的正文")
     page.get_by_role("button", name="链接", exact=True).click()
     label = page.get_by_placeholder("请输入链接文本")
@@ -234,7 +262,7 @@ def test_editor_link_keyboard_and_route_leave_draft(page: Page, width: int) -> N
     label.fill("社区")
     page.get_by_label("链接地址", exact=True).fill("https://example.com/community")
     page.get_by_label("链接地址", exact=True).press("Enter")
-    expect(editor).to_have_value("最后的正文[社区](https://example.com/community)")
+    expect(editor).to_have_text("最后的正文[社区](https://example.com/community)")
     expect(editor).to_be_focused()
     page.get_by_role("heading", name="发帖", exact=True).click()
     page.get_by_role("navigation", name="移动端导航").get_by_role("link", name="发现", exact=True).click()
