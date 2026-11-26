@@ -1,6 +1,6 @@
 #!/bin/sh
 # Provision the opt-in chat database accounts and keep the application account
-# limited to the DML used by ChatRepository. The script is safe to run again:
+# limited to the DML used by ChatRepository and account closure cleanup. The script is safe to run again:
 # existing accounts must authenticate with the supplied credentials before any
 # grants are changed.
 (
@@ -101,10 +101,10 @@ if [ "$literal_app_grant" = 1 ]; then
 REVOKE ALL PRIVILEGES ON \`$grant_database\`.* FROM '$app_user'@'%';
 SQL
 fi
-# ChatRepository's lifecycle deletes are state updates; it issues no physical
-# DELETE, so SELECT/INSERT/UPDATE are the complete runtime grant set.
+# ChatRepository's normal lifecycle writes are state updates, but account
+# closure removes only the closed owner's private preference and quota rows.
 mysql_admin <<SQL
-GRANT SELECT, INSERT, UPDATE ON \`$grant_database\`.* TO '$app_user'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE ON \`$grant_database\`.* TO '$app_user'@'%';
 SQL
 
 mysql_app --database="$chat_database" -Nse 'SELECT DATABASE()' >/dev/null
@@ -123,9 +123,9 @@ if mysql_migration --database=mysql -Nse 'SELECT DATABASE()' >/dev/null 2>&1; th
 fi
 
 app_grant=$(mysql_admin -Nse \
-    "SELECT COUNT(*) FROM mysql.db WHERE Host = '%' AND User = '$app_user' AND Db = $literal_database AND Select_priv = 'Y' AND Insert_priv = 'Y' AND Update_priv = 'Y' AND Delete_priv = 'N' AND Create_priv = 'N' AND Drop_priv = 'N' AND Grant_priv = 'N' AND Alter_priv = 'N'")
+    "SELECT COUNT(*) FROM mysql.db WHERE Host = '%' AND User = '$app_user' AND Db = $literal_database AND Select_priv = 'Y' AND Insert_priv = 'Y' AND Update_priv = 'Y' AND Delete_priv = 'Y' AND Create_priv = 'N' AND Drop_priv = 'N' AND Grant_priv = 'N' AND Alter_priv = 'N'")
 if [ "$app_grant" != 1 ]; then
-    printf '%s\n' 'Chat runtime account does not have the expected SELECT/INSERT/UPDATE-only schema grant.' >&2
+    printf '%s\n' 'Chat runtime account does not have the expected SELECT/INSERT/UPDATE/DELETE-only schema grant.' >&2
     exit 1
 fi
 

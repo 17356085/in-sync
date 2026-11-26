@@ -25,6 +25,9 @@ logging:
     root: info
 
 app:
+  account:
+    closure-dispatch:
+      enabled: false
   rate-limit:
     fail-closed: false
   auth:

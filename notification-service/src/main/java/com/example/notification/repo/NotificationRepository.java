@@ -63,6 +63,29 @@ public class NotificationRepository {
         return new NotificationPage(items, total == null ? 0 : total);
     }
 
+    public List<Notification> findForAccountExport(Long userId, int limit) {
+        return jdbcTemplate.query(
+                "SELECT id, type, title, content, thread_id, target_id, target_type, read_flag, created_at "
+                        + "FROM notifications WHERE user_id = ? ORDER BY id LIMIT ?",
+                (rs, rowNum) -> {
+                    Notification notification = new Notification();
+                    notification.setId(rs.getLong("id"));
+                    notification.setUserId(userId);
+                    notification.setType(rs.getString("type"));
+                    notification.setTitle(rs.getString("title"));
+                    notification.setContent(rs.getString("content"));
+                    notification.setThreadId(rs.getObject("thread_id", Long.class));
+                    notification.setTargetId(rs.getObject("target_id", Long.class));
+                    notification.setTargetType(rs.getString("target_type"));
+                    notification.setRead(rs.getBoolean("read_flag"));
+                    notification.setCreatedAt(rs.getTimestamp("created_at").toInstant());
+                    return notification;
+                },
+                userId,
+                limit
+        );
+    }
+
     public Optional<Notification> findByIdAndUserId(Long id, Long userId) {
         List<Notification> matches = jdbcTemplate.query(
                 "SELECT " + SELECT_COLUMNS + " FROM notifications WHERE id = ? AND user_id = ?",

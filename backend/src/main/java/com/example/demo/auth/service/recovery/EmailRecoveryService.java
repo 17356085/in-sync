@@ -115,6 +115,47 @@ public class EmailRecoveryService {
         }))) throw invalidCode();
     }
 
+    public void requestExportVerification(Long userId) {
+        requestSensitiveVerification(userId, Purpose.EXPORT);
+    }
+
+    public void requestClosureVerification(Long userId) {
+        requestSensitiveVerification(userId, Purpose.CLOSE);
+    }
+
+    private void requestSensitiveVerification(Long userId, Purpose purpose) {
+        requireMail();
+        User account = requireUser(userId);
+        if (!account.isEmailVerified() || normalizeEmail(account.getEmail()).isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请使用当前密码，或先验证找回邮箱");
+        }
+        String authorizedEmail = account.getEmail();
+        String authorizedCredential = proof.credentialStamp(account);
+        submitMail(() -> {
+            Delivery delivery = transactions.execute(status -> users.findByIdForAccountUpdate(userId)
+                    .filter(user -> user.isEmailVerified() && Objects.equals(authorizedEmail, user.getEmail())
+                            && authorizedCredential.equals(proof.credentialStamp(user)))
+                    .map(user -> issue(user, purpose)).orElse(null));
+            deliver(delivery, purpose);
+        });
+    }
+
+    public long verifyExportCode(Long userId, String code) {
+        return verifySensitiveCode(userId, Purpose.EXPORT, code);
+    }
+
+    public long verifyClosureCode(Long userId, String code) {
+        return verifySensitiveCode(userId, Purpose.CLOSE, code);
+    }
+
+    private long verifySensitiveCode(Long userId, Purpose purpose, String code) {
+        Long version = transactions.execute(status -> users.findByIdForAccountUpdate(userId)
+                .filter(user -> user.isEmailVerified() && consume(user, purpose, code))
+                .map(User::getAuthVersion).orElse(null));
+        if (version == null) throw invalidCode();
+        return version;
+    }
+
     public void requestEmailChange(Long userId, String candidate, String currentPassword) {
         requireMail();
         User account = proof.requirePassword(userId, currentPassword);
@@ -224,6 +265,10 @@ public class EmailRecoveryService {
         if (delivery == null) return;
         if (purpose == Purpose.REPLACE_EMAIL) {
             mailer.sendContactChangeCode(delivery.email(), delivery.code());
+        } else if (purpose == Purpose.EXPORT) {
+            mailer.sendExportCode(delivery.email(), delivery.code());
+        } else if (purpose == Purpose.CLOSE) {
+            mailer.sendClosureCode(delivery.email(), delivery.code());
         } else {
             mailer.sendCode(delivery.email(), delivery.code(), purpose == Purpose.RESET);
         }
@@ -246,7 +291,7 @@ public class EmailRecoveryService {
         return email == null ? "" : email.toLowerCase(Locale.ROOT);
     }
 
-    private enum Purpose { RESET, VERIFY, REPLACE_EMAIL }
+    private enum Purpose { RESET, VERIFY, REPLACE_EMAIL, EXPORT, CLOSE }
 
     private record Delivery(String email, String code) {}
 

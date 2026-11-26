@@ -6,6 +6,8 @@ import com.example.demo.auth.dto.CognitoAuthFlowResponse;
 import com.example.demo.auth.service.otp.CognitoOtpClient;
 import com.example.demo.user.entity.User;
 import com.example.demo.user.repo.UserRepository;
+import com.example.demo.user.service.CoreAccountClosure;
+import com.example.demo.user.service.UserSettingsService;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -27,8 +29,10 @@ import org.springframework.test.context.aot.DisabledInAotMode;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.web.server.ResponseStatusException;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.timeout;
@@ -66,6 +70,9 @@ class AccountRecoveryIT {
     @Autowired PasswordEncoder passwords;
     @Autowired JwtTokenProvider tokens;
     @Autowired JdbcTemplate jdbc;
+    @Autowired EmailRecoveryService emailRecovery;
+    @Autowired CoreAccountClosure closure;
+    @Autowired UserSettingsService userSettings;
     @MockitoBean SmtpRecoveryMailer mailer;
     @MockitoBean CognitoOtpClient otp;
 
@@ -112,6 +119,75 @@ class AccountRecoveryIT {
         requestReset(unknown).andExpect(status().isAccepted()).andExpect(content().string(""));
         verify(mailer, after(250).never()).sendCode(eq(unverified.getEmail()), org.mockito.ArgumentMatchers.anyString(), eq(true));
         verify(mailer, after(250).never()).sendCode(eq(unknown), org.mockito.ArgumentMatchers.anyString(), eq(true));
+    }
+
+    @Test
+    void issues_an_export_code_uniquely_to_the_verified_owner_and_consumes_it_once() throws Exception {
+        User owner = user(true);
+        User other = user(true);
+        String token = tokens.generateToken(owner.getId(), owner.getUsername());
+        String route = "/api/v1/users/me/data-export/email-code";
+
+        mvc.perform(post(route)).andExpect(status().isUnauthorized());
+        mvc.perform(post(route).header("Authorization", bearer(token))).andExpect(status().isAccepted());
+        var code = ArgumentCaptor.forClass(String.class);
+        verify(mailer, timeout(3000)).sendExportCode(eq(owner.getEmail()), code.capture());
+        reset(owner.getEmail(), code.getValue(), NEW_PASSWORD).andExpect(status().isBadRequest());
+        assertThatThrownBy(() -> emailRecovery.verifyExportCode(other.getId(), code.getValue()))
+                .isInstanceOf(ResponseStatusException.class);
+        assertThat(emailRecovery.verifyExportCode(owner.getId(), code.getValue())).isEqualTo(owner.getAuthVersion());
+        assertThatThrownBy(() -> emailRecovery.verifyExportCode(owner.getId(), code.getValue()))
+                .isInstanceOf(ResponseStatusException.class);
+    }
+
+    @Test
+    void closes_only_the_verified_owner_and_records_pending_owner_service_cleanup() throws Exception {
+        jdbc.execute("CREATE TABLE IF NOT EXISTS social_friend_requests (low_id BIGINT, high_id BIGINT)");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS chat_blocks (blocker_id BIGINT, blocked_id BIGINT)");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS popular_search_terms (account_id BIGINT)");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS account_closure_jobs (user_id BIGINT PRIMARY KEY,"
+                + " requested_at TIMESTAMP NOT NULL, chat_completed_at TIMESTAMP, notification_completed_at TIMESTAMP)");
+        User owner = user(true);
+        User peer = user(true);
+        String ownerToken = tokens.generateToken(owner.getId(), owner.getUsername());
+        String peerToken = tokens.generateToken(peer.getId(), peer.getUsername());
+        jdbc.update("INSERT INTO chat_blocks (blocker_id, blocked_id) VALUES (?, ?)", owner.getId(), peer.getId());
+        jdbc.update("INSERT INTO popular_search_terms (account_id) VALUES (?), (?)", owner.getId(), peer.getId());
+
+        assertThatThrownBy(() -> closure.close(owner.getId(), owner.getAuthVersion() + 1))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        error -> assertThat(error.getStatusCode().value()).isEqualTo(401));
+
+        String route = "/api/v1/users/me/account-closure";
+        String data = "{\"confirmation\":\"注销账号\",\"currentPassword\":\"" + OLD_PASSWORD + "\"}";
+        mvc.perform(post(route).contentType(MediaType.APPLICATION_JSON).content(data))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post(route).header("Authorization", bearer(ownerToken))
+                        .contentType(MediaType.APPLICATION_JSON).content(data.replace("注销账号", "取消")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post(route).header("Authorization", bearer(ownerToken))
+                        .contentType(MediaType.APPLICATION_JSON).content(data.replace(OLD_PASSWORD, "IncorrectPassword")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post(route).header("Authorization", bearer(ownerToken))
+                        .contentType(MediaType.APPLICATION_JSON).content(data))
+                .andExpect(status().isAccepted());
+
+        User closed = users.findById(owner.getId()).orElseThrow();
+        assertThat(closed.isClosed()).isTrue();
+        assertThat(closed.getEmail()).isNull();
+        assertThat(closed.getPhone()).isNull();
+        assertThat(closed.getUsername()).isNotEqualTo(owner.getUsername());
+        assertThat(userSettings.shouldDeliver(owner.getId(), "reply")).isFalse();
+        assertThat(userSettings.shouldDeliver(peer.getId(), "reply")).isTrue();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM account_closure_jobs WHERE user_id = ?"
+                        + " AND chat_completed_at IS NULL AND notification_completed_at IS NULL",
+                Integer.class, owner.getId())).isEqualTo(1);
+        assertThat(jdbc.queryForList("SELECT account_id FROM popular_search_terms", Long.class))
+                .containsExactly(peer.getId());
+        mvc.perform(get("/api/v1/users/" + owner.getId() + "/profile")).andExpect(status().isNotFound());
+        mvc.perform(get(VERIFY).header("Authorization", bearer(ownerToken))).andExpect(status().isUnauthorized());
+        mvc.perform(get(VERIFY).header("Authorization", bearer(peerToken))).andExpect(status().isOk());
+        login(owner.getEmail(), OLD_PASSWORD).andExpect(status().isUnauthorized());
     }
 
     @Test

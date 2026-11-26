@@ -29,4 +29,10 @@ public class RelationshipAccountLock {
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "用户不存在"));
         }
     }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockClosedAccount(long userId) {
+        users.findClosedForCleanup(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "注销账号不存在"));
+    }
 }

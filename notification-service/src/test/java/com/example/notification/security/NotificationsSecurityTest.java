@@ -19,14 +19,19 @@ import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.containsString;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 @AutoConfigureMockMvc
@@ -72,6 +77,12 @@ class NotificationsSecurityTest {
     }
 
     @Test
+    void anonymous_account_export_is_rejected() throws Exception {
+        mockMvc.perform(get("/api/v1/notifications/account-export"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void anonymous_patch_is_rejected() throws Exception {
         mockMvc.perform(patch("/api/v1/notifications/{id}/read", userANotificationId))
                 .andExpect(status().isUnauthorized());
@@ -111,6 +122,47 @@ class NotificationsSecurityTest {
         mockMvc.perform(patch("/api/v1/notifications/{id}/read", userBNotificationId)
                         .header("Authorization", bearerToken(101L)))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void account_export_is_owner_scoped_ordered_and_private() throws Exception {
+        long laterUserANotificationId = insertNotification(101L, "A-later");
+
+        mockMvc.perform(get("/api/v1/notifications/account-export")
+                        .header("Authorization", bearerToken(101L)))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", allOf(
+                        containsString("private"), containsString("no-store")
+                )))
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].id").value(userANotificationId))
+                .andExpect(jsonPath("$.items[1].id").value(laterUserANotificationId))
+                .andExpect(jsonPath("$.items[0].type").value("system"))
+                .andExpect(jsonPath("$.items[0].title").value("Notification A"))
+                .andExpect(jsonPath("$.items[0].content").value("Content A"))
+                .andExpect(jsonPath("$.items[0].read").value(false))
+                .andExpect(jsonPath("$.items[0].userId").doesNotExist())
+                .andExpect(jsonPath("$.items[0].idempotencyKey").doesNotExist())
+                .andExpect(jsonPath("$.items[0].link").doesNotExist());
+    }
+
+    @Test
+    void account_export_rejects_more_than_two_thousand_rows() throws Exception {
+        jdbcTemplate.update("DELETE FROM notifications WHERE user_id = ?", 101L);
+        List<Object[]> rows = new ArrayList<>(2_001);
+        for (int i = 0; i < 2_001; i++) {
+            rows.add(new Object[]{101L, "system", "Overflow " + i, "Overflow content " + i, false,
+                    Timestamp.from(Instant.now())});
+        }
+        jdbcTemplate.batchUpdate(
+                "INSERT INTO notifications (user_id, type, title, content, read_flag, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                rows
+        );
+
+        mockMvc.perform(get("/api/v1/notifications/account-export")
+                        .header("Authorization", bearerToken(101L)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("CONFLICT"));
     }
 
     @Test

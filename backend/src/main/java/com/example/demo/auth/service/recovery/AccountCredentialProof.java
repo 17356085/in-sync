@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
 @Component
-class AccountCredentialProof {
+public class AccountCredentialProof {
     private final UserRepository users;
     private final PasswordEncoder passwords;
     private final SecretKeySpec key;
@@ -29,12 +29,22 @@ class AccountCredentialProof {
 
     User requirePassword(Long userId, String currentPassword) {
         PasswordPolicy.requireBcryptLength(currentPassword);
-        User user = users.findById(userId)
+        User user = users.findById(userId).filter(account -> !account.isClosed())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
         if (!passwords.matches(currentPassword, user.getPasswordHash())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "当前密码不正确");
         }
         return user;
+    }
+
+    public long verifyCurrentPassword(Long userId, String currentPassword) {
+        return requirePassword(userId, currentPassword).getAuthVersion();
+    }
+
+    public void requireUnchangedCredentials(Long userId, long version) {
+        if (users.findAuthVersionById(userId).filter(current -> current == version).isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "账号验证已失效，请重新登录");
+        }
     }
 
     String codeMac(String challengeId, String contactStamp, String credentialStamp, String code) {

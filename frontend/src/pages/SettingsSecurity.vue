@@ -386,7 +386,10 @@ onBeforeUnmount(() => {
               </button>
             </article>
           </div>
-          <router-link to="/settings/recovery-email" class="ui-link inline-block text-sm">验证找回邮箱</router-link>
+          <div class="flex flex-wrap gap-x-4 gap-y-2">
+            <router-link to="/settings/recovery-email" class="ui-link inline-block text-sm">验证找回邮箱</router-link>
+            <router-link id="settings-security-account-data" to="/settings/data" class="ui-link inline-block text-sm">导出账户数据</router-link>
+          </div>
 
           <form v-if="activeChannel" class="rounded-lg border border-[var(--ui-accent)]/40 bg-[var(--ui-subtle)] p-4" @submit.prevent="codeSent ? confirmCode() : requestCode()">
             <div class="flex items-start justify-between gap-3">

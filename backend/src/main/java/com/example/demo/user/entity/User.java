@@ -8,6 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.time.OffsetDateTime;
+import java.util.UUID;
 
 @Entity
 @Table(name = "users", uniqueConstraints = {
@@ -16,6 +17,7 @@ import java.time.OffsetDateTime;
         @UniqueConstraint(columnNames = {"phone"})
 })
 public class User {
+    public static final String CLOSED_DISPLAY_NAME = "已注销用户";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -44,6 +46,22 @@ public class User {
 
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt = OffsetDateTime.now();
+
+    @Column(name = "closed_at")
+    private OffsetDateTime closedAt;
+
+    public boolean isClosed() { return closedAt != null; }
+
+    public void close(OffsetDateTime closedAt) {
+        this.closedAt = closedAt;
+        username = CLOSED_DISPLAY_NAME + "#" + UUID.randomUUID();
+        email = null;
+        phone = null;
+        emailVerified = false;
+        phoneVerified = false;
+        passwordHash = "ACCOUNT_CLOSED";
+        rotateAuthVersion();
+    }
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }

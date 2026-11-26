@@ -112,6 +112,22 @@ public class RemoteNotificationService implements NotificationService {
     }
 
     @Override
+    public void closeAccount(long userId) {
+        try {
+            var result = restClient.post().uri("/api/v1/notifications/internal/account-closure")
+                    .header(INTERNAL_CREDENTIAL_HEADER, internalServiceToken)
+                    .headers(this::addRequestId)
+                    .body(java.util.Map.of("userId", userId))
+                    .retrieve().toBodilessEntity();
+            if (result.getStatusCode() != HttpStatus.NO_CONTENT) {
+                throw serviceUnavailable();
+            }
+        } catch (org.springframework.web.client.RestClientException failure) {
+            throw serviceUnavailable();
+        }
+    }
+
+    @Override
     public NotificationDto create(Long userId, String type, String title, String content,
                                   Long threadId, Long targetId, String targetType) {
         return create(userId, type, title, content, threadId, targetId, targetType, null);

@@ -1,0 +1,481 @@
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeRouteLeave } from 'vue-router'
+import {
+  getChatAccountExport,
+  getNotificationsAccountExport,
+  getVerifiedAccountEmail,
+  requestAccountExportEmailCode,
+  submitAccountExport,
+} from '@/api/accountData'
+import SettingsAccountClosure from '@/pages/settings/SettingsAccountClosure.vue'
+import { useAuthStore, type AuthOperationContext } from '@/stores/auth'
+import type { ApiError } from '@/types'
+import { getStoredAccessToken, hasRealToken } from '@/utils/authStorage'
+
+type ProofMethod = 'password' | 'email'
+type ExportStage = 'identity' | 'services'
+
+interface AuthBoundOperation {
+  context: AuthOperationContext
+  token: string
+  sequence: number
+}
+
+const authStore = useAuthStore()
+const method = ref<ProofMethod>('password')
+const currentPassword = ref('')
+const emailCode = ref('')
+const verifiedEmail = ref<string | null>(null)
+const emailLoading = ref(true)
+const emailLoadError = ref('')
+const emailCodeSent = ref(false)
+const cooldown = ref(0)
+const submitting = ref(false)
+const error = ref('')
+const message = ref('')
+const messageIsError = ref(false)
+
+let cooldownTimer: ReturnType<typeof setInterval> | null = null
+let operationSequence = 0
+let disposed = false
+
+function clearCooldown(): void {
+  if (cooldownTimer !== null) {
+    clearInterval(cooldownTimer)
+    cooldownTimer = null
+  }
+  cooldown.value = 0
+}
+
+function startCooldown(): void {
+  clearCooldown()
+  cooldown.value = 60
+  cooldownTimer = setInterval(() => {
+    if (cooldown.value <= 1) {
+      clearCooldown()
+      return
+    }
+    cooldown.value -= 1
+  }, 1000)
+}
+
+function setFeedback(nextMessage: string, isError = false): void {
+  message.value = nextMessage
+  messageIsError.value = isError
+}
+
+function beginOperation(): AuthBoundOperation | null {
+  const token = String(authStore.token || '').trim()
+  if (!hasRealToken(token) || token !== getStoredAccessToken()) return null
+  const context = authStore.captureAuthOperationContext()
+  if (!authStore.isAuthOperationContextCurrent(context)) return null
+  return { context, token, sequence: ++operationSequence }
+}
+
+function isCurrent(operation: AuthBoundOperation): boolean {
+  return !disposed
+    && operation.sequence === operationSequence
+    && authStore.isAuthOperationContextCurrent(operation.context)
+}
+
+function statusOf(apiError: unknown): number | undefined {
+  const status = (apiError as ApiError | null | undefined)?.response?.status
+  return typeof status === 'number' ? status : undefined
+}
+
+function apiMessage(apiError: unknown): string {
+  const response = (apiError as ApiError | null | undefined)?.response as { data?: unknown } | undefined
+  const data = response?.data
+  if (typeof data === 'string') {
+    const normalized = data.trim()
+    if (normalized && !normalized.startsWith('<') && normalized.length <= 240) return normalized
+  }
+  if (typeof data === 'object' && data !== null && !Array.isArray(data)) {
+    const record = data as { message?: unknown; detail?: unknown }
+    if (typeof record.message === 'string' && record.message.trim()) return record.message.trim()
+    if (typeof record.detail === 'string' && record.detail.trim()) return record.detail.trim()
+  }
+  const fallback = (apiError as { message?: unknown } | null | undefined)?.message
+  return typeof fallback === 'string' && fallback.trim() ? fallback.trim() : ''
+}
+
+function exportErrorMessage(apiError: unknown, stage: ExportStage): string {
+  const status = statusOf(apiError)
+  if (status === 409) return '导出数据量过大，暂时无法生成文件，请稍后重试。'
+  if (status === 429) return '请求过于频繁，请稍后再试。'
+  if (status === 401 || status === 403) return '登录状态已变化，请刷新页面后重试。'
+  if (status === 400 && stage === 'identity') return '身份验证失败，请检查凭据后重试。'
+  if (stage === 'services') return '聊天或通知服务暂时不可用，未生成文件，请稍后重试。'
+  return apiMessage(apiError) || '账户导出失败，请稍后重试。'
+}
+
+function normalizeJsonDocument(value: string, label: string): unknown {
+  const normalized = value.trim()
+  if (!normalized) throw new Error(`${label}导出响应为空，请稍后重试`)
+  try {
+    return JSON.parse(normalized)
+  } catch {
+    throw new Error(`${label}导出响应格式错误，请稍后重试`)
+  }
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function hasOwn(value: Record<string, unknown>, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(value, key)
+}
+
+function composeExport(core: string, chat: string, notifications: string): string {
+  const coreValue = normalizeJsonDocument(core, '账号数据服务')
+  const chatValue = normalizeJsonDocument(chat, '聊天服务')
+  const notificationValue = normalizeJsonDocument(notifications, '通知服务')
+  if (!isObject(coreValue)
+    || !hasOwn(coreValue, 'identity')
+    || !isObject(coreValue.identity)
+    || !hasOwn(coreValue, 'content')
+    || !isObject(coreValue.content)) {
+    throw new Error('账号数据服务导出响应缺少必要字段，请稍后重试')
+  }
+  if (!isObject(chatValue)
+    || !hasOwn(chatValue, 'memberships')
+    || !Array.isArray(chatValue.memberships)
+    || !hasOwn(chatValue, 'sentMessages')
+    || !Array.isArray(chatValue.sentMessages)) {
+    throw new Error('聊天服务账户导出响应格式错误，请稍后重试')
+  }
+  if (!isObject(notificationValue)
+    || !hasOwn(notificationValue, 'items')
+    || !Array.isArray(notificationValue.items)) {
+    throw new Error('通知服务账户导出响应格式错误，请稍后重试')
+  }
+
+  // Embed the original response text rather than serializing parsed values;
+  // this keeps decimal IDs beyond Number.MAX_SAFE_INTEGER byte-for-byte intact.
+  return `{"version":1,"generatedAt":${JSON.stringify(new Date().toISOString())},"core":${core},"chat":${chat},"notifications":${notifications}}`
+}
+
+function triggerDownload(content: string, operation: AuthBoundOperation): boolean {
+  if (!isCurrent(operation)) return false
+  if (typeof URL.createObjectURL !== 'function') throw new Error('当前浏览器不支持文件下载，请更换浏览器后重试。')
+
+  // This is the first file allocation. Re-check ownership immediately before
+  // it and again before the anchor click so a switched account cannot receive
+  // an export from the previous account.
+  if (!isCurrent(operation)) return false
+  const blob = new Blob([content], { type: 'application/json;charset=utf-8' })
+  if (!isCurrent(operation)) return false
+  const objectUrl = URL.createObjectURL(blob)
+  let downloadStarted = false
+  try {
+    if (!isCurrent(operation)) return false
+    const anchor = document.createElement('a')
+    anchor.href = objectUrl
+    anchor.download = `insync-account-export-${new Date().toISOString().slice(0, 10)}.json`
+    anchor.rel = 'noopener'
+    document.body.appendChild(anchor)
+    if (!isCurrent(operation)) {
+      anchor.remove()
+      return false
+    }
+    anchor.click()
+    downloadStarted = true
+    anchor.remove()
+    return true
+  } finally {
+    if (downloadStarted) {
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
+    } else {
+      URL.revokeObjectURL(objectUrl)
+    }
+  }
+}
+
+async function loadVerifiedEmail(): Promise<void> {
+  const operation = beginOperation()
+  if (!operation) {
+    emailLoading.value = false
+    emailLoadError.value = '登录状态已变化，请刷新页面后重试'
+    return
+  }
+
+  emailLoading.value = true
+  emailLoadError.value = ''
+  try {
+    const email = await getVerifiedAccountEmail(operation.token)
+    if (!isCurrent(operation)) return
+    verifiedEmail.value = email
+    if (!email && method.value === 'email') method.value = 'password'
+  } catch (loadError: unknown) {
+    if (!isCurrent(operation)) return
+    emailLoadError.value = apiMessage(loadError) || '已验证邮箱状态加载失败，请重试'
+  } finally {
+    if (isCurrent(operation)) emailLoading.value = false
+  }
+}
+
+function onMethodChanged(): void {
+  error.value = ''
+  setFeedback('')
+  if (method.value === 'password') {
+    emailCode.value = ''
+    emailCodeSent.value = false
+    clearCooldown()
+  } else {
+    currentPassword.value = ''
+  }
+}
+
+async function requestEmailCode(): Promise<void> {
+  if (submitting.value || emailLoading.value || cooldown.value > 0 || !verifiedEmail.value) return
+
+  error.value = ''
+  setFeedback('')
+  const operation = beginOperation()
+  if (!operation) {
+    error.value = '登录状态已变化，请刷新页面后重试'
+    return
+  }
+
+  submitting.value = true
+  try {
+    await requestAccountExportEmailCode(operation.token)
+    if (!isCurrent(operation)) return
+    emailCodeSent.value = true
+    emailCode.value = ''
+    setFeedback(`验证码已发送至 ${verifiedEmail.value}，请在有效期内完成导出。`)
+    startCooldown()
+  } catch (requestError: unknown) {
+    if (!isCurrent(operation)) return
+    const status = statusOf(requestError)
+    const fallback = status === 400
+      ? '当前没有可用的已验证邮箱，请先验证找回邮箱。'
+      : status === 503
+        ? '邮箱验证服务暂不可用，请稍后再试。'
+        : '验证码发送失败，请稍后再试。'
+    error.value = apiMessage(requestError) || fallback
+  } finally {
+    if (isCurrent(operation)) submitting.value = false
+  }
+}
+
+async function submitExport(): Promise<void> {
+  if (submitting.value) return
+
+  error.value = ''
+  setFeedback('')
+  let proof: { currentPassword: string } | { emailCode: string }
+  if (method.value === 'password') {
+    if (!currentPassword.value) {
+      error.value = '请输入当前密码'
+      return
+    }
+    proof = { currentPassword: currentPassword.value }
+  } else {
+    if (!verifiedEmail.value) {
+      error.value = '当前没有可用的已验证邮箱，请先验证找回邮箱。'
+      return
+    }
+    if (!emailCodeSent.value) {
+      error.value = '请先发送邮箱验证码'
+      return
+    }
+    const code = emailCode.value.trim()
+    if (!/^\d{8}$/.test(code)) {
+      error.value = '请输入 8 位数字验证码'
+      return
+    }
+    proof = { emailCode: code }
+  }
+
+  const operation = beginOperation()
+  if (!operation) {
+    error.value = '登录状态已变化，请刷新页面后重试'
+    return
+  }
+
+  submitting.value = true
+  let stage: ExportStage = 'identity'
+  try {
+    const coreRequest = submitAccountExport(operation.token, proof)
+    // Never keep a password or one-time code in reactive state after submit.
+    currentPassword.value = ''
+    emailCode.value = ''
+    const core = await coreRequest
+    if (!isCurrent(operation)) return
+
+    stage = 'services'
+    const [chat, notifications] = await Promise.all([
+      getChatAccountExport(operation.token),
+      getNotificationsAccountExport(operation.token),
+    ])
+    if (!isCurrent(operation)) return
+
+    const content = composeExport(core, chat, notifications)
+    if (!isCurrent(operation)) return
+    if (!triggerDownload(content, operation)) return
+    if (!isCurrent(operation)) return
+
+    emailCodeSent.value = false
+    clearCooldown()
+    setFeedback('账户数据已开始下载。')
+  } catch (exportError: unknown) {
+    if (!isCurrent(operation)) return
+    setFeedback(exportErrorMessage(exportError, stage), true)
+  } finally {
+    currentPassword.value = ''
+    emailCode.value = ''
+    if (isCurrent(operation)) submitting.value = false
+  }
+}
+
+function invalidateOperations(): void {
+  disposed = true
+  operationSequence += 1
+  clearCooldown()
+}
+
+function resetForAuthChange(): void {
+  operationSequence += 1
+  clearCooldown()
+  method.value = 'password'
+  currentPassword.value = ''
+  emailCode.value = ''
+  verifiedEmail.value = null
+  emailCodeSent.value = false
+  emailLoading.value = true
+  emailLoadError.value = ''
+  error.value = ''
+  submitting.value = false
+  setFeedback('')
+  if (!disposed) void loadVerifiedEmail()
+}
+
+function onBeforeUnload(): void {
+  invalidateOperations()
+}
+
+onMounted(() => {
+  window.addEventListener('beforeunload', onBeforeUnload)
+  void loadVerifiedEmail()
+})
+
+watch(() => String(authStore.token || ''), (nextToken, previousToken) => {
+  if (nextToken === previousToken || disposed) return
+  resetForAuthChange()
+})
+
+onBeforeRouteLeave(() => {
+  invalidateOperations()
+  return true
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', onBeforeUnload)
+  invalidateOperations()
+})
+</script>
+
+<template>
+  <section class="ui-page mx-auto max-w-2xl px-4 py-8 sm:py-10">
+    <div class="ui-panel space-y-7 p-5 sm:p-6">
+      <header class="space-y-2">
+        <h1 class="ui-title">导出账户数据</h1>
+        <p class="ui-description">下载属于你的 InSync 账户数据副本，并在本地保存。</p>
+      </header>
+
+      <section aria-labelledby="settings-account-data-scope-title" class="space-y-3">
+        <h2 id="settings-account-data-scope-title" class="text-base font-semibold">导出范围</h2>
+        <p class="ui-muted text-sm">文件会合并三个服务返回的账户数据。</p>
+        <ul class="ui-muted list-disc space-y-1 pl-5 text-sm">
+          <li>账号资料、本人帖子和评论、关系与收藏</li>
+          <li>可见的本人已发消息、会话成员状态与聊天偏好</li>
+          <li>发给本人的站内通知</li>
+        </ul>
+        <p class="text-sm">只有三项服务都成功返回才会下载文件。任一服务出错都不会生成部分导出。</p>
+      </section>
+
+      <section aria-labelledby="settings-account-data-proof-title" class="space-y-4 border-t border-gray-200 pt-7 dark:border-gray-700">
+        <div>
+          <h2 id="settings-account-data-proof-title" class="text-base font-semibold">验证身份</h2>
+          <p class="ui-muted mt-1 text-sm">请选择一种方式确认这是你的账户。</p>
+        </div>
+
+        <fieldset :disabled="submitting" class="space-y-3">
+          <legend class="sr-only">身份验证方式</legend>
+          <label class="flex items-start gap-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+            <input v-model="method" type="radio" value="password" class="mt-1" @change="onMethodChanged" />
+            <span>
+              <span class="block text-sm font-medium">当前密码</span>
+              <span class="ui-muted block text-xs">适用于设置了密码的账户。</span>
+            </span>
+          </label>
+
+          <label class="flex items-start gap-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700" :class="!verifiedEmail ? 'opacity-70' : ''">
+            <input v-model="method" type="radio" value="email" :disabled="emailLoading || !verifiedEmail" class="mt-1" @change="onMethodChanged" />
+            <span>
+              <span class="block text-sm font-medium">已验证邮箱</span>
+              <span v-if="emailLoading" class="ui-muted block text-xs">正在检查可用邮箱…</span>
+              <span v-else-if="verifiedEmail" class="ui-muted block break-all text-xs">验证码将发送至 {{ verifiedEmail }}</span>
+              <span v-else class="ui-muted block text-xs">当前没有可用的已验证邮箱，请先验证找回邮箱。</span>
+            </span>
+          </label>
+        </fieldset>
+
+        <div v-if="emailLoadError" class="ui-error flex flex-wrap items-center justify-between gap-3 text-sm" role="alert">
+          <span>{{ emailLoadError }}</span>
+          <button type="button" class="ui-button px-3 py-1.5 text-xs" :disabled="submitting" @click="loadVerifiedEmail">重试</button>
+        </div>
+
+        <form class="space-y-4" @submit.prevent="submitExport">
+          <div v-if="method === 'password'">
+            <label for="settings-account-data-current-password" class="mb-1 block text-sm font-medium">当前密码</label>
+            <input
+              id="settings-account-data-current-password"
+              v-model="currentPassword"
+              type="password"
+              autocomplete="current-password"
+              class="ui-field text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]"
+            />
+          </div>
+
+          <template v-else>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <p class="ui-muted text-sm">验证码会发送到当前已验证邮箱。</p>
+              <button id="settings-account-data-request-code" type="button" class="ui-button" :disabled="submitting || emailLoading || !verifiedEmail || cooldown > 0" @click="requestEmailCode">
+                {{ cooldown > 0 ? `${cooldown} 秒后可重试` : (emailCodeSent ? '重新发送验证码' : '发送验证码') }}
+              </button>
+            </div>
+            <div v-if="emailCodeSent">
+              <label for="settings-account-data-email-code" class="mb-1 block text-sm font-medium">邮箱验证码</label>
+              <input
+                id="settings-account-data-email-code"
+                v-model.trim="emailCode"
+                type="text"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength="8"
+                pattern="[0-9]{8}"
+                class="ui-field text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]"
+              />
+            </div>
+          </template>
+
+          <p v-if="error" role="alert" aria-live="assertive" class="text-sm text-red-600 dark:text-red-400">{{ error }}</p>
+          <p v-if="message" :class="messageIsError ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-300'" :role="messageIsError ? 'alert' : 'status'" aria-live="polite">{{ message }}</p>
+
+          <div class="flex flex-wrap justify-end gap-2 pt-1">
+            <router-link to="/settings/security" class="ui-button">返回账号安全</router-link>
+            <button id="settings-account-data-submit" type="submit" class="ui-button-primary" :disabled="submitting || (method === 'email' && !emailCodeSent)">
+              {{ submitting ? '验证并导出中…' : '验证并下载' }}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <SettingsAccountClosure :verified-email="verifiedEmail" :email-loading="emailLoading" />
+    </div>
+  </section>
+</template>

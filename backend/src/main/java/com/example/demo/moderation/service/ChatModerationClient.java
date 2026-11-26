@@ -20,7 +20,7 @@ import java.util.UUID;
 
 @Component
 @ConditionalOnProperty(name = "app.chat.owner", havingValue = "remote")
-class ChatModerationClient {
+public class ChatModerationClient {
     private static final String BASE_PATH = "/internal/v1/chat/";
     private final RestClient client;
 
@@ -76,6 +76,15 @@ class ChatModerationClient {
         }
     }
 
+    public void closeAccount(long userId) {
+        try {
+            var response = request("account-closure", new AccountClosure(userId)).retrieve().toBodilessEntity();
+            if (response.getStatusCode() != HttpStatus.NO_CONTENT) throw closureUnavailable();
+        } catch (RestClientException failure) {
+            throw closureUnavailable();
+        }
+    }
+
     Outcome apply(ChatReportDecisionStore.Decision decision) {
         var command = new Command(decision.decisionId(), Long.toString(decision.version()),
                 Long.toString(decision.messageId()), Long.toString(decision.reportId()), decision.hidden());
@@ -106,9 +115,14 @@ class ChatModerationClient {
         return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "聊天举报暂不可用，请重试");
     }
 
+    private static ResponseStatusException closureUnavailable() {
+        return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "聊天账号清理暂不可用");
+    }
+
     enum Outcome { APPLIED, STALE, TARGET_MISSING, CONFLICT }
     private record Access(String messageId, String reporterId) {}
     private record Target(String messageId) {}
+    private record AccountClosure(long userId) {}
     private record Evidence(String body) {}
     private record Command(UUID decisionId, String version, String messageId, String reportId, boolean hidden) {}
     private record Receipt(UUID decisionId, String version, String messageId, String reportId, Boolean hidden, Outcome outcome) {}

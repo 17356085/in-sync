@@ -2,6 +2,7 @@ package com.example.notification.service;
 
 import com.example.notification.dto.CreateNotificationRequest;
 import com.example.notification.dto.NotificationDto;
+import com.example.notification.dto.NotificationAccountExportResponse;
 import com.example.notification.dto.NotificationPageResponse;
 import com.example.notification.entity.Notification;
 import com.example.notification.repo.NotificationRepository;
@@ -16,6 +17,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class PersistentNotificationService implements NotificationService {
+    private static final int MAX_ACCOUNT_EXPORT_ITEMS = 2_000;
+
     private final NotificationRepository notificationRepository;
     private final NotificationCreateTransaction notificationCreateTransaction;
     private final NotificationEventLog events;
@@ -55,8 +58,35 @@ public class PersistentNotificationService implements NotificationService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public NotificationAccountExportResponse accountExport(Long userId) {
+        var notifications = notificationRepository.findForAccountExport(userId, MAX_ACCOUNT_EXPORT_ITEMS + 1);
+        if (notifications.size() > MAX_ACCOUNT_EXPORT_ITEMS) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "通知记录超出单次导出上限");
+        }
+        return new NotificationAccountExportResponse(
+                notifications.stream().map(this::toAccountExportItem).toList()
+        );
+    }
+
+    @Override
+    @Transactional
+    public void closeAccount(Long userId) {
+        if (userId == null || userId <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "需要有效的用户ID");
+        }
+        events.closeAccount(userId);
+    }
+
+    @Override
     @Transactional
     public NotificationDto markRead(Long userId, Long id) {
+        if (userId == null || userId <= 0 || id == null || id <= 0) {
+            return null;
+        }
+        if (events != null && events.lockCursor(userId).accountClosed()) {
+            return null;
+        }
         return notificationRepository.findByIdAndUserId(id, userId)
                 .map(notification -> {
                     if (!notification.isRead()) {
@@ -73,12 +103,6 @@ public class PersistentNotificationService implements NotificationService {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public NotificationDto create(CreateNotificationRequest request) {
         String idempotencyKey = request.getEventId() == null ? null : request.getEventId().toString();
-        if (idempotencyKey != null) {
-            Notification existing = notificationRepository.findByIdempotencyKey(idempotencyKey).orElse(null);
-            if (existing != null) {
-                return toDto(requireSamePayload(existing, request));
-            }
-        }
 
         Notification notification = new Notification();
         notification.setUserId(request.getUserId());
@@ -91,7 +115,8 @@ public class PersistentNotificationService implements NotificationService {
         notification.setIdempotencyKey(idempotencyKey);
         notification.setRead(false);
         try {
-            return toDto(notificationCreateTransaction.insert(notification));
+            Notification saved = notificationCreateTransaction.insert(notification);
+            return toDto(idempotencyKey == null ? saved : requireSamePayload(saved, request));
         } catch (DataIntegrityViolationException duplicate) {
             // The insert transaction is already rolled back. Re-read from a
             // fresh JDBC operation before deciding whether this is a replay.
@@ -128,6 +153,20 @@ public class PersistentNotificationService implements NotificationService {
                 notification.getThreadId(),
                 notification.getTargetId(),
                 notification.getTargetType()
+        );
+    }
+
+    private NotificationAccountExportResponse.Item toAccountExportItem(Notification notification) {
+        return new NotificationAccountExportResponse.Item(
+                notification.getId(),
+                notification.getType(),
+                notification.getTitle(),
+                notification.getContent(),
+                notification.getThreadId(),
+                notification.getTargetId(),
+                notification.getTargetType(),
+                notification.isRead(),
+                notification.getCreatedAt()
         );
     }
 }

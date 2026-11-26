@@ -7,12 +7,14 @@ import java.time.Instant;
 import java.util.List;
 import java.util.regex.Pattern;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
+import org.springframework.web.server.ResponseStatusException;
 
 /** Coordinates the persisted metadata for signed access-token sessions. */
 @Service
@@ -39,6 +41,9 @@ public class AuthSessionService {
         if (userId == null || userId <= 0 || authVersion < 0 || createdAt == null || expiresAt == null
                 || !expiresAt.isAfter(createdAt)) {
             throw new IllegalArgumentException("invalid auth session metadata");
+        }
+        if (users.findByIdForAccountUpdate(userId).filter(user -> user.getAuthVersion() == authVersion).isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "账号身份已变化，请重新登录");
         }
         sessions.save(new AuthSession(id, userId, authVersion, createdAt, expiresAt, currentDeviceLabel()));
     }

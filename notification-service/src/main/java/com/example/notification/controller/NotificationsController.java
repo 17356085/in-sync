@@ -1,7 +1,9 @@
 package com.example.notification.controller;
 
 import com.example.notification.dto.CreateNotificationRequest;
+import com.example.notification.dto.AccountClosureRequest;
 import com.example.notification.dto.NotificationDto;
+import com.example.notification.dto.NotificationAccountExportResponse;
 import com.example.notification.dto.NotificationPageResponse;
 import com.example.notification.service.NotificationService;
 import jakarta.validation.Valid;
@@ -10,6 +12,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -45,6 +48,16 @@ public class NotificationsController {
         return ResponseEntity.ok(body);
     }
 
+    @GetMapping("/account-export")
+    public ResponseEntity<NotificationAccountExportResponse> accountExport(
+            @AuthenticationPrincipal Long userId
+    ) {
+        NotificationAccountExportResponse body = notificationService.accountExport(requireUserId(userId));
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore().cachePrivate())
+                .body(body);
+    }
+
     @PatchMapping("/{id}/read")
     public ResponseEntity<NotificationDto> markRead(
             @AuthenticationPrincipal Long userId,
@@ -60,6 +73,12 @@ public class NotificationsController {
     @PostMapping("/internal")
     public ResponseEntity<NotificationDto> create(@Valid @RequestBody CreateNotificationRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(notificationService.create(request));
+    }
+
+    @PostMapping("/internal/account-closure")
+    public ResponseEntity<Void> closeAccount(@Valid @RequestBody AccountClosureRequest request) {
+        notificationService.closeAccount(request.userId());
+        return ResponseEntity.noContent().build();
     }
 
     private Long requireUserId(Long userId) {

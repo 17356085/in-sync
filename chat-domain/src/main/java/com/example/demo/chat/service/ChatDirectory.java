@@ -2,11 +2,17 @@ package com.example.demo.chat.service;
 
 import java.time.Instant;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 public interface ChatDirectory {
     void lockAccounts(Collection<Long> accountIds);
+
+    /** Locks a retained account row/bucket for Core account-closure cleanup. */
+    default void lockAccountForClosure(long accountId) {
+        lockAccounts(List.of(accountId));
+    }
 
     Map<Long, String> displayNames(Collection<Long> accountIds);
 

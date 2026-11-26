@@ -1,6 +1,9 @@
 package com.example.chatprocess;
 
 import com.example.demo.chat.controller.ChatController;
+import com.example.demo.chat.export.ChatAccountExport;
+import com.example.demo.chat.export.ChatAccountExportController;
+import com.example.demo.chat.lifecycle.ChatAccountClosure;
 import com.example.demo.chat.remote.RemoteChatDirectory;
 import com.example.demo.chat.repo.ChatRepository;
 import com.example.demo.chat.service.ChatChangePublisher;
@@ -21,7 +24,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 /** Explicit imports for the shared chat domain and web support. */
 @Configuration(proxyBeanMethods = false)
-@Import({ChatController.class, ChatService.class, ChatRepository.class, ChatChangePublisher.class,
+@Import({ChatController.class, ChatAccountExportController.class, ChatAccountExport.class, ChatAccountClosure.class,
+        ChatService.class, ChatRepository.class, ChatChangePublisher.class,
         DistributedRateLimiter.class, GlobalExceptionHandler.class, PerfMetricsSecurityConfig.class})
 public class ChatProcessConfiguration {
 

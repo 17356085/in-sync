@@ -14,6 +14,8 @@ public interface NotificationService {
 
     NotificationDto markRead(Long userId, String authorization, Long id);
 
+    void closeAccount(long userId);
+
     NotificationDto create(Long userId, String type, String title, String content,
                            Long threadId, Long targetId, String targetType);
 

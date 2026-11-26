@@ -21,7 +21,7 @@ class GatewayRoutesTest {
         assertThat(source.getProperty(routes + "[0].metadata.response-timeout")).isEqualTo(65000);
         assertThat(source.getProperty(routes + "[1].id")).isEqualTo("notification-service-api");
         assertThat(source.getProperty(routes + "[1].predicates[0]")).isEqualTo(
-                "Path=/api/v1/notifications,/api/v1/notifications/events");
+                "Path=/api/v1/notifications,/api/v1/notifications/events,/api/v1/notifications/account-export");
         assertThat(source.getProperty(routes + "[1].predicates[1]")).isEqualTo("Method=GET,HEAD");
         assertThat(source.getProperty(routes + "[1].metadata.response-timeout")).isNull();
         assertThat(source.getProperty(routes + "[2].id")).isEqualTo("bluealbum-ai-api");
@@ -39,7 +39,7 @@ class GatewayRoutesTest {
         assertThat(source.getProperty(routes + "[5].order")).isEqualTo(-1);
         assertThat(source.getProperty(routes + "[6].id")).isEqualTo("chat-service-api");
         assertThat(source.getProperty(routes + "[6].predicates[0]")).isEqualTo(
-                "Path=/api/v1/chat/conversations/**,/api/v1/chat/direct/**,/api/v1/chat/groups/**,/api/v1/chat/settings");
+                "Path=/api/v1/chat/conversations/**,/api/v1/chat/direct/**,/api/v1/chat/groups/**,/api/v1/chat/settings,/api/v1/chat/account-export");
         assertThat(source.getProperty(routes + "[6].order")).isEqualTo(-2);
         assertThat(source.getProperty(routes + "[6].uri")).isEqualTo(coreUri(profile));
         for (int index = 0; index <= 6; index++) {

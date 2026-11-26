@@ -32,7 +32,7 @@ spring:
             - id: notification-service-api
               uri: lb://bluealbum-notification-service
               predicates:
-                - Path=/api/v1/notifications,/api/v1/notifications/events
+                - Path=/api/v1/notifications,/api/v1/notifications/events,/api/v1/notifications/account-export
                 - Method=GET,HEAD
             - id: bluealbum-ai-api
               uri: lb://bluealbum-monolith
@@ -59,4 +59,4 @@ spring:
               order: -2
               uri: ${CHAT_SERVICE_GATEWAY_URI:lb://bluealbum-monolith}
               predicates:
-                - Path=/api/v1/chat/conversations/**,/api/v1/chat/direct/**,/api/v1/chat/groups/**,/api/v1/chat/settings
+                - Path=/api/v1/chat/conversations/**,/api/v1/chat/direct/**,/api/v1/chat/groups/**,/api/v1/chat/settings,/api/v1/chat/account-export

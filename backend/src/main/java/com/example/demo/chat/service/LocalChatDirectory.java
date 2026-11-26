@@ -1,6 +1,7 @@
 package com.example.demo.chat.service;
 
 import com.example.demo.social.service.ContactPolicy;
+import com.example.demo.user.service.RelationshipAccountLock;
 import com.example.demo.user.service.UserProfileService;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -15,15 +16,22 @@ import java.util.UUID;
 public class LocalChatDirectory implements ChatDirectory {
     private final ContactPolicy contacts;
     private final UserProfileService profiles;
+    private final RelationshipAccountLock accountLocks;
 
-    public LocalChatDirectory(ContactPolicy contacts, UserProfileService profiles) {
+    public LocalChatDirectory(ContactPolicy contacts, UserProfileService profiles, RelationshipAccountLock accountLocks) {
         this.contacts = contacts;
         this.profiles = profiles;
+        this.accountLocks = accountLocks;
     }
 
     @Override
     public void lockAccounts(Collection<Long> accountIds) {
         contacts.lockUsers(accountIds);
+    }
+
+    @Override
+    public void lockAccountForClosure(long userId) {
+        accountLocks.lockClosedAccount(userId);
     }
 
     @Override

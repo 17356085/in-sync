@@ -32,6 +32,14 @@ class SmtpRecoveryMailer {
         send(email, code, "绑定新邮箱");
     }
 
+    void sendExportCode(String email, String code) {
+        send(email, code, "导出个人数据");
+    }
+
+    void sendClosureCode(String email, String code) {
+        send(email, code, "注销账号");
+    }
+
     private void send(String email, String code, String action) {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(from);

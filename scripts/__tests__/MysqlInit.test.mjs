@@ -34,6 +34,8 @@ function createHarness() {
       '  *"FROM mysql.db"*) printf "%s\\n" "${MYSQL_LEGACY_GRANT:-0}" ;;',
       '  *"--database=m0_core -Nse SELECT DATABASE()"*) [ "$3" = "m0_core_user" ] ;;',
       '  *"--database=m0_notify_test -Nse SELECT DATABASE()"*) [ "$3" = "m0_notify_user" ] || [ "$3" = "m0_notify_ddl" ] ;;',
+      '  *"--database=m0_chat_test -Nse SELECT DATABASE()"*) [ "$3" = "m0_chat_user" ] || [ "$3" = "m0_chat_ddl" ] ;;',
+      '  *"--database=mysql -Nse SELECT DATABASE()"*) exit "${MYSQL_SYSTEM_DB_EXIT:-1}" ;;',
       '  *"-Nse SELECT 1"*) exit "${MYSQL_REPLACEMENT_AUTH_EXIT:-0}" ;;',
       '  *) cat >> "$MYSQL_SQL_CAPTURE" ;;',
       'esac',
@@ -180,7 +182,7 @@ test('migration account caps the previous runtime schema grant and validates sep
     assert.ok(sql.includes(`GRANT ALL PRIVILEGES ON ${grant} TO 'm0_notify_ddl'@'%';`))
     const revoke = sql.indexOf(`REVOKE ALL PRIVILEGES ON ${grant} FROM 'm0_notify_user'@'%';`)
     assert.ok(revoke >= 0)
-    assert.ok(sql.indexOf(`GRANT SELECT, INSERT, UPDATE ON ${grant} TO 'm0_notify_user'@'%';`) > revoke)
+    assert.ok(sql.indexOf(`GRANT SELECT, INSERT, UPDATE, DELETE ON ${grant} TO 'm0_notify_user'@'%';`) > revoke)
     assert.ok(!sql.includes(`GRANT ALL PRIVILEGES ON ${grant} TO 'm0_notify_user'@'%';`))
 
     writeFileSync(harness.capturePath, '')
@@ -190,6 +192,34 @@ test('migration account caps the previous runtime schema grant and validates sep
     })
     assert.equal(rejected.status, 1)
     assert.equal(readCapturedSql(harness), '')
+  } finally {
+    harness.cleanup()
+  }
+})
+
+test('chat initializer grants only bounded DML plus DELETE for account closure', () => {
+  const harness = createHarness()
+  try {
+    const env = childEnv(harness, {
+      MYSQL_DATABASE: 'm0_chat_test',
+      MYSQL_USER: 'm0_chat_user',
+      MYSQL_PASSWORD: 'Chat-DB-fixture-key-1234567890',
+      MYSQL_ROOT_PASSWORD: 'Root-DB-fixture-key-1234567890',
+      MYSQL_LEGACY_GRANT: '0',
+      MYSQL_RUNTIME_GRANT: '1',
+      CHAT_DB_NAME: 'm0_chat_test',
+      CHAT_DB_USER: 'm0_chat_user',
+      CHAT_DB_PASSWORD: 'Chat-DB-fixture-key-1234567890',
+      CHAT_DB_MIGRATION_USER: 'm0_chat_ddl',
+      CHAT_DB_MIGRATION_PASSWORD: 'Migrate-DB-fixture-key-1234567890',
+      CHAT_DB_ROOT_PASSWORD: 'Root-DB-fixture-key-1234567890',
+    })
+    const result = runBash(['scripts/init-chat-db.sh'], env)
+    assert.equal(result.status, 0, result.stderr)
+    const sql = readCapturedSql(harness)
+    const grant = '`m0\\_chat\\_test`.*'
+    assert.ok(sql.includes(`GRANT SELECT, INSERT, UPDATE, DELETE ON ${grant} TO 'm0_chat_user'@'%';`))
+    assert.doesNotMatch(sql, /GRANT ALL PRIVILEGES ON `m0\\_chat\\_test`\.\* TO 'm0_chat_user'@'%'/)
   } finally {
     harness.cleanup()
   }

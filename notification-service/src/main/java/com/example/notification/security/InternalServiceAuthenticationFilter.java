@@ -38,7 +38,7 @@ public final class InternalServiceAuthenticationFilter extends OncePerRequestFil
             HttpServletResponse response,
             FilterChain filterChain
     ) throws ServletException, IOException {
-        if (INTERNAL_PATH.equals(requestPath(request))
+        if (isInternalPath(requestPath(request))
                 && SecurityContextHolder.getContext().getAuthentication() == null) {
             String presentedCredential = request.getHeader(INTERNAL_CREDENTIAL_HEADER);
             if (isValidCredential(presentedCredential)) {
@@ -52,6 +52,10 @@ public final class InternalServiceAuthenticationFilter extends OncePerRequestFil
             }
         }
         filterChain.doFilter(request, response);
+    }
+
+    private boolean isInternalPath(String path) {
+        return INTERNAL_PATH.equals(path) || path.startsWith(INTERNAL_PATH + "/");
     }
 
     private String requestPath(HttpServletRequest request) {

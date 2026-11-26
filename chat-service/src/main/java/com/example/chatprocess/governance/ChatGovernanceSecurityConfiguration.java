@@ -24,10 +24,12 @@ import java.util.Collections;
 @Configuration(proxyBeanMethods = false)
 public class ChatGovernanceSecurityConfiguration {
     static final String TOKEN_HEADER = "X-Internal-Service-Token";
-    private static final String[] PATHS = {
+    static final String ACCOUNT_CLOSURE_PATH = "/internal/v1/chat/account-closure";
+    static final String[] PATHS = {
             "/internal/v1/chat/report-access",
             "/internal/v1/chat/report-evidence",
-            "/internal/v1/chat/moderation-decisions"
+            "/internal/v1/chat/moderation-decisions",
+            ACCOUNT_CLOSURE_PATH
     };
 
     @Bean
