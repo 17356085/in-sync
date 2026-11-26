@@ -165,29 +165,15 @@ public class UserService {
         if (nextEmail != null && nextEmail.isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "邮箱不能为空");
         if (nextPhone != null && nextPhone.isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "手机号不能为空");
 
-        boolean emailChanged = !Objects.equals(nextEmail, u.getEmail());
-        boolean phoneChanged = !Objects.equals(nextPhone, u.getPhone());
+        if (!Objects.equals(nextEmail, u.getEmail()) || !Objects.equals(nextPhone, u.getPhone())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请在账号安全中验证后更换联系方式");
+        }
 
         // 唯一性校验（排除自身）
         userRepository.findByUsername(nextUsername).ifPresent(other -> {
             if (!other.getId().equals(userId)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "用户名不可重复");
         });
-        if (nextEmail != null) {
-            userRepository.findByEmail(nextEmail).ifPresent(other -> {
-                if (!other.getId().equals(userId)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "邮箱已被使用");
-            });
-        }
-        if (nextPhone != null) {
-            userRepository.findByPhone(nextPhone).ifPresent(other -> {
-                if (!other.getId().equals(userId)) throw new ResponseStatusException(HttpStatus.CONFLICT, "该手机号已被占用");
-            });
-        }
-
         u.setUsername(nextUsername);
-        u.setEmail(nextEmail);
-        u.setPhone(nextPhone);
-        if (emailChanged) u.setEmailVerified(false);
-        if (phoneChanged) u.setPhoneVerified(false);
         User saved = userRepository.save(u);
         return toDto(saved);
     }

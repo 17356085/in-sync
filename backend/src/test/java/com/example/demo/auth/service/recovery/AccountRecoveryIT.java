@@ -1,8 +1,12 @@
 package com.example.demo.auth.service.recovery;
 
 import com.example.demo.auth.JwtTokenProvider;
+import com.example.demo.auth.dto.CognitoAuthenticationResult;
+import com.example.demo.auth.dto.CognitoAuthFlowResponse;
+import com.example.demo.auth.service.otp.CognitoOtpClient;
 import com.example.demo.user.entity.User;
 import com.example.demo.user.repo.UserRepository;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
@@ -55,6 +59,7 @@ class AccountRecoveryIT {
     private static final String NEW_PASSWORD = "NewRecoveryPass456";
     private static final String RESET = "/api/v1/auth/password-reset";
     private static final String VERIFY = "/api/v1/users/me/recovery-email";
+    private static final String CONTACTS = "/api/v1/users/me/security/contacts";
 
     @Autowired MockMvc mvc;
     @Autowired UserRepository users;
@@ -62,6 +67,7 @@ class AccountRecoveryIT {
     @Autowired JwtTokenProvider tokens;
     @Autowired JdbcTemplate jdbc;
     @MockitoBean SmtpRecoveryMailer mailer;
+    @MockitoBean CognitoOtpClient otp;
 
     @BeforeEach
     void configureMail() {
@@ -134,11 +140,61 @@ class AccountRecoveryIT {
         String staleCode = codeSentTo(moved.getEmail(), true);
         String token = tokens.generateToken(moved.getId(), moved.getUsername());
         String replacement = UUID.randomUUID() + "@example.test";
-        mvc.perform(patch("/api/v1/users/me/basic").header("Authorization", bearer(token))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"" + replacement + "\"}"))
-                .andExpect(status().isOk());
+        requestContact("email", token, replacement).andExpect(status().isAccepted());
+        confirmContact("email", token, replacement, emailChangeCode(replacement)).andExpect(status().isNoContent());
         reset(moved.getEmail(), staleCode, NEW_PASSWORD).andExpect(status().isBadRequest());
         reset(replacement, staleCode, NEW_PASSWORD).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void email_replacement_requires_new_address_proof_and_preserves_old_contact_until_commit() throws Exception {
+        User account = user(true);
+        String token = tokens.generateToken(account.getId(), account.getUsername());
+        String candidate = UUID.randomUUID() + "@example.test";
+        mvc.perform(patch("/api/v1/users/me/basic").header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"" + candidate + "\"}"))
+                .andExpect(status().isBadRequest());
+        requestContact("email", token, candidate).andExpect(status().isAccepted());
+        String code = emailChangeCode(candidate);
+        confirmContact("email", token, "mismatch@example.test", code).andExpect(status().isBadRequest());
+        var before = users.findById(account.getId()).orElseThrow();
+        assertThat(before.getEmail()).isEqualTo(account.getEmail());
+        assertThat(before.isEmailVerified()).isTrue();
+        confirmContact("email", token, candidate, code).andExpect(status().isNoContent());
+        mvc.perform(get(CONTACTS).header("Authorization", bearer(token))).andExpect(status().isUnauthorized());
+        login(candidate, OLD_PASSWORD).andExpect(status().isOk());
+        login(account.getEmail(), OLD_PASSWORD).andExpect(status().isUnauthorized());
+        var after = users.findById(account.getId()).orElseThrow();
+        assertThat(after.getEmail()).isEqualTo(candidate);
+        assertThat(after.isEmailVerified()).isTrue();
+    }
+
+    @Test
+    void sms_replacement_proves_a_service_owned_challenge_without_provisioning_a_second_account() throws Exception {
+        User account = user(true);
+        String token = tokens.generateToken(account.getId(), account.getUsername());
+        String candidate = "13800019001";
+        long before = users.count();
+        var proposed = new CognitoAuthFlowResponse();
+        proposed.setChallengeName("SMS_OTP");
+        proposed.setSession("contact-proof-provider-session");
+        when(otp.initiateUserAuth(candidate, "SMS_OTP")).thenReturn(proposed);
+        var proof = new CognitoAuthFlowResponse();
+        var credentials = new CognitoAuthenticationResult();
+        credentials.setAccessToken("synthetic-provider-proof");
+        proof.setAuthenticationResult(credentials);
+        when(otp.respondToChallenge("SMS_OTP", candidate, Map.of("SMS_OTP_CODE", "123456"),
+                proposed.getSession())).thenReturn(proof);
+
+        requestContact("phone", token, candidate).andExpect(status().isAccepted()).andExpect(content().string(""));
+        confirmContact("phone", token, "13800019002", "123456").andExpect(status().isBadRequest());
+        assertThat(users.findById(account.getId()).orElseThrow().getPhone()).isNull();
+        confirmContact("phone", token, candidate, "123456").andExpect(status().isNoContent());
+        assertThat(users.count()).isEqualTo(before);
+        var after = users.findById(account.getId()).orElseThrow();
+        assertThat(after.getPhone()).isEqualTo(candidate);
+        assertThat(after.isPhoneVerified()).isTrue();
+        mvc.perform(get(CONTACTS).header("Authorization", bearer(token))).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -172,6 +228,24 @@ class AccountRecoveryIT {
         verify(mailer, timeout(4000)).sendCode(eq(email), code.capture(), eq(reset));
         assertThat(code.getValue()).matches("[0-9]{8}");
         return code.getValue();
+    }
+
+    private String emailChangeCode(String candidate) {
+        var code = ArgumentCaptor.forClass(String.class);
+        verify(mailer, timeout(4000)).sendContactChangeCode(eq(candidate), code.capture());
+        return code.getValue();
+    }
+
+    private ResultActions requestContact(String type, String token, String candidate) throws Exception {
+        return mvc.perform(post(CONTACTS + "/" + type + "/request").header("Authorization", bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"value\":\"" + candidate + "\",\"currentPassword\":\"" + OLD_PASSWORD + "\"}"));
+    }
+
+    private ResultActions confirmContact(String type, String token, String candidate, String code) throws Exception {
+        return mvc.perform(post(CONTACTS + "/" + type + "/confirm").header("Authorization", bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"value\":\"" + candidate + "\",\"code\":\"" + code + "\"}"));
     }
 
     private ResultActions requestReset(String email) throws Exception {

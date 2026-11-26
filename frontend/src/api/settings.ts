@@ -15,7 +15,6 @@ export {
   getMyNotificationSettings,
   updateMyNotificationSettings,
 } from './notificationSettings'
-
 export async function getMyProfile(): Promise<UserProfile & Partial<User>> {
   const { data } = await api.get('/users/me')
   return data
@@ -66,7 +65,7 @@ export async function getMyBasicInfo(): Promise<BasicInfoResponse> {
   return data
 }
 
-export async function updateMyBasicInfo(payload: BasicInfoPayload): Promise<BasicInfoResponse> {
+export async function updateMyBasicInfo(payload: Pick<BasicInfoPayload, 'username'>): Promise<BasicInfoResponse> {
   const { data } = await api.patch('/users/me/basic', payload)
   return data
 }

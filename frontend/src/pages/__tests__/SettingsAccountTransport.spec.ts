@@ -59,7 +59,7 @@ describe('account form with the real API client and auth store', () => {
     await wrapper.findAll('button').find(button => button.text() === '保存修改')!.trigger('click')
     await flushPromises()
 
-    expect(patchPayload).toEqual({ username: 'saved_user', phone: null, email: null })
+    expect(patchPayload).toEqual({ username: 'saved_user' })
     expect(wrapper.text()).toContain('保存成功')
     expect(useAuthStore().user?.phone).toBeNull()
     expect(useAuthStore().user?.email).toBeNull()
@@ -86,12 +86,12 @@ describe('account form with the real API client and auth store', () => {
     await wrapper.findAll('button').find(button => button.text() === '保存修改')!.trigger('click')
     await flushPromises()
 
-    expect(patchPayload).toEqual({ username: 'saved_user', phone: null, email: account.email })
+    expect(patchPayload).toEqual({ username: 'saved_user' })
     expect(wrapper.text()).toContain('保存成功')
     expect(useAuthStore().user?.phone).toBeNull()
   })
 
-  it('sends a PATCH payload without id and accepts the canonical UserDto response', async () => {
+  it('sends only the editable username and accepts the canonical UserDto response', async () => {
     let patchPayload: unknown
     api.defaults.adapter = async config => {
       expect(config.headers.get('Authorization')).toBe('Bearer account-token')
@@ -116,8 +116,7 @@ describe('account form with the real API client and auth store', () => {
     await wrapper.findAll('button').find(button => button.text() === '保存修改')!.trigger('click')
     await flushPromises()
 
-    expect(patchPayload).toEqual({ username: 'saved_user', phone: account.phone, email: account.email })
-    expect(patchPayload).not.toHaveProperty('id')
+    expect(patchPayload).toEqual({ username: 'saved_user' })
     expect(wrapper.text()).toContain('保存成功')
   })
 

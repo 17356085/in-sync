@@ -1,0 +1,474 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import {
+  confirmSecurityContact,
+  getSecurityContacts,
+  getSecuritySessions,
+  requestSecurityContact,
+  revokeCurrentSecuritySession,
+  revokeSecuritySession,
+} from '@/api/security'
+import { useAuthStore } from '@/stores/auth'
+import type { ApiError, SecurityContactChannel, SecurityContacts, SecuritySession } from '@/types'
+import { getStoredAccessToken, hasRealToken } from '@/utils/authStorage'
+import { isValidEmail, isValidPhone } from '@/utils/validators'
+
+interface ContactForm {
+  value: string
+  currentPassword: string
+  code: string
+}
+
+interface AuthOwner {
+  token: string
+  generation: number
+}
+
+const router = useRouter()
+const authStore = useAuthStore()
+const contacts = ref<SecurityContacts | null>(null)
+const sessions = ref<SecuritySession[]>([])
+const currentTracked = ref(true)
+const contactsLoading = ref(true)
+const sessionsLoading = ref(true)
+const contactsError = ref('')
+const sessionsError = ref('')
+const contactMessage = ref('')
+const sessionMessage = ref('')
+const sessionMessageError = ref(false)
+const activeChannel = ref<SecurityContactChannel | null>(null)
+const codeSent = ref(false)
+const contactSubmitting = ref(false)
+const contactError = ref('')
+const codeError = ref('')
+const cooldown = ref(0)
+const revokingId = ref<string | null>(null)
+const form = reactive<ContactForm>({ value: '', currentPassword: '', code: '' })
+
+let cooldownTimer: ReturnType<typeof setInterval> | null = null
+let operationSequence = 0
+let contactsLoadSequence = 0
+let sessionsLoadSequence = 0
+let disposed = false
+
+const orderedSessions = computed(() => [...sessions.value].sort((left, right) => {
+  const leftTime = Date.parse(left.createdAt)
+  const rightTime = Date.parse(right.createdAt)
+  if (!Number.isFinite(leftTime) || !Number.isFinite(rightTime)) return 0
+  return rightTime - leftTime
+}))
+
+const contactLabel = computed(() => activeChannel.value === 'phone' ? '手机号' : '邮箱')
+const contactCodeHint = computed(() => activeChannel.value === 'phone' ? '请输入 4-10 位数字验证码' : '请输入 8 位数字验证码')
+
+function errorMessage(error: unknown, fallback: string): string {
+  const apiError = error as ApiError | null | undefined
+  const data = apiError?.response?.data as { message?: unknown; detail?: unknown } | undefined
+  if (typeof data?.message === 'string' && data.message.trim()) return data.message
+  if (typeof data?.detail === 'string' && data.detail.trim()) return data.detail
+  if (typeof apiError?.message === 'string' && apiError.message.trim()) return apiError.message
+  return fallback
+}
+
+function clearCooldown(): void {
+  if (cooldownTimer !== null) {
+    clearInterval(cooldownTimer)
+    cooldownTimer = null
+  }
+  cooldown.value = 0
+}
+
+function startCooldown(): void {
+  clearCooldown()
+  cooldown.value = 60
+  cooldownTimer = setInterval(() => {
+    if (cooldown.value <= 1) {
+      clearCooldown()
+      return
+    }
+    cooldown.value -= 1
+  }, 1000)
+}
+
+function isCurrent(sequence: number): boolean {
+  return !disposed && sequence === operationSequence
+}
+
+function captureAuthOwner(): AuthOwner | null {
+  const token = String(authStore.token || '').trim()
+  if (!hasRealToken(token) || token !== getStoredAccessToken()) return null
+  return { token, generation: authStore.getAuthGeneration() }
+}
+
+function ownsAuthSession(owner: AuthOwner): boolean {
+  return !disposed
+    && authStore.getAuthGeneration() === owner.generation
+    && String(authStore.token || '').trim() === owner.token
+    && getStoredAccessToken() === owner.token
+}
+
+async function loadContacts(): Promise<void> {
+  const sequence = ++contactsLoadSequence
+  const owner = captureAuthOwner()
+  if (!owner) {
+    contactsLoading.value = false
+    contactsError.value = '请登录后再加载联系方式'
+    return
+  }
+  contactsLoading.value = true
+  contactsError.value = ''
+  try {
+    const next = await getSecurityContacts()
+    if (disposed || sequence !== contactsLoadSequence || !ownsAuthSession(owner)) return
+    contacts.value = next
+  } catch (error: unknown) {
+    if (!disposed && sequence === contactsLoadSequence && ownsAuthSession(owner)) contactsError.value = errorMessage(error, '联系方式加载失败，请重试')
+  } finally {
+    if (!disposed && sequence === contactsLoadSequence) contactsLoading.value = false
+  }
+}
+
+async function loadSessions(): Promise<void> {
+  const sequence = ++sessionsLoadSequence
+  const owner = captureAuthOwner()
+  if (!owner) {
+    sessionsLoading.value = false
+    sessionsError.value = '请登录后再加载登录会话'
+    return
+  }
+  sessionsLoading.value = true
+  sessionsError.value = ''
+  try {
+    const next = await getSecuritySessions()
+    if (disposed || sequence !== sessionsLoadSequence || !ownsAuthSession(owner)) return
+    sessions.value = next.sessions
+    currentTracked.value = next.currentTracked
+  } catch (error: unknown) {
+    if (!disposed && sequence === sessionsLoadSequence && ownsAuthSession(owner)) sessionsError.value = errorMessage(error, '登录会话加载失败，请重试')
+  } finally {
+    if (!disposed && sequence === sessionsLoadSequence) sessionsLoading.value = false
+  }
+}
+
+function normalizeContactValue(channel: SecurityContactChannel): string {
+  const value = form.value.trim()
+  return channel === 'email' ? value.toLowerCase() : value
+}
+
+function openContactEditor(channel: SecurityContactChannel, value = ''): void {
+  if (contactSubmitting.value) return
+  operationSequence += 1
+  activeChannel.value = channel
+  form.value = value
+  form.currentPassword = ''
+  form.code = ''
+  codeSent.value = false
+  contactError.value = ''
+  codeError.value = ''
+  contactMessage.value = ''
+}
+
+function closeContactEditor(): void {
+  if (contactSubmitting.value) return
+  operationSequence += 1
+  activeChannel.value = null
+  form.value = ''
+  form.currentPassword = ''
+  form.code = ''
+  codeSent.value = false
+  contactError.value = ''
+  codeError.value = ''
+}
+
+function validateContactValue(channel: SecurityContactChannel, value: string): boolean {
+  if (channel === 'email') {
+    if (value.length > 255) {
+      contactError.value = '邮箱长度不能超过 255 个字符'
+      return false
+    }
+    if (!isValidEmail(value)) {
+      contactError.value = '请输入有效邮箱地址'
+      return false
+    }
+  } else if (!isValidPhone(value)) {
+    contactError.value = '请输入有效手机号（1 开头的 11 位）'
+    return false
+  }
+  return true
+}
+
+async function requestCode(): Promise<void> {
+  const channel = activeChannel.value
+  if (!channel || contactSubmitting.value || cooldown.value > 0) return
+  contactError.value = ''
+  codeError.value = ''
+  contactMessage.value = ''
+  const value = normalizeContactValue(channel)
+  if (!validateContactValue(channel, value)) return
+  if (!form.currentPassword) {
+    contactError.value = '请输入当前密码'
+    return
+  }
+
+  const owner = captureAuthOwner()
+  if (!owner) {
+    contactError.value = '登录状态已变化，请刷新页面后重试'
+    return
+  }
+  const sequence = ++operationSequence
+  contactSubmitting.value = true
+  try {
+    await requestSecurityContact(channel, value, form.currentPassword)
+    if (!isCurrent(sequence) || !ownsAuthSession(owner)) return
+    form.value = value
+    form.currentPassword = ''
+    form.code = ''
+    codeSent.value = true
+    startCooldown()
+    contactMessage.value = `验证码已发送至 ${value}，请在有效期内完成确认。`
+  } catch (error: unknown) {
+    if (isCurrent(sequence) && ownsAuthSession(owner)) contactError.value = errorMessage(error, '验证码发送失败，请稍后再试')
+  } finally {
+    if (isCurrent(sequence)) contactSubmitting.value = false
+  }
+}
+
+function validateCode(channel: SecurityContactChannel, code: string): boolean {
+  const pattern = channel === 'email' ? /^\d{8}$/ : /^\d{4,10}$/
+  if (!pattern.test(code.trim())) {
+    codeError.value = channel === 'email' ? '请输入 8 位数字验证码' : '请输入 4-10 位数字验证码'
+    return false
+  }
+  return true
+}
+
+async function confirmCode(): Promise<void> {
+  const channel = activeChannel.value
+  if (!channel || !codeSent.value || contactSubmitting.value) return
+  contactError.value = ''
+  codeError.value = ''
+  const value = normalizeContactValue(channel)
+  if (!validateCode(channel, form.code)) return
+
+  const owner = captureAuthOwner()
+  if (!owner) {
+    codeError.value = '登录状态已变化，请刷新页面后重试'
+    return
+  }
+  const sequence = ++operationSequence
+  contactSubmitting.value = true
+  try {
+    await confirmSecurityContact(channel, value, form.code)
+    if (!isCurrent(sequence) || !ownsAuthSession(owner)) return
+    authStore.logout({ localOnly: true })
+    await router.replace({ name: 'discover', query: { login: '1' } })
+  } catch (error: unknown) {
+    if (isCurrent(sequence) && ownsAuthSession(owner)) codeError.value = errorMessage(error, '联系方式确认失败，请稍后再试')
+  } finally {
+    if (isCurrent(sequence)) contactSubmitting.value = false
+  }
+}
+
+function statusLabel(status: SecuritySession['status']): string {
+  if (status === 'active') return '当前有效'
+  if (status === 'revoked') return '已撤销'
+  return '已过期'
+}
+
+function formatTimestamp(value: string): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+}
+
+async function revokeSession(session: SecuritySession): Promise<void> {
+  if (session.status !== 'active' || revokingId.value !== null) return
+  const owner = captureAuthOwner()
+  if (!owner) {
+    sessionMessageError.value = true
+    sessionMessage.value = '登录状态已变化，请刷新页面后重试'
+    return
+  }
+  revokingId.value = session.id
+  sessionMessage.value = ''
+  sessionMessageError.value = false
+  try {
+    if (session.current) {
+      await revokeCurrentSecuritySession()
+      if (!ownsAuthSession(owner)) return
+      authStore.logout({ localOnly: true })
+      await router.replace({ name: 'discover', query: { login: '1' } })
+      return
+    }
+    await revokeSecuritySession(session.id)
+    if (!ownsAuthSession(owner)) return
+    const found = sessions.value.find((candidate) => candidate.id === session.id)
+    if (found) found.status = 'revoked'
+    sessionMessage.value = '已撤销该登录会话'
+  } catch (error: unknown) {
+    if (!ownsAuthSession(owner)) return
+    sessionMessageError.value = true
+    sessionMessage.value = errorMessage(error, '登录会话撤销失败，请稍后再试')
+  } finally {
+    if (revokingId.value === session.id) revokingId.value = null
+  }
+}
+
+watch(() => authStore.token, () => {
+  contacts.value = null
+  sessions.value = []
+  contactSubmitting.value = false
+  revokingId.value = null
+  contactMessage.value = ''
+  sessionMessage.value = ''
+  closeContactEditor()
+  clearCooldown()
+  void loadContacts()
+  void loadSessions()
+}, { immediate: true })
+
+onBeforeUnmount(() => {
+  disposed = true
+  operationSequence += 1
+  clearCooldown()
+})
+</script>
+
+<template>
+  <section class="ui-page mx-auto max-w-3xl px-4 py-8 sm:py-10">
+    <div class="ui-panel space-y-8 p-5 sm:p-6">
+      <header class="space-y-2">
+        <h1 class="ui-title">账号安全</h1>
+        <p class="ui-description">管理登录会话和安全联系方式。联系方式确认后，现有登录会话会全部失效。</p>
+      </header>
+
+      <section aria-labelledby="settings-security-contacts-title" class="space-y-4">
+        <div>
+          <h2 id="settings-security-contacts-title" class="text-base font-semibold">安全联系方式</h2>
+          <p class="ui-muted mt-1 text-sm">更换邮箱或手机号需要当前密码，并完成发送到新联系方式的验证码确认。</p>
+        </div>
+
+        <div v-if="contactsLoading" class="ui-muted text-sm" role="status" aria-live="polite">正在加载联系方式…</div>
+        <div v-else-if="contactsError" class="ui-error flex flex-wrap items-center justify-between gap-3 text-sm" role="alert">
+          <span>{{ contactsError }}</span>
+          <button type="button" class="ui-button px-3 py-1.5 text-xs" @click="loadContacts">重试</button>
+        </div>
+        <div v-else-if="contacts" class="space-y-3">
+          <div class="grid gap-3 sm:grid-cols-2">
+            <article class="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <h3 class="font-medium">电子邮箱</h3>
+                  <p class="mt-1 break-all text-sm">{{ contacts.email || '未设置' }}</p>
+                </div>
+                <span :class="contacts.emailVerified ? 'text-emerald-700 dark:text-emerald-300' : 'ui-muted'" class="shrink-0 text-xs">
+                  {{ contacts.emailVerified ? '已验证' : '未验证' }}
+                </span>
+              </div>
+              <button id="settings-security-email-change" type="button" class="ui-button mt-4 w-full sm:w-auto" :disabled="contactSubmitting" @click="openContactEditor('email')">
+                {{ contacts.email ? '更换邮箱' : '添加邮箱' }}
+              </button>
+            </article>
+
+            <article class="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <h3 class="font-medium">手机号</h3>
+                  <p class="mt-1 break-all text-sm">{{ contacts.phone || '未设置' }}</p>
+                </div>
+                <span :class="contacts.phoneVerified ? 'text-emerald-700 dark:text-emerald-300' : 'ui-muted'" class="shrink-0 text-xs">
+                  {{ contacts.phoneVerified ? '已验证' : '未验证' }}
+                </span>
+              </div>
+              <button id="settings-security-phone-change" type="button" class="ui-button mt-4 w-full sm:w-auto" :disabled="contactSubmitting" @click="openContactEditor('phone')">
+                {{ contacts.phone ? '更换手机号' : '添加手机号' }}
+              </button>
+            </article>
+          </div>
+          <router-link to="/settings/recovery-email" class="ui-link inline-block text-sm">验证找回邮箱</router-link>
+
+          <form v-if="activeChannel" class="rounded-lg border border-[var(--ui-accent)]/40 bg-[var(--ui-subtle)] p-4" @submit.prevent="codeSent ? confirmCode() : requestCode()">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <h3 class="font-medium">{{ codeSent ? `确认新的${contactLabel}` : `设置新的${contactLabel}` }}</h3>
+                <p class="ui-muted mt-1 text-sm">{{ codeSent ? contactCodeHint : `验证码会发送到新的${contactLabel}。` }}</p>
+              </div>
+              <button type="button" class="rounded p-1 text-lg leading-none hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:bg-gray-700" aria-label="关闭" :disabled="contactSubmitting" @click="closeContactEditor">×</button>
+            </div>
+
+            <div class="mt-4 space-y-3">
+              <div>
+                <label for="settings-security-contact-value" class="mb-1 block text-sm font-medium">新的{{ contactLabel }}</label>
+                <input id="settings-security-contact-value" v-model.trim="form.value" :type="activeChannel === 'email' ? 'email' : 'tel'" :inputmode="activeChannel === 'email' ? undefined : 'tel'" :readonly="codeSent" autocomplete="off" required class="ui-field text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]" />
+              </div>
+              <div v-if="!codeSent">
+                <label for="settings-security-current-password" class="mb-1 block text-sm font-medium">当前密码</label>
+                <input id="settings-security-current-password" v-model="form.currentPassword" type="password" autocomplete="current-password" required class="ui-field text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]" />
+                <p v-if="codeSent" class="ui-muted mt-1 text-xs">重新发送验证码时需要再次输入当前密码。</p>
+              </div>
+              <div v-else>
+                <label for="settings-security-contact-code" class="mb-1 block text-sm font-medium">验证码</label>
+                <div class="flex items-end gap-2">
+                  <input id="settings-security-contact-code" v-model.trim="form.code" type="text" inputmode="numeric" autocomplete="one-time-code" :maxlength="activeChannel === 'email' ? 8 : 10" required class="ui-field min-w-0 flex-1 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]" />
+                  <button id="settings-security-contact-resend" type="button" class="ui-button shrink-0 px-3 py-2 text-xs disabled:cursor-not-allowed" :disabled="contactSubmitting || cooldown > 0" @click="openContactEditor(activeChannel, form.value)">
+                    {{ cooldown > 0 ? `${cooldown} 秒后可重试` : '重新发送' }}
+                  </button>
+                </div>
+              </div>
+              <p v-if="contactError" role="alert" aria-live="assertive" class="text-sm text-red-600 dark:text-red-400">{{ contactError }}</p>
+              <p v-if="codeError" role="alert" aria-live="assertive" class="text-sm text-red-600 dark:text-red-400">{{ codeError }}</p>
+              <p v-if="contactMessage" role="status" aria-live="polite" class="text-sm text-emerald-700 dark:text-emerald-300">{{ contactMessage }}</p>
+              <div class="flex flex-wrap justify-end gap-2 pt-1">
+                <button type="button" class="ui-button" :disabled="contactSubmitting" @click="closeContactEditor">取消</button>
+                <button id="settings-security-contact-submit" type="submit" class="ui-button-primary" :disabled="contactSubmitting || (!codeSent && cooldown > 0)">
+                  {{ contactSubmitting ? (codeSent ? '确认中…' : '发送中…') : (codeSent ? '确认更换' : cooldown > 0 ? `${cooldown} 秒后可重试` : '发送验证码') }}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <section aria-labelledby="settings-security-sessions-title" class="space-y-4 border-t border-gray-200 pt-8 dark:border-gray-700">
+        <div>
+          <h2 id="settings-security-sessions-title" class="text-base font-semibold">登录会话</h2>
+          <p class="ui-muted mt-1 text-sm">按最近登录时间显示此账号的会话历史。</p>
+        </div>
+
+        <div v-if="sessionsLoading" class="ui-muted text-sm" role="status" aria-live="polite">正在加载登录会话…</div>
+        <div v-else-if="sessionsError" class="ui-error flex flex-wrap items-center justify-between gap-3 text-sm" role="alert">
+          <span>{{ sessionsError }}</span>
+          <button type="button" class="ui-button px-3 py-1.5 text-xs" @click="loadSessions">重试</button>
+        </div>
+        <template v-else>
+          <div v-if="!currentTracked" class="border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200" role="note">
+            当前登录会话尚未被安全中心追踪，因此无法从这里撤销。重新登录后，新会话会显示在这里。
+          </div>
+          <p v-if="sessionMessage" :class="sessionMessageError ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-300'" :role="sessionMessageError ? 'alert' : 'status'" aria-live="polite">{{ sessionMessage }}</p>
+          <div v-if="orderedSessions.length" class="space-y-3">
+            <article v-for="session in orderedSessions" :key="session.id" class="flex flex-col gap-3 rounded-lg border border-gray-200 p-4 sm:flex-row sm:items-start sm:justify-between dark:border-gray-700">
+              <div class="min-w-0 space-y-1 text-sm">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h3 class="font-medium">{{ session.device }}</h3>
+                  <span class="rounded-full bg-gray-100 px-2 py-0.5 text-xs dark:bg-gray-800">{{ statusLabel(session.status) }}</span>
+                  <span v-if="session.current" class="text-xs text-[var(--ui-accent)]">本设备</span>
+                </div>
+                <p class="ui-muted"><span class="sr-only">创建时间：</span><time :datetime="session.createdAt">{{ formatTimestamp(session.createdAt) }}</time></p>
+                <p class="ui-muted"><span class="sr-only">失效时间：</span>失效于 <time :datetime="session.expiresAt">{{ formatTimestamp(session.expiresAt) }}</time></p>
+              </div>
+              <button v-if="session.status === 'active'" :id="`settings-security-session-revoke-${session.id}`" type="button" class="ui-button shrink-0 self-start text-sm" :disabled="revokingId !== null" @click="revokeSession(session)">
+                {{ revokingId === session.id ? '撤销中…' : (session.current ? '退出此设备' : '撤销会话') }}
+              </button>
+            </article>
+          </div>
+          <p v-else class="ui-muted text-sm">暂无登录会话历史。</p>
+        </template>
+      </section>
+
+      <div>
+        <router-link to="/settings?tab=account" class="ui-button">返回账户信息</router-link>
+      </div>
+    </div>
+  </section>
+</template>

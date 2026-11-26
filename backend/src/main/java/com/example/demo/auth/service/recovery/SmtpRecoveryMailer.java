@@ -25,7 +25,14 @@ class SmtpRecoveryMailer {
     }
 
     void sendCode(String email, String code, boolean passwordReset) {
-        String action = passwordReset ? "重置密码" : "验证恢复邮箱";
+        send(email, code, passwordReset ? "重置密码" : "验证恢复邮箱");
+    }
+
+    void sendContactChangeCode(String email, String code) {
+        send(email, code, "绑定新邮箱");
+    }
+
+    private void send(String email, String code, String action) {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(from);
         message.setTo(email);

@@ -111,6 +111,10 @@ public class CognitoOtpAuthService {
                 emailOtpExpireSeconds, sendCooldownSeconds);
     }
 
+    public AuthCodeStartResponse startPhoneOwnershipChallenge(String phone) {
+        return startPhoneOtp(phone);
+    }
+
     private AuthCodeStartResponse startPhoneOtp(String rawPhone) {
         String phone = normalizePhone(rawPhone);
         CognitoAuthFlowResponse response;
@@ -158,13 +162,23 @@ public class CognitoOtpAuthService {
     private LoginResponse finishPhoneOtp(AuthCodeFinishRequest request) {
         String phone = normalizePhone(request.getAddress());
 
+        verifyPhoneOwnership(phone, request.getCode(), request.getSession());
+
+        User user = provision(() -> resolveOrCreateLocalUserByPhone(phone), () -> findVerifiedPhoneWinner(phone));
+        String token = jwtTokenProvider.generateToken(user.getId(), user.getUsername());
+        return new LoginResponse(token, toUserDto(user));
+    }
+
+    /** Verifies the provider challenge without provisioning an account or issuing a project JWT. */
+    public void verifyPhoneOwnership(String rawPhone, String code, String session) {
+        String phone = normalizePhone(rawPhone);
         CognitoAuthFlowResponse response;
         try {
             response = cognitoOtpClient.respondToChallenge(
                     "SMS_OTP",
                     phone,
-                    Map.of("SMS_OTP_CODE", trimToEmpty(request.getCode())),
-                    trimToEmpty(request.getSession())
+                    Map.of("SMS_OTP_CODE", trimToEmpty(code)),
+                    trimToEmpty(session)
             );
         } catch (CognitoOtpProviderException ex) {
             if (ex.isInvalidCode()) {
@@ -176,10 +190,6 @@ public class CognitoOtpAuthService {
         }
 
         requireAuthenticationResult(response, PHONE_UNAVAILABLE_MESSAGE);
-
-        User user = provision(() -> resolveOrCreateLocalUserByPhone(phone), () -> findVerifiedPhoneWinner(phone));
-        String token = jwtTokenProvider.generateToken(user.getId(), user.getUsername());
-        return new LoginResponse(token, toUserDto(user));
     }
 
     private User provision(java.util.function.Supplier<User> action,

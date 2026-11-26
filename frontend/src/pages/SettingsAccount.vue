@@ -4,7 +4,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { getMyBasicInfo, updateMyBasicInfo, updateMyPassword } from '@/api/settings'
 import { useAuthStore } from '@/stores/auth'
 import { getStoredAccessToken, hasRealToken } from '@/utils/authStorage'
-import { isValidUsername, isValidPhone, isValidEmail, isStrongPassword, getPasswordError } from '@/utils/validators'
+import { isValidUsername, isStrongPassword, getPasswordError } from '@/utils/validators'
 import type { ApiError, BasicInfoPayload, BasicInfoResponse, Id } from '@/types'
 
 interface PasswordForm {
@@ -15,8 +15,6 @@ interface PasswordForm {
 
 interface AccountErrors {
   username: string
-  phone: string
-  email: string
   currentPassword: string
   newPassword: string
   confirmPassword: string
@@ -63,7 +61,7 @@ const authStore = useAuthStore()
 const { token, user } = storeToRefs(authStore)
 const profile = reactive<AccountForm>({ ...EMPTY_ACCOUNT })
 const profileBaseline = ref(accountSnapshot(profile))
-const errors = reactive<AccountErrors>({ username: '', phone: '', email: '', currentPassword: '', newPassword: '', confirmPassword: '' })
+const errors = reactive<AccountErrors>({ username: '', currentPassword: '', newPassword: '', confirmPassword: '' })
 const savingProfile = ref(false)
 const savingPassword = ref(false)
 const accountLoading = ref(false)
@@ -218,13 +216,6 @@ function passwordHasValue(): boolean {
 }
 
 const accountDirty = computed(() => accountSnapshot(profile) !== profileBaseline.value || passwordHasValue())
-const baselineHasPhone = computed(() => Boolean((JSON.parse(profileBaseline.value) as AccountForm).phone.trim()))
-const baselineHasEmail = computed(() => Boolean((JSON.parse(profileBaseline.value) as AccountForm).email.trim()))
-const contactChanged = computed(() => {
-  if (!accountLoaded.value) return false
-  const baseline = JSON.parse(profileBaseline.value) as AccountForm
-  return profile.phone.trim() !== baseline.phone.trim() || profile.email.trim() !== baseline.email.trim()
-})
 watch(accountDirty, (dirty) => {
   emit('dirty-change', dirty)
 }, { immediate: true })
@@ -236,8 +227,6 @@ function getApiErrorMessage(error: unknown, fallback = ''): string {
 
 function clearErrors(): void {
   errors.username = ''
-  errors.phone = ''
-  errors.email = ''
   errors.currentPassword = ''
   errors.newPassword = ''
   errors.confirmPassword = ''
@@ -418,16 +407,11 @@ async function reloadProfile(): Promise<void> {
 
 function validateProfile(): boolean {
   clearErrors()
-  let ok = true
-  if (!isValidUsername(profile.username)) { errors.username = '3-64 位字母、数字或下划线'; ok = false }
-  const phone = String(profile.phone || '').trim()
-  const email = String(profile.email || '').trim()
-  if (!phone && baselineHasPhone.value) { errors.phone = '请输入手机号'; ok = false }
-  else if (phone && !isValidPhone(phone)) { errors.phone = '请输入有效手机号（1 开头的 11 位）'; ok = false }
-  if (!email && baselineHasEmail.value) { errors.email = '请输入邮箱'; ok = false }
-  else if (email.length > 255) { errors.email = '邮箱长度不能超过 255 个字符'; ok = false }
-  else if (email && !isValidEmail(email)) { errors.email = '邮箱格式不正确'; ok = false }
-  return ok
+  if (!isValidUsername(profile.username)) {
+    errors.username = '3-64 位字母、数字或下划线'
+    return false
+  }
+  return true
 }
 
 async function onSaveProfile(): Promise<void> {
@@ -449,7 +433,10 @@ async function onSaveProfile(): Promise<void> {
   profileMessage.value = ''
   profileMessageError.value = false
   try {
-    const data = await updateMyBasicInfo({ ...submitted, phone: submitted.phone || null, email: submitted.email || null })
+    // Contacts are managed by the security center after they are verified. Do
+    // not send them back through the general account PATCH, even when the
+    // server response includes their current values.
+    const data = await updateMyBasicInfo({ username: submitted.username })
     if (!isCurrentOperation(context, sequence, profileSaveSeq)) return
     assertResponseOwner(data)
     const server = validateBasicInfoResponse(data)
@@ -483,8 +470,6 @@ async function onSaveProfile(): Promise<void> {
     }
     const msg = getApiErrorMessage(error)
     if (/用户名/.test(msg)) errors.username = msg
-    if (/邮箱/.test(msg)) errors.email = msg
-    if (/手机号/.test(msg)) errors.phone = msg
     setProfileMessage(msg || '保存失败', true)
   } finally {
     clearStateOnSessionDrift(context, sequence, profileSaveSeq)
@@ -597,25 +582,6 @@ onBeforeUnmount(() => {
                  class="ui-field text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]" />
           <p v-if="errors.username" id="settings-account-username-error" role="alert" aria-live="assertive" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ errors.username }}</p>
         </div>
-        <div>
-          <label for="settings-account-phone" class="mb-1 block text-sm font-medium">手机号{{ baselineHasPhone ? '' : '（可稍后添加）' }}</label>
-          <input id="settings-account-phone" v-model.trim="profile.phone" type="tel" :required="baselineHasPhone" placeholder="1 开头的 11 位手机号"
-                 :aria-invalid="errors.phone ? 'true' : 'false'" :aria-describedby="errors.phone ? 'settings-account-phone-error' : undefined"
-                 class="ui-field text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]" />
-          <p v-if="errors.phone" id="settings-account-phone-error" role="alert" aria-live="assertive" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ errors.phone }}</p>
-        </div>
-        <div>
-          <label for="settings-account-email" class="mb-1 block text-sm font-medium">电子邮箱{{ baselineHasEmail ? '' : '（可稍后添加）' }}</label>
-          <input id="settings-account-email" v-model.trim="profile.email" type="email" :required="baselineHasEmail" placeholder="name@example.com"
-                 :aria-invalid="errors.email ? 'true' : 'false'" :aria-describedby="errors.email ? 'settings-account-email-error' : undefined"
-                 class="ui-field text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]" />
-          <p v-if="errors.email" id="settings-account-email-error" role="alert" aria-live="assertive" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ errors.email }}</p>
-        </div>
-
-        <p v-if="contactChanged" role="status" aria-live="polite" class="ui-muted text-sm">
-          更换后，新的邮箱或手机号暂不能用于验证码登录。请先确认其他登录方式可用，以免无法登录原账号。
-        </p>
-
         <div class="flex flex-col items-stretch gap-2 pt-2 sm:flex-row sm:items-center sm:justify-end">
           <span v-if="profileMessage" role="status" aria-live="polite" :class="['text-xs sm:mr-auto', profileMessageError ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-300']">{{ profileMessage }}</span>
           <button type="button" class="ui-button" @click="reloadProfile">重置</button>
@@ -623,6 +589,26 @@ onBeforeUnmount(() => {
                   :disabled="savingProfile || !accountLoaded || accountLoading" @click="onSaveProfile">{{ savingProfile ? '保存中…' : '保存修改' }}</button>
         </div>
       </fieldset>
+    </section>
+
+    <section id="settings-account-contacts" class="space-y-3 border-b border-gray-200 pb-6 dark:border-gray-700">
+      <div>
+        <h2 class="text-base font-semibold">联系方式</h2>
+        <p class="ui-muted mt-1 text-sm">邮箱和手机号只能在账号安全中心更换或验证。</p>
+      </div>
+      <dl class="grid gap-3 text-sm sm:grid-cols-2">
+        <div class="rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700">
+          <dt class="ui-muted">电子邮箱</dt>
+          <dd class="mt-1 break-all font-medium">{{ profile.email || '未设置' }}</dd>
+        </div>
+        <div class="rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700">
+          <dt class="ui-muted">手机号</dt>
+          <dd class="mt-1 font-medium">{{ profile.phone || '未设置' }}</dd>
+        </div>
+      </dl>
+      <router-link id="settings-account-security" to="/settings/security" class="ui-button inline-flex">
+        管理账号安全
+      </router-link>
     </section>
 
     <section class="space-y-4">

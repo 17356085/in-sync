@@ -177,7 +177,7 @@ class UnassignedContactProvisioningIntegrationTest {
     }
 
     @Test
-    void accountApiReadsAndUpdatesAnUnassignedPhoneWithoutClearingARealOne() throws Exception {
+    void accountApiPreservesAnUnassignedPhoneAndRejectsUnverifiedBinding() throws Exception {
         UserDto emailUser = provisionEmail("demo@example.com");
         String token = realTokens.generateToken(emailUser.getId(), emailUser.getUsername());
 
@@ -192,22 +192,22 @@ class UnassignedContactProvisioningIntegrationTest {
 
         mockMvc.perform(patch("/api/v1/users/me/basic").header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"phone\":\"13800138000\"}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.phone").value("13800138000"));
+                .andExpect(status().isBadRequest());
         mockMvc.perform(patch("/api/v1/users/me/basic").header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"phone\":null}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.phone").value("13800138000"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.phone").value(nullValue()));
         mockMvc.perform(patch("/api/v1/users/me/basic").header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"phone\":\"\"}"))
                 .andExpect(status().isBadRequest());
         users.flush();
         User stored = users.findById(emailUser.getId()).orElseThrow();
-        assertThat(stored.getPhone()).isEqualTo("13800138000");
+        assertThat(stored.getPhone()).isNull();
         assertThat(stored.isEmailVerified()).isTrue();
         assertThat(stored.isPhoneVerified()).isFalse();
     }
 
     @Test
-    void accountApiHandlesTwoAbsentContactsAndDoesNotClearANewEmail() throws Exception {
+    void accountApiPreservesAbsentContactsAndRejectsUnverifiedEmailBinding() throws Exception {
         User oauthUser = provisionGithub();
         String token = realTokens.generateToken(oauthUser.getId(), oauthUser.getUsername());
 
@@ -226,16 +226,16 @@ class UnassignedContactProvisioningIntegrationTest {
 
         mockMvc.perform(patch("/api/v1/users/me/basic").header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"new@example.test\"}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.email").value("new@example.test"));
+                .andExpect(status().isBadRequest());
         mockMvc.perform(patch("/api/v1/users/me/basic").header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"email\":null}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.email").value("new@example.test"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.email").value(nullValue()));
         mockMvc.perform(patch("/api/v1/users/me/basic").header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"\"}"))
                 .andExpect(status().isBadRequest());
         users.flush();
         User stored = users.findById(oauthUser.getId()).orElseThrow();
-        assertThat(stored.getEmail()).isEqualTo("new@example.test");
+        assertThat(stored.getEmail()).isNull();
         assertThat(stored.isEmailVerified()).isFalse();
     }
 

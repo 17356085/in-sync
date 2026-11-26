@@ -5,11 +5,9 @@ import com.example.demo.user.repo.UserRepository;
 import com.example.demo.user.service.PasswordPolicy;
 import jakarta.annotation.PreDestroy;
 import java.nio.charset.StandardCharsets;
-import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Instant;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -17,11 +15,9 @@ import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -41,22 +37,21 @@ public class EmailRecoveryService {
     private final PasswordEncoder passwords;
     private final SmtpRecoveryMailer mailer;
     private final TransactionTemplate transactions;
-    private final SecretKeySpec challengeKey;
+    private final AccountCredentialProof proof;
     private final SecureRandom random = new SecureRandom();
     private final ThreadPoolExecutor mailTasks = new ThreadPoolExecutor(
             2, 2, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(64),
             task -> new Thread(task, "account-recovery-mail"));
 
     public EmailRecoveryService(UserRepository users, AccountEmailChallengeRepository challenges,
-            PasswordEncoder passwords, SmtpRecoveryMailer mailer, PlatformTransactionManager transactionManager,
-            @Value("${app.security.jwt.secret:}") String secret) {
+            PasswordEncoder passwords, SmtpRecoveryMailer mailer, AccountCredentialProof proof,
+            PlatformTransactionManager transactionManager) {
         this.users = users;
         this.challenges = challenges;
         this.passwords = passwords;
         this.mailer = mailer;
         this.transactions = new TransactionTemplate(transactionManager);
-        // The purpose-specific prefix in each MAC separates it from a signed access token.
-        this.challengeKey = new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+        this.proof = proof;
     }
 
     public void requestReset(String normalizedEmail) {
@@ -93,11 +88,7 @@ public class EmailRecoveryService {
 
     public void requestVerification(Long userId, String currentPassword) {
         requireMail();
-        PasswordPolicy.requireBcryptLength(currentPassword);
-        User account = requireUser(userId);
-        if (!passwords.matches(currentPassword, account.getPasswordHash())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "当前密码不正确");
-        }
+        User account = proof.requirePassword(userId, currentPassword);
         if (account.getEmail() == null || account.getEmail().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请先在账户设置中保存邮箱");
         }
@@ -105,11 +96,11 @@ public class EmailRecoveryService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "邮箱已验证");
         }
         String authorizedEmail = account.getEmail();
-        String authorizedCredential = credentialStamp(account);
+        String authorizedCredential = proof.credentialStamp(account);
         submitMail(() -> {
             Delivery delivery = transactions.execute(status -> users.findByIdForAccountUpdate(userId)
                     .filter(user -> !user.isEmailVerified() && Objects.equals(authorizedEmail, user.getEmail())
-                            && authorizedCredential.equals(credentialStamp(user)))
+                            && authorizedCredential.equals(proof.credentialStamp(user)))
                     .map(user -> issue(user, Purpose.VERIFY)).orElse(null));
             deliver(delivery, Purpose.VERIFY);
         });
@@ -124,29 +115,75 @@ public class EmailRecoveryService {
         }))) throw invalidCode();
     }
 
+    public void requestEmailChange(Long userId, String candidate, String currentPassword) {
+        requireMail();
+        User account = proof.requirePassword(userId, currentPassword);
+        requireAvailableEmail(userId, candidate);
+        String authorizedCredential = proof.credentialStamp(account);
+        submitMail(() -> {
+            Delivery delivery = transactions.execute(status -> users.findByIdForAccountUpdate(userId)
+                    .filter(user -> authorizedCredential.equals(proof.credentialStamp(user)))
+                    .map(user -> issue(user, Purpose.REPLACE_EMAIL, candidate)).orElse(null));
+            deliver(delivery, Purpose.REPLACE_EMAIL);
+        });
+    }
+
+    public void replaceEmail(Long userId, String candidate, String code) {
+        try {
+            if (!Boolean.TRUE.equals(transactions.execute(status -> {
+                User user = users.findByIdForAccountUpdate(userId).orElse(null);
+                if (user == null || !consume(user, Purpose.REPLACE_EMAIL, candidate, code)) return false;
+                requireAvailableEmail(userId, candidate);
+                user.setEmail(candidate);
+                user.setEmailVerified(true);
+                user.rotateAuthVersion();
+                return true;
+            }))) throw invalidCode();
+        } catch (DataIntegrityViolationException conflict) {
+            throw unavailableAddress();
+        }
+    }
+
+    private void requireAvailableEmail(Long userId, String candidate) {
+        if (users.findIdsByNormalizedEmail(candidate).stream().anyMatch(id -> !id.equals(userId))) {
+            throw unavailableAddress();
+        }
+    }
+
+    private static ResponseStatusException unavailableAddress() {
+        return new ResponseStatusException(HttpStatus.CONFLICT, "该邮箱已被使用");
+    }
+
     private Delivery issue(User user, Purpose purpose) {
+        return issue(user, purpose, user.getEmail());
+    }
+
+    private Delivery issue(User user, Purpose purpose, String email) {
         String key = challengeId(user, purpose);
-        String email = user.getEmail();
-        String contact = contactStamp(email);
-        String stamp = credentialStamp(user);
+        String contact = proof.contactStamp(email);
+        String stamp = proof.credentialStamp(user);
         String code = String.format(Locale.ROOT, "%08d", random.nextInt(100_000_000));
-        challenges.save(new AccountEmailChallenge(key, contact, stamp, codeMac(key, contact, stamp, code),
+        challenges.save(new AccountEmailChallenge(key, contact, stamp, proof.codeMac(key, contact, stamp, code),
                 Instant.now().getEpochSecond() + EXPIRY_SECONDS, ATTEMPTS));
         return new Delivery(email, code);
     }
 
     /** The account row is locked by the caller across every challenge mutation. */
     private boolean consume(User user, Purpose purpose, String code) {
+        return consume(user, purpose, user.getEmail(), code);
+    }
+
+    private boolean consume(User user, Purpose purpose, String email, String code) {
         AccountEmailChallenge challenge = challenges.findById(challengeId(user, purpose)).orElse(null);
         if (challenge == null) return false;
         if (challenge.expiresAt <= Instant.now().getEpochSecond()
                 || challenge.remainingAttempts <= 0
-                || !challenge.contactStamp.equals(contactStamp(user.getEmail()))
-                || !challenge.credentialStamp.equals(credentialStamp(user))) {
+                || !challenge.credentialStamp.equals(proof.credentialStamp(user))) {
             challenges.delete(challenge);
             return false;
         }
-        String computed = codeMac(challenge.key, challenge.contactStamp, challenge.credentialStamp, code);
+        if (!challenge.contactStamp.equals(proof.contactStamp(email))) return false;
+        String computed = proof.codeMac(challenge.key, challenge.contactStamp, challenge.credentialStamp, code);
         if (!MessageDigest.isEqual(challenge.codeMac.getBytes(StandardCharsets.US_ASCII),
                 computed.getBytes(StandardCharsets.US_ASCII))) {
             if (--challenge.remainingAttempts <= 0) challenges.delete(challenge);
@@ -154,28 +191,6 @@ public class EmailRecoveryService {
         }
         challenges.delete(challenge);
         return true;
-    }
-
-    private String codeMac(String key, String contact, String stamp, String code) {
-        return mac("account-recovery-v1\n" + key + "\n" + contact + "\n" + stamp + "\n" + code);
-    }
-
-    private String contactStamp(String email) {
-        return mac("recovery-contact-v1\n" + email);
-    }
-
-    private String credentialStamp(User user) {
-        return mac("recovery-credential-v1\n" + user.getAuthVersion() + "\n" + user.getPasswordHash());
-    }
-
-    private String mac(String message) {
-        try {
-            Mac hmac = Mac.getInstance("HmacSHA256");
-            hmac.init(challengeKey);
-            return HexFormat.of().formatHex(hmac.doFinal(message.getBytes(StandardCharsets.UTF_8)));
-        } catch (GeneralSecurityException failure) {
-            throw new IllegalStateException("无法生成恢复凭证", failure);
-        }
     }
 
     private User requireUser(Long userId) {
@@ -206,7 +221,12 @@ public class EmailRecoveryService {
     }
 
     private void deliver(Delivery delivery, Purpose purpose) {
-        if (delivery != null) mailer.sendCode(delivery.email(), delivery.code(), purpose == Purpose.RESET);
+        if (delivery == null) return;
+        if (purpose == Purpose.REPLACE_EMAIL) {
+            mailer.sendContactChangeCode(delivery.email(), delivery.code());
+        } else {
+            mailer.sendCode(delivery.email(), delivery.code(), purpose == Purpose.RESET);
+        }
     }
 
     @PreDestroy
@@ -226,7 +246,7 @@ public class EmailRecoveryService {
         return email == null ? "" : email.toLowerCase(Locale.ROOT);
     }
 
-    private enum Purpose { RESET, VERIFY }
+    private enum Purpose { RESET, VERIFY, REPLACE_EMAIL }
 
     private record Delivery(String email, String code) {}
 
