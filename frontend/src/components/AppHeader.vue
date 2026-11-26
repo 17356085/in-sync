@@ -2,9 +2,8 @@
   <header class="community-header fixed inset-x-0 top-0 z-40 overflow-visible">
     <div class="community-shell mx-auto h-full px-3 sm:px-6 lg:h-auto lg:py-3">
       <div class="flex h-full min-w-0 items-center gap-0 sm:gap-2 lg:h-auto">
-        <button v-if="isMobileChildRoute" type="button" class="mr-auto inline-flex h-12 items-center gap-2 pr-3 font-semibold lg:hidden" aria-label="返回上一页" @click="goBack">
+        <button v-if="isMobileChildRoute" type="button" class="ui-icon-button mr-auto lg:hidden" aria-label="返回上一页" @click="goBack">
           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m15 5-7 7 7 7" stroke-linecap="round" stroke-linejoin="round" /></svg>
-          返回
         </button>
         <BrandBar class="mr-auto min-w-0 shrink-0 lg:mr-0" :class="isMobileChildRoute ? 'hidden lg:flex' : ''" />
         <SearchBox
@@ -30,8 +29,8 @@
           @close-suggest="suggestOpen = false"
         />
         <nav class="flex shrink-0 items-center gap-0.5 text-sm" aria-label="账户和快捷操作">
-        <button type="button" class="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 lg:inline-flex" @click="toggleTheme" :title="themeLabel" :aria-label="themeLabel">
-          <span v-if="isDark">🌙</span><span v-else>☀️</span>
+        <button type="button" class="ui-icon-button hidden lg:inline-grid" @click="toggleTheme" :title="themeLabel" :aria-label="themeLabel">
+          <UiIcon :name="isDark ? 'moon' : 'sun'" />
         </button>
         <!-- 发帖：未登录时直接拉起登录弹窗，已登录时进入发帖页 -->
         <router-link to="/threads/new" class="header-create hidden h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-lg lg:inline-flex lg:w-auto lg:px-4" aria-label="发帖" title="发帖" @click="onCreateThreadClick">
@@ -75,6 +74,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/UiIcon.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'

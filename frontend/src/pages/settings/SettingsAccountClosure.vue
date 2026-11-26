@@ -290,27 +290,30 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section aria-labelledby="settings-account-closure-title" class="space-y-4 border-t border-gray-200 pt-7 dark:border-gray-700">
-    <div>
-      <h2 id="settings-account-closure-title" class="text-base font-semibold text-red-700 dark:text-red-300">永久注销账号</h2>
-      <p class="ui-muted mt-1 text-sm">注销会立即退出登录，并移除你的私密账号资料和账号关联。</p>
+  <section aria-labelledby="settings-account-closure-title" class="account-closure-section">
+    <div class="account-closure-heading">
+      <div>
+        <h2 id="settings-account-closure-title">永久注销账号</h2>
+        <p>注销会立即退出登录，并移除你的私密账号资料和账号关联。</p>
+      </div>
+      <span class="account-closure-badge">不可撤销</span>
     </div>
 
-    <div class="border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200" role="note">
+    <div class="account-closure-warning" role="note">
       <p>本人帖子、评论和已发聊天记录会保留，并标记为已注销作者。聊天服务和通知服务会继续处理各自的收尾任务。</p>
       <p class="mt-2 font-medium">此操作不可撤销，请确认你已了解影响。</p>
     </div>
 
-    <fieldset :disabled="submitting" class="space-y-3">
-      <legend class="text-sm font-medium">验证方式</legend>
-      <label class="flex items-start gap-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+    <fieldset :disabled="submitting" class="account-closure-methods">
+      <legend>验证方式</legend>
+      <label class="account-closure-option">
         <input v-model="method" type="radio" name="account-closure-proof" value="password" class="mt-1" @change="onMethodChanged" />
         <span>
           <span class="block text-sm font-medium">当前密码</span>
           <span class="ui-muted block text-xs">使用当前密码确认注销。</span>
         </span>
       </label>
-      <label class="flex items-start gap-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700" :class="!props.verifiedEmail ? 'opacity-70' : ''">
+      <label class="account-closure-option" :class="!props.verifiedEmail ? 'account-closure-option-disabled' : ''">
         <input v-model="method" type="radio" name="account-closure-proof" value="email" :disabled="props.contactsLoading || !props.verifiedEmail" class="mt-1" @change="onMethodChanged" />
         <span>
           <span class="block text-sm font-medium">已验证邮箱</span>
@@ -319,7 +322,7 @@ onBeforeUnmount(() => {
           <span v-else class="ui-muted block text-xs">当前没有可用的已验证邮箱，请先验证找回邮箱。</span>
         </span>
       </label>
-      <label v-if="props.verifiedPhone" class="flex items-start gap-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+      <label v-if="props.verifiedPhone" class="account-closure-option">
         <input v-model="method" type="radio" name="account-closure-proof" value="phone" :disabled="props.contactsLoading" class="mt-1" @change="onMethodChanged" />
         <span>
           <span class="block text-sm font-medium">已验证手机号</span>
@@ -328,9 +331,9 @@ onBeforeUnmount(() => {
       </label>
     </fieldset>
 
-    <form class="space-y-4" @submit.prevent="submitClosure">
-      <div>
-        <label for="settings-account-closure-confirmation" class="mb-1 block text-sm font-medium">输入“注销账号”确认</label>
+    <form class="account-closure-form" @submit.prevent="submitClosure">
+      <div class="account-closure-field">
+        <label for="settings-account-closure-confirmation">输入“注销账号”确认</label>
         <input
           id="settings-account-closure-confirmation"
           v-model="confirmation"
@@ -341,8 +344,8 @@ onBeforeUnmount(() => {
         />
       </div>
 
-      <div v-if="method === 'password'">
-        <label for="settings-account-closure-current-password" class="mb-1 block text-sm font-medium">当前密码</label>
+      <div v-if="method === 'password'" class="account-closure-field">
+        <label for="settings-account-closure-current-password">当前密码</label>
         <input
           id="settings-account-closure-current-password"
           v-model="currentPassword"
@@ -358,8 +361,8 @@ onBeforeUnmount(() => {
             {{ cooldown > 0 ? `${cooldown} 秒后可重试` : (codeSent ? '重新发送验证码' : '发送验证码') }}
           </button>
         </div>
-        <div v-if="codeSent">
-          <label :for="`settings-account-closure-${method}-code`" class="mb-1 block text-sm font-medium">{{ codeLabel }}</label>
+        <div v-if="codeSent" class="account-closure-field">
+          <label :for="`settings-account-closure-${method}-code`">{{ codeLabel }}</label>
           <input
             :id="`settings-account-closure-${method}-code`"
             v-model.trim="verificationCode"
@@ -376,9 +379,39 @@ onBeforeUnmount(() => {
       <p v-if="error" role="alert" aria-live="assertive" class="text-sm text-red-600 dark:text-red-400">{{ error }}</p>
       <p v-if="message" :class="messageIsError ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-300'" :role="messageIsError ? 'alert' : 'status'" aria-live="polite">{{ message }}</p>
 
-      <button id="settings-account-closure-submit" type="submit" class="ui-button-primary border-red-700 bg-red-700 hover:bg-red-800" :disabled="submitting">
+      <button id="settings-account-closure-submit" type="submit" class="ui-button-primary account-closure-submit" :disabled="submitting">
         {{ submitting ? '确认注销中…' : '永久注销账号' }}
       </button>
     </form>
   </section>
 </template>
+
+<style scoped>
+.account-closure-section { display: grid; gap: 16px; padding-top: 24px; border-top: 1px solid var(--ui-border); }
+.account-closure-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.account-closure-heading h2 { color: #b91c1c; font-size: 1rem; font-weight: 700; }
+.dark .account-closure-heading h2 { color: #fca5a5; }
+.account-closure-heading p { margin-top: 4px; color: var(--ui-muted); font-size: .8125rem; line-height: 1.55; }
+.account-closure-badge { flex: none; border: 1px solid #fca5a5; border-radius: 999px; padding: 4px 8px; color: #b91c1c; background: #fff1f2; font-size: .7rem; font-weight: 700; }
+.dark .account-closure-badge { border-color: #9f3451; color: #fecdd3; background: #3b2030; }
+.account-closure-warning { padding: 12px 14px; border: 1px solid #fecaca; border-radius: 8px; color: #991b1b; background: #fff1f2; font-size: .8125rem; line-height: 1.6; }
+.dark .account-closure-warning { border-color: #9f3451; color: #fecdd3; background: #3b2030; }
+.account-closure-methods { display: grid; gap: 8px; }
+.account-closure-methods legend { margin-bottom: 2px; color: var(--ui-ink); font-size: .8125rem; font-weight: 650; }
+.account-closure-option { display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px; border: 1px solid var(--ui-border); border-radius: 8px; cursor: pointer; }
+.account-closure-option:hover { background: color-mix(in srgb, var(--ui-subtle) 36%, transparent); }
+.account-closure-option > span { display: grid; gap: 3px; min-width: 0; }
+.account-closure-option > span > span:first-child { color: var(--ui-ink); font-size: .875rem; font-weight: 650; }
+.account-closure-option > span > span:last-child { color: var(--ui-muted); font-size: .75rem; line-height: 1.5; }
+.account-closure-option-disabled { opacity: .66; cursor: not-allowed; }
+.account-closure-form { display: grid; gap: 14px; }
+.account-closure-field { display: grid; gap: 6px; }
+.account-closure-field > label { color: var(--ui-ink); font-size: .8125rem; font-weight: 650; }
+.account-closure-submit { width: max-content; background: #b91c1c; border-color: #b91c1c; }
+.account-closure-submit:hover:not(:disabled) { background: #991b1b; }
+@media (max-width: 560px) {
+  .account-closure-heading { display: block; }
+  .account-closure-badge { display: inline-flex; margin-top: 10px; }
+  .account-closure-submit { width: 100%; }
+}
+</style>

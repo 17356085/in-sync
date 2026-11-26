@@ -178,12 +178,15 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="ui-page mx-auto max-w-xl px-4 py-10">
-    <div class="ui-panel p-5 sm:p-6">
-      <div class="space-y-2">
+  <section class="ui-page settings-focused-page recovery-email-page">
+    <div class="ui-panel settings-focused-panel">
+      <header class="settings-route-heading">
+        <div>
+          <p class="settings-route-kicker">账号安全</p>
         <h1 class="ui-title">验证找回邮箱</h1>
         <p class="ui-description">验证当前保存的邮箱后，它才能用于找回密码。</p>
-      </div>
+        </div>
+      </header>
 
       <div v-if="loading" class="ui-muted mt-6 text-sm" role="status" aria-live="polite">正在加载找回邮箱状态…</div>
 
@@ -194,10 +197,10 @@ onBeforeUnmount(() => {
         </div>
 
         <template v-else-if="recovery?.verified || confirmed">
-          <div class="border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300" role="status" aria-live="polite">
+          <div class="settings-success-state" role="status" aria-live="polite">
             {{ message || '找回邮箱已验证' }}
           </div>
-          <p v-if="recovery?.email" class="ui-muted text-sm">当前找回邮箱：{{ recovery.email }}</p>
+          <p v-if="recovery?.email" class="settings-contact-summary">当前找回邮箱：<strong>{{ recovery.email }}</strong></p>
         </template>
 
         <template v-else-if="!recovery?.email">
@@ -208,10 +211,10 @@ onBeforeUnmount(() => {
         </template>
 
         <form v-else class="space-y-4" @submit.prevent="sent ? confirmCode() : requestCode()">
-          <p class="ui-muted text-sm">当前找回邮箱：<span class="font-medium">{{ recovery.email }}</span></p>
+          <p class="settings-contact-summary">当前找回邮箱：<strong>{{ recovery.email }}</strong></p>
 
-          <div>
-            <label for="settings-recovery-email-current-password" class="mb-1 block text-sm font-medium">当前密码</label>
+          <div class="settings-field">
+            <label for="settings-recovery-email-current-password">当前密码</label>
             <input
               id="settings-recovery-email-current-password"
               ref="passwordInput"
@@ -223,10 +226,10 @@ onBeforeUnmount(() => {
             />
           </div>
 
-          <div v-if="sent">
+          <div v-if="sent" class="settings-field">
             <div class="flex items-end gap-2">
               <div class="min-w-0 flex-1">
-                <label for="settings-recovery-email-code" class="mb-1 block text-sm font-medium">邮箱验证码</label>
+                <label for="settings-recovery-email-code">邮箱验证码</label>
                 <input
                   id="settings-recovery-email-code"
                   ref="codeInput"
@@ -257,7 +260,7 @@ onBeforeUnmount(() => {
 
           <p v-if="message" :class="messageError ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-300'" :role="messageError ? 'alert' : 'status'" aria-live="polite">{{ message }}</p>
 
-          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div class="settings-form-actions">
             <router-link to="/settings?tab=account" class="ui-button">返回账户信息</router-link>
             <button id="settings-recovery-email-submit" type="submit" class="ui-button-primary disabled:opacity-60" :disabled="submitting || cooldown > 0 && !sent">
               {{ submitting ? (sent ? '验证中…' : '发送中…') : (sent ? '确认邮箱' : '发送验证码') }}
@@ -268,3 +271,21 @@ onBeforeUnmount(() => {
     </div>
   </section>
 </template>
+
+<style scoped>
+.settings-focused-page { max-width: 760px; margin-inline: 0 auto; }
+.settings-focused-panel { display: grid; gap: 24px; padding: 24px 28px; }
+.settings-route-heading { display: flex; align-items: flex-start; gap: 16px; }
+.settings-route-kicker { margin-bottom: 7px; color: var(--ui-accent); font-size: .75rem; font-weight: 700; }
+.settings-field { display: grid; gap: 6px; }
+.settings-field > label { color: var(--ui-ink); font-size: .8125rem; font-weight: 650; }
+.settings-contact-summary { color: var(--ui-muted); font-size: .8125rem; line-height: 1.55; }
+.settings-contact-summary strong { color: var(--ui-ink); font-weight: 650; }
+.settings-success-state { padding: 12px 14px; border: 1px solid #86efac; border-radius: 8px; color: #166534; background: #f0fdf4; font-size: .875rem; line-height: 1.55; }
+.dark .settings-success-state { border-color: #166534; color: #bbf7d0; background: #052e16; }
+.settings-form-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 2px; }
+@media (max-width: 560px) {
+  .settings-focused-panel { padding: 20px 16px; }
+  .settings-form-actions > .ui-button, .settings-form-actions > .ui-button-primary { flex: 1 1 auto; }
+}
+</style>

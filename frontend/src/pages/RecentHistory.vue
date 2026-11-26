@@ -293,18 +293,24 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="ui-page">
+  <section class="ui-page recent-history">
     <section v-if="isLoggedIn" class="ui-panel overflow-hidden">
       <header class="ui-toolbar justify-between sm:px-6">
         <div class="flex min-w-0 items-center gap-3">
-          <button type="button" class="ui-button shrink-0 px-3" @click="safeBack()" aria-label="返回上一页" title="返回上一页">
+          <button type="button" class="ui-button recent-history__back shrink-0 px-3" @click="safeBack()" aria-label="返回上一页" title="返回上一页">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-5 w-5">
               <path fill-rule="evenodd" d="M7.22 12.53a.75.75 0 0 1 0-1.06l5.25-5.25a.75.75 0 1 1 1.06 1.06L9.81 11.5H20.25a.75.75 0 0 1 0 1.5H9.81l3.72 4.22a.75.75 0 1 1-1.06 1.06l-5.25-5.25Z" clip-rule="evenodd" />
             </svg>
           </button>
-          <h1 class="sr-only">本机浏览记录</h1>
+          <div>
+            <p class="recent-history__eyebrow">只保存在本机</p>
+            <h1 class="ui-title">浏览历史</h1>
+          </div>
         </div>
-        <button type="button" class="ui-button text-red-600 hover:border-red-300 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/30" :disabled="!hasValidDisplayedScope" @click="clearAll">清空</button>
+        <button type="button" class="ui-button recent-history__clear text-red-600 hover:border-red-300 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/30" :disabled="!hasValidDisplayedScope" @click="clearAll">
+          <svg class="recent-history__clear-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M6 7h12M10 7V5h4v2m-7 0 .7 12h8.6L17 7M10 11v5M14 11v5" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          清空
+        </button>
       </header>
 
       <div v-if="scopeError" class="ui-empty" role="alert">
@@ -326,7 +332,7 @@ onBeforeUnmount(() => {
             <option v-for="s in sections" :key="s.id" :value="s.id">{{ s.name || ('#' + s.id) }}</option>
           </select>
         </label>
-        <button type="button" class="ui-button-primary" @click="applySearch">搜索</button>
+            <button type="button" class="ui-button-primary" @click="applySearch"><svg class="recent-history__search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="10.8" cy="10.8" r="5.8" stroke-width="1.7" /><path d="m15.2 15.2 4.2 4.2" stroke-width="1.7" stroke-linecap="round" /></svg>搜索</button>
       </div>
 
       <div>
@@ -335,10 +341,10 @@ onBeforeUnmount(() => {
           <p>打开过的帖子会按时间显示在这里。</p>
         </div>
         <ul v-else>
-          <li v-for="v in pagedItems" :key="(v.id ?? v.path)" class="ui-list-row">
+          <li v-for="v in pagedItems" :key="(v.id ?? v.path)" class="ui-list-row recent-history__row">
             <div class="flex flex-wrap items-start justify-between gap-3">
               <router-link :to="v.path" class="min-w-0 flex-1">
-                <h2 class="line-clamp-2 text-base font-semibold leading-6 text-[var(--ui-ink)] hover:text-[var(--ui-accent)]">{{ v.title || v.name || v.path }}</h2>
+                <div class="recent-history__title"><svg class="recent-history__item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 5.5h14v13H5z" stroke-width="1.7" stroke-linejoin="round" /><path d="M8 9h8M8 12h6" stroke-width="1.7" stroke-linecap="round" /></svg><h2 class="line-clamp-2 text-base font-semibold leading-6 text-[var(--ui-ink)] hover:text-[var(--ui-accent)]">{{ v.title || v.name || v.path }}</h2></div>
                 <div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-[var(--ui-muted)]">
                   <span v-if="v.sectionName || v.sectionId" class="ui-tag">{{ v.sectionName || v.sectionId }}</span>
                   <span>{{ formatRelative(v.ts) }}</span>
@@ -374,4 +380,15 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.recent-history__eyebrow { margin-bottom: 1px; color: var(--ui-accent); font-size: .7rem; font-weight: 700; letter-spacing: .06em; }
+.recent-history__back svg { width: 18px; height: 18px; }
+.recent-history__clear-icon,
+.recent-history__search-icon { width: 17px; height: 17px; flex: 0 0 auto; }
+.recent-history__row { padding-block: 18px; }
+.recent-history__title { display: flex; min-width: 0; align-items: flex-start; gap: 10px; }
+.recent-history__item-icon { width: 18px; height: 18px; flex: 0 0 auto; margin-top: 3px; color: var(--ui-accent); }
+@media (max-width: 640px) {
+  .recent-history .ui-toolbar { align-items: flex-start; }
+  .recent-history__clear { min-width: 44px; }
+}
 </style>

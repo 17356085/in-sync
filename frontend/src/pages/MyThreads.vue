@@ -55,10 +55,14 @@ function excerpt(item: Thread): string {
 </script>
 
 <template>
-  <section class="ui-page">
-    <h1 class="sr-only">我的帖子</h1>
-    <header class="ui-page-header">
-      <div class="flex flex-wrap items-center gap-2">
+  <section class="ui-page owned-content owned-content--threads">
+    <header class="ui-page-header owned-content__header">
+      <div>
+        <p class="owned-content__eyebrow">个人内容</p>
+        <h1 class="ui-title">我的帖子</h1>
+        <p class="ui-description">查看、编辑和整理你发起的讨论。</p>
+      </div>
+      <div class="owned-content__filters">
         <select v-model="query.sort" class="ui-field w-auto" aria-label="帖子排序" @change="query.page=1; load()">
           <option value="updatedAt">最近更新</option>
           <option value="createdAt">最新创建</option>
@@ -75,10 +79,14 @@ function excerpt(item: Thread): string {
       </div>
     </header>
 
-    <section class="ui-panel overflow-hidden">
+    <section class="ui-panel owned-content__panel overflow-hidden">
       <div class="ui-toolbar">
-        <input v-model="query.q" class="ui-field min-w-[220px] flex-1" placeholder="搜索我的帖子..." aria-label="搜索我的帖子" @keyup.enter="query.page=1; load()" />
-        <button type="button" class="ui-button-primary" @click="query.page=1; load()">搜索</button>
+        <label class="owned-content__search">
+          <span class="sr-only">搜索我的帖子</span>
+          <svg class="owned-content__search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="10.8" cy="10.8" r="5.8" stroke-width="1.7" /><path d="m15.2 15.2 4.2 4.2" stroke-width="1.7" stroke-linecap="round" /></svg>
+          <input v-model="query.q" class="ui-field" placeholder="搜索我的帖子..." aria-label="搜索我的帖子" @keyup.enter="query.page=1; load()" />
+        </label>
+        <button type="button" class="ui-button-primary" @click="query.page=1; load()"><svg class="owned-content__button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="10.8" cy="10.8" r="5.8" stroke-width="1.7" /><path d="m15.2 15.2 4.2 4.2" stroke-width="1.7" stroke-linecap="round" /></svg>搜索</button>
       </div>
 
       <div v-if="loading" class="ui-empty" role="status">正在加载...</div>
@@ -91,6 +99,7 @@ function excerpt(item: Thread): string {
       <div v-if="!loading && !error && (list.items || []).length === 0" class="ui-empty" role="status">
         <h2>暂无帖子</h2>
         <p>发布第一个主题，开始一段新的讨论。</p>
+        <router-link to="/threads/new" class="ui-button-primary mt-4">发布帖子</router-link>
       </div>
       <ul v-else-if="!loading && (list.items || []).length > 0">
         <li v-for="item in (list.items||[])" :key="item.id" class="ui-list-row">
@@ -112,8 +121,8 @@ function excerpt(item: Thread): string {
           <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ui-border)] pt-3">
             <div class="text-xs text-[var(--ui-muted)]">ID: {{ item.id }}</div>
             <div class="flex flex-wrap items-center gap-2">
-              <router-link :to="'/threads/' + item.id" class="ui-button">查看</router-link>
-              <router-link :to="'/threads/' + item.id + '/edit'" class="ui-button">编辑</router-link>
+              <router-link :to="'/threads/' + item.id" class="ui-button"><svg class="owned-content__button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 12s2.6-5 7-5 7 5 7 5-2.6 5-7 5-7-5-7-5Z" stroke-width="1.7" stroke-linejoin="round" /><circle cx="12" cy="12" r="1.8" stroke-width="1.7" /></svg>查看</router-link>
+              <router-link :to="'/threads/' + item.id + '/edit'" class="ui-button"><svg class="owned-content__button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m5 16.5-.7 3.2 3.2-.7L18 8.5 15.5 6 5 16.5Z" stroke-width="1.7" stroke-linejoin="round" /><path d="m14.5 7 2.5 2.5" stroke-width="1.7" stroke-linecap="round" /></svg>编辑</router-link>
               <button type="button" class="ui-button border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900/60 dark:text-red-300 dark:hover:bg-red-950/30" @click="askRemove(item.id)">删除</button>
             </div>
           </div>
@@ -148,4 +157,54 @@ function excerpt(item: Thread): string {
 </template>
 
 <style scoped>
+.owned-content__header {
+  align-items: flex-end;
+}
+
+.owned-content__eyebrow {
+  margin-bottom: 2px;
+  color: var(--ui-accent);
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+}
+
+.owned-content__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.owned-content__panel .ui-toolbar { align-items: center; }
+
+.owned-content__search {
+  position: relative;
+  display: flex;
+  min-width: min(100%, 18rem);
+  flex: 1;
+  align-items: center;
+}
+
+.owned-content__search .ui-field { padding-left: 38px; }
+
+.owned-content__search-icon {
+  position: absolute;
+  left: 12px;
+  z-index: 1;
+  width: 18px;
+  height: 18px;
+  color: var(--ui-muted);
+}
+
+.owned-content__button-icon { width: 17px; height: 17px; flex: 0 0 auto; }
+
+.owned-content__panel .ui-list-row { padding-block: 18px; }
+
+@media (max-width: 640px) {
+  .owned-content__header { align-items: flex-start; }
+  .owned-content__filters { width: 100%; justify-content: flex-start; }
+  .owned-content__filters .ui-field { flex: 1; }
+}
 </style>

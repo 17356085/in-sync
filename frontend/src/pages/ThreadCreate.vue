@@ -446,28 +446,32 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="ui-page">
+  <div class="ui-page thread-write-page">
     <header
-      class="ui-page-header sticky mx-auto grid w-full max-w-6xl min-h-14 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 bg-[var(--ui-bg)] lg:static lg:flex lg:min-h-0 lg:bg-transparent"
-      style="top: calc(56px + env(safe-area-inset-top)); z-index: var(--ui-z-navigation);"
+      class="ui-page-header thread-write-header"
     >
-      <h1 class="ui-title min-w-0 flex-1 truncate">发帖</h1>
-      <button type="button" :disabled="editorBusy" class="ui-button-primary min-h-12 whitespace-nowrap px-3 py-2 text-sm" @click="submit">
+      <div class="thread-write-heading">
+        <h1 class="ui-title">发帖</h1>
+      </div>
+      <button type="button" :disabled="editorBusy" class="ui-button-primary thread-write-submit" @click="submit">
         {{ submitting ? '发布中...' : creationUnconfirmed ? '再次发布' : '发布' }}
       </button>
-      <span v-if="error" class="ui-error col-span-2 min-w-0 whitespace-normal break-words px-2 py-1 text-xs lg:hidden" role="alert" aria-live="assertive">
-        {{ error }}
-        <router-link v-if="creationUnconfirmed" data-testid="unconfirmed-create-link" to="/my/threads" target="_blank" rel="noopener noreferrer" class="ml-1 text-[var(--ui-accent)] underline">在新标签页核对我的帖子</router-link>
-      </span>
-      <span v-else-if="success" class="col-span-2 min-w-0 whitespace-normal break-words px-2 py-1 text-xs text-emerald-700 dark:text-emerald-300 lg:hidden" role="status" aria-live="polite">{{ success }}</span>
-      <span v-else-if="draftMessage" class="ui-muted col-span-2 min-w-0 whitespace-normal break-words px-2 py-1 text-xs lg:hidden" role="status" aria-live="polite">{{ draftMessage }}</span>
+      <div class="thread-write-status thread-write-status--header" aria-live="polite">
+        <span v-if="error" class="ui-error" role="alert">
+          {{ error }}
+          <router-link v-if="creationUnconfirmed" data-testid="unconfirmed-create-link" to="/my/threads" target="_blank" rel="noopener noreferrer">在新标签页核对我的帖子</router-link>
+        </span>
+        <span v-else-if="success" class="thread-write-success" role="status">{{ success }}</span>
+        <span v-else-if="draftMessage" class="ui-muted" role="status">{{ draftMessage }}</span>
+        <router-link v-if="createdThreadId != null" :to="`/threads/${createdThreadId}`" class="thread-write-link">查看帖子</router-link>
+      </div>
     </header>
 
-    <div class="ui-panel mx-auto w-full max-w-6xl p-4 lg:p-6">
+    <section class="ui-panel thread-write-panel w-full" aria-label="新帖子">
       <div
         v-if="isLoggedIn && !userIdentity"
         data-testid="thread-create-identity-warning"
-        class="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100"
+        class="thread-write-notice"
         role="status"
         aria-live="polite"
       >
@@ -478,83 +482,268 @@ onUnmounted(() => {
         <span v-if="identityRefreshError" class="basis-full text-sm" role="alert" aria-live="assertive">{{ identityRefreshError }}</span>
       </div>
 
-      <div class="space-y-6">
-        <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(14rem,18rem)] lg:items-start">
-          <section class="min-w-0 lg:order-first" aria-label="帖子正文">
-            <div class="mx-auto w-full max-w-[78ch] space-y-5">
-              <div>
-                <label for="thread-create-title" class="mb-1 block text-sm font-medium">标题</label>
-                <input id="thread-create-title" v-model="form.title" :disabled="submitting" type="text" class="ui-field min-h-12 text-base focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]" placeholder="请输入标题" />
-              </div>
-
-              <div>
-                <p class="mb-1 text-sm font-medium">正文（支持 Markdown）</p>
-                <MarkdownTextareaEditor
-                  id="thread-create-content"
-                  v-model="form.content"
-                  :live="true"
-                  :max-length="THREAD_CONTENT_MAX_LENGTH"
-                  :uploading="isUploading"
-                  :upload-progress="uploadProgress"
-                  :upload-image="uploadThreadImage"
-                  :disabled="submitting"
-                  placeholder="请输入帖子正文，支持 Markdown"
-                />
-              </div>
-            </div>
-          </section>
-
-          <aside class="space-y-4 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-subtle)]/45 p-4 lg:order-last" aria-label="帖子设置">
-            <p class="text-sm font-semibold text-[var(--ui-ink)]">帖子设置</p>
-            <div>
-              <label for="thread-create-section" class="mb-1 block text-sm font-medium">分区</label>
-              <select id="thread-create-section" v-model="form.sectionId" :disabled="sectionsLoading || submitting" class="ui-field min-h-12 text-base focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]">
-                <option value="" disabled>请选择分区</option>
-                <option v-for="s in sections" :key="s.id" :value="s.id">{{ s.name }}</option>
-              </select>
-              <p v-if="sectionsLoading" class="ui-muted mt-1 text-xs" role="status" aria-live="polite">正在加载分区...</p>
-              <div v-else-if="sectionsError" class="ui-error mt-2 flex flex-wrap items-center gap-2 text-sm" role="alert" aria-live="assertive">
-                <span>{{ sectionsError }}</span>
-                <button type="button" class="ui-button min-h-9 px-3 py-1 text-sm" @click="loadSections">重试</button>
-              </div>
-              <p v-else-if="sections.length === 0" class="ui-muted mt-2 text-sm" role="status">暂无可用分区</p>
-            </div>
-            <ThreadTagField id="thread-create-tags" v-model="form.tags" :disabled="submitting" />
-          </aside>
-        </div>
-
-        <div class="flex flex-col items-stretch gap-3 border-t border-[var(--ui-border)] pt-4 sm:flex-row sm:flex-wrap sm:items-center">
-          <button type="button" class="ui-button min-h-11 px-3 py-2 text-sm" :disabled="editorBusy" @click="onSaveDraft">保存到本机</button>
-          <button type="button" class="ui-button min-h-11 px-3 py-2 text-sm" :disabled="editorBusy" @click="beautifyContent">{{ beautifying ? '美化中...' : '美化内容' }}</button>
-          <div v-if="!isLoggedIn" class="flex flex-wrap items-center gap-2 text-sm ui-muted">
-            <span>请先登录后再发帖</span>
-            <button
-              type="button"
-              class="ui-button min-h-11 px-3 py-2 text-sm"
-              @click="onLoginClick"
-            >
-              立即登录
-            </button>
+      <section class="thread-write-content" aria-label="帖子正文">
+        <div class="thread-write-editor">
+          <div class="thread-write-field">
+            <label for="thread-create-title" class="thread-write-label">标题</label>
+            <input id="thread-create-title" v-model="form.title" :disabled="submitting" type="text" class="ui-field thread-title-input" placeholder="给这篇帖子一个清楚的标题" />
           </div>
-          <span v-if="success" class="hidden text-sm text-emerald-700 dark:text-emerald-300 lg:inline" role="status" aria-live="polite">{{ success }}</span>
-          <router-link
-            v-if="createdThreadId != null"
-            :to="`/threads/${createdThreadId}`"
-            class="text-sm text-[var(--ui-accent)] underline hover:opacity-80"
-          >
-            查看帖子
-          </router-link>
-          <span v-if="error" class="ui-error hidden py-2 text-sm lg:inline" role="alert" aria-live="assertive">
-            {{ error }}
-            <router-link v-if="creationUnconfirmed" data-testid="unconfirmed-create-link" to="/my/threads" target="_blank" rel="noopener noreferrer" class="ml-1 text-[var(--ui-accent)] underline">在新标签页核对我的帖子</router-link>
-          </span>
-          <span v-if="draftMessage" class="ui-muted hidden text-xs lg:inline" role="status" aria-live="polite">{{ draftMessage }}</span>
-          <button v-if="draftHasData" type="button" class="ui-button min-h-11 px-3 py-2 text-sm" @click="onClearDraft">清除草稿</button>
+
+          <div class="thread-write-field">
+            <div class="thread-write-field-heading">
+              <label for="thread-create-content" class="thread-write-label">正文</label>
+              <span class="ui-muted thread-write-hint">支持 Markdown，可直接粘贴图片或链接</span>
+            </div>
+            <MarkdownTextareaEditor
+              id="thread-create-content"
+              v-model="form.content"
+              :live="true"
+              :max-length="THREAD_CONTENT_MAX_LENGTH"
+              :uploading="isUploading"
+              :upload-progress="uploadProgress"
+              :upload-image="uploadThreadImage"
+              :disabled="submitting"
+              placeholder="从这里开始写下你的内容..."
+            />
+          </div>
+
+          <fieldset class="thread-write-meta">
+            <legend>帖子设置</legend>
+            <div class="thread-write-meta-grid">
+              <div class="thread-write-field">
+                <label for="thread-create-section" class="thread-write-label">分区</label>
+                <select id="thread-create-section" v-model="form.sectionId" :disabled="sectionsLoading || submitting" class="ui-field">
+                  <option value="" disabled>请选择分区</option>
+                  <option v-for="s in sections" :key="s.id" :value="s.id">{{ s.name }}</option>
+                </select>
+                <p v-if="sectionsLoading" class="ui-muted mt-1 text-xs" role="status" aria-live="polite">正在加载分区...</p>
+                <div v-else-if="sectionsError" class="ui-error mt-2 flex flex-wrap items-center gap-2 text-sm" role="alert" aria-live="assertive">
+                  <span>{{ sectionsError }}</span>
+                  <button type="button" class="ui-button min-h-9 px-3 py-1 text-sm" @click="loadSections">重试</button>
+                </div>
+                <p v-else-if="sections.length === 0" class="ui-muted mt-2 text-sm" role="status">暂无可用分区</p>
+              </div>
+              <div class="thread-write-field">
+                <ThreadTagField id="thread-create-tags" v-model="form.tags" :disabled="submitting" />
+              </div>
+            </div>
+          </fieldset>
+
+          <div class="thread-write-footer">
+            <div class="thread-write-actions">
+              <button type="button" class="ui-button" :disabled="editorBusy" @click="onSaveDraft">保存到本机</button>
+              <button type="button" class="ui-button" :disabled="editorBusy" @click="beautifyContent">{{ beautifying ? '美化中...' : '美化内容' }}</button>
+              <button v-if="draftHasData" type="button" class="ui-button" @click="onClearDraft">清除草稿</button>
+            </div>
+            <div v-if="!isLoggedIn" class="thread-write-login ui-muted">
+              <span>请先登录后再发帖</span>
+              <button type="button" class="ui-button" @click="onLoginClick">立即登录</button>
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
+      </section>
+    </section>
   </div>
 </template>
 
 <style scoped>
+.thread-write-page {
+  padding-bottom: 2rem;
+}
+
+.thread-write-header {
+  position: sticky;
+  top: calc(56px + env(safe-area-inset-top));
+  z-index: var(--ui-z-floating);
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.625rem;
+  padding: 0.375rem 0;
+  background: var(--ui-bg);
+}
+
+@media (min-width: 1024px) {
+  .thread-write-header { top: 76px; }
+}
+
+.thread-write-heading {
+  min-width: 0;
+  flex: 1;
+}
+
+.thread-write-submit {
+  min-height: 2.75rem;
+  padding-inline: 1.25rem;
+  white-space: nowrap;
+}
+
+.thread-write-panel {
+  padding: clamp(0.875rem, 1.5vw, 1.75rem);
+}
+
+.thread-write-editor {
+  display: grid;
+  gap: 1rem;
+}
+
+.thread-write-field {
+  min-width: 0;
+}
+
+.thread-write-label {
+  display: block;
+  margin-bottom: 0.5rem;
+  color: var(--ui-ink);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.thread-write-field-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.thread-write-hint {
+  font-size: 0.75rem;
+}
+
+.thread-title-input {
+  min-height: 3.25rem;
+  padding-inline: 1rem;
+  font-size: 1.0625rem;
+  font-weight: 550;
+}
+
+.thread-write-meta {
+  min-width: 0;
+  margin: 0;
+  padding: 1rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--ui-border);
+}
+
+.thread-write-meta legend {
+  margin-bottom: 0.75rem;
+  padding: 0;
+  color: var(--ui-ink);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.thread-write-meta-grid {
+  display: grid;
+  gap: 1rem;
+}
+
+.thread-write-footer {
+  display: grid;
+  gap: 0.875rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--ui-border);
+}
+
+.thread-write-actions,
+.thread-write-login,
+.thread-write-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+
+.thread-write-actions {
+  gap: 0.5rem;
+}
+
+.thread-write-login {
+  justify-content: space-between;
+  font-size: 0.875rem;
+}
+
+.thread-write-status--header { flex-basis: 100%; min-width: 0; font-size: .875rem; }
+.thread-write-status--header:empty { display: none; }
+
+.thread-write-status .ui-error {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #9f1239;
+}
+
+.dark .thread-write-status .ui-error {
+  color: #fecdd3;
+}
+
+.thread-write-status .ui-error a,
+.thread-write-link {
+  color: var(--ui-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.thread-write-success {
+  color: var(--ui-accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.thread-write-notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  margin-bottom: 1.5rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 28%, var(--ui-border));
+  border-radius: 0.75rem;
+  background: var(--ui-accent-soft);
+  color: var(--ui-ink);
+  font-size: 0.875rem;
+}
+
+@media (min-width: 720px) {
+  .thread-write-meta-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 639px) {
+  .thread-write-page {
+    padding-bottom: 1rem;
+  }
+
+  .thread-write-header {
+    align-items: center;
+    padding-inline: 0;
+  }
+
+  .thread-write-submit {
+    min-height: 3rem;
+  }
+
+  .thread-write-panel {
+    border-inline: 0;
+    border-radius: 0;
+    padding-inline: 0;
+    background: transparent;
+  }
+
+  .thread-write-field-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+
+  .thread-write-notice {
+    margin-bottom: 1.25rem;
+    padding: 0.75rem;
+  }
+
+  .thread-write-login {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
 </style>

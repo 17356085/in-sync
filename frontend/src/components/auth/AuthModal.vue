@@ -6,8 +6,7 @@
         <section class="order-1 flex min-h-[360px] flex-col md:order-2 md:min-h-[392px]">
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 px-4 py-3 dark:border-gray-700">
             <div class="min-w-0 flex-1">
-              <div class="ui-muted text-xs font-medium uppercase tracking-[0.18em]">账户中心</div>
-              <h3 id="auth-modal-title" class="mt-0.5 text-lg font-semibold">{{ currentTitle }}</h3>
+              <h3 id="auth-modal-title" class="ui-title text-lg">{{ currentTitle }}</h3>
             </div>
             <div class="flex shrink-0 gap-1" role="group" aria-label="认证方式">
               <button
@@ -27,7 +26,7 @@
                 注册
               </button>
             </div>
-            <button type="button" class="ui-button min-h-9 px-2 py-1 text-sm" @click="onClose" aria-label="关闭">✕</button>
+            <button type="button" class="ui-icon-button" @click="onClose" aria-label="关闭" title="关闭"><UiIcon name="close" /></button>
           </div>
 
           <div class="flex-1 bg-[var(--ui-surface)]">
@@ -58,10 +57,7 @@
 
         <section class="order-2 overflow-hidden border-b border-gray-200 bg-[var(--ui-subtle)] px-3.5 py-4 dark:border-gray-700 md:order-1 md:border-b-0 md:border-r">
           <div>
-            <div class="mb-3">
-              <div class="ui-muted text-xs font-semibold">{{ SITE_NAME }}</div>
-              <h3 class="ui-title mt-1.5 text-xl">扫码登录</h3>
-            </div>
+            <h3 class="ui-title mb-3 text-lg">扫码登录</h3>
 
             <AuthQrLogin
               embedded
@@ -85,6 +81,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AuthLoginForm from './AuthLoginForm.vue'
+import UiIcon from '@/components/UiIcon.vue'
 import AuthQrLogin from './AuthQrLogin.vue'
 import AuthRegisterForm from './AuthRegisterForm.vue'
 import AuthThirdPartyLogin from './AuthThirdPartyLogin.vue'

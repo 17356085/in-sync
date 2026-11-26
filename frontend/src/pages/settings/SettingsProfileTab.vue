@@ -515,8 +515,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="space-y-5">
-    <div v-if="profileLoadError" role="alert" aria-live="assertive" class="ui-error flex flex-col gap-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+  <div class="settings-tab-content">
+    <div v-if="profileLoadError" role="alert" aria-live="assertive" class="ui-error settings-inline-error">
       <span>{{ profileLoadError }}</span>
       <button type="button" class="ui-button self-start px-3 py-1.5 text-xs sm:self-auto" :disabled="profileLoading" @click="loadProfile">
         {{ profileLoading ? '重试中...' : '重试' }}
@@ -525,46 +525,55 @@ onBeforeUnmount(() => {
 
     <div v-if="profileLoading && !profileLoaded" class="ui-muted text-sm" role="status" aria-live="polite">正在加载资料...</div>
 
-    <section class="space-y-4 border-b border-gray-200 pb-6 dark:border-gray-700">
-      <fieldset :disabled="!profileLoaded || profileLoading" class="space-y-4">
-        <legend class="text-base font-semibold">基本资料</legend>
-        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div class="flex items-center gap-4">
+    <section class="settings-section" aria-labelledby="settings-profile-basic-title">
+      <div class="settings-section-heading">
+        <div>
+          <h2 id="settings-profile-basic-title">基本资料</h2>
+          <p>这些信息会出现在你的公开个人主页和社区互动中。</p>
+        </div>
+      </div>
+      <fieldset :disabled="!profileLoaded || profileLoading" class="settings-form-stack">
+        <legend class="sr-only">基本资料</legend>
+        <div class="profile-avatar-row">
+          <div class="profile-avatar-preview">
             <template v-if="avatarPreviewUrl">
-              <img :src="avatarPreviewUrl" alt="头像预览" class="h-20 w-20 rounded-full border border-gray-200 object-cover dark:border-gray-700" />
+              <img :src="avatarPreviewUrl" alt="头像预览" />
             </template>
             <template v-else>
-              <div class="flex h-20 w-20 items-center justify-center rounded-full bg-gray-200 text-lg font-semibold dark:bg-gray-700">
+              <div class="profile-avatar-fallback">
                 {{ String(profile.nickname || 'U').slice(0, 1).toUpperCase() }}
               </div>
             </template>
-            <div>
-              <div class="text-sm font-medium text-gray-900 dark:text-gray-50">{{ profile.nickname || profile.username || '未设置昵称' }}</div>
-              <div v-if="avatarUploading" role="status" aria-live="polite" class="mt-2 text-xs text-gray-600 dark:text-gray-300">上传中 {{ avatarProgress }}%</div>
+            <div class="profile-avatar-copy">
+              <div>{{ profile.nickname || profile.username || '未设置昵称' }}</div>
+              <div v-if="avatarUploading" role="status" aria-live="polite">上传中 {{ avatarProgress }}%</div>
             </div>
           </div>
-          <label for="settings-profile-avatar" class="ui-button inline-flex cursor-pointer px-3 py-2 text-xs">
+          <label for="settings-profile-avatar" class="ui-button profile-avatar-action">
             更换头像
             <input id="settings-profile-avatar" type="file" accept="image/*" class="hidden" :disabled="profileSaving || avatarUploading || bioUploading || !profileLoaded || profileLoading" @change="onAvatarSelected" />
           </label>
         </div>
         <p v-if="avatarUploadError" id="settings-profile-avatar-error" role="alert" aria-live="assertive" class="text-xs text-red-600 dark:text-red-400">{{ avatarUploadError }}</p>
 
-        <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <label for="settings-profile-nickname" class="text-sm font-medium">昵称
-            <input id="settings-profile-nickname" v-model="profile.nickname" class="ui-field mt-1 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]" placeholder="昵称" />
-          </label>
-          <label for="settings-profile-homepage" class="text-sm font-medium">主页链接
-            <input id="settings-profile-homepage" v-model="profile.homepageUrl" class="ui-field mt-1 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]" placeholder="https://..." />
-          </label>
-          <label for="settings-profile-location" class="text-sm font-medium">所在地
-            <input id="settings-profile-location" v-model="profile.location" class="ui-field mt-1 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]" placeholder="城市" />
-          </label>
+        <div class="profile-field-grid">
+          <div class="settings-field">
+            <label for="settings-profile-nickname">昵称</label>
+            <input id="settings-profile-nickname" v-model="profile.nickname" class="ui-field text-sm" placeholder="昵称" />
+          </div>
+          <div class="settings-field">
+            <label for="settings-profile-homepage">主页链接</label>
+            <input id="settings-profile-homepage" v-model="profile.homepageUrl" class="ui-field text-sm" placeholder="https://..." />
+          </div>
+          <div class="settings-field">
+            <label for="settings-profile-location">所在地</label>
+            <input id="settings-profile-location" v-model="profile.location" class="ui-field text-sm" placeholder="城市" />
+          </div>
         </div>
-        <div class="text-sm">
-          <div class="font-medium">个人简介</div>
-          <div class="mt-1 flex items-center justify-between gap-2">
-              <span class="ui-muted text-xs">字数：{{ String(profile.bio || '').length }}/{{ bioMax }}</span>
+        <div class="settings-field profile-bio-field">
+          <div class="profile-bio-heading">
+            <span class="profile-bio-label">个人简介</span>
+            <span class="ui-muted">字数：{{ String(profile.bio || '').length }}/{{ bioMax }}</span>
           </div>
           <MarkdownTextareaEditor
             v-model="profile.bio"
@@ -581,7 +590,7 @@ onBeforeUnmount(() => {
           <p v-if="bioUploadError" id="settings-profile-bio-upload-error" role="alert" aria-live="assertive" class="mt-2 text-xs text-red-600 dark:text-red-400">{{ bioUploadError }}</p>
         </div>
       </fieldset>
-      <div class="mt-4 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-end">
+      <div class="settings-form-actions">
         <span v-if="profileSaveMessage" role="status" aria-live="polite" :class="['text-xs sm:mr-auto', profileSaveError ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-300']">{{ profileSaveMessage }}</span>
         <button
           type="button"
@@ -594,11 +603,60 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
-    <section class="pt-1">
-      <label for="settings-profile-dynamic-background" class="flex items-center justify-between gap-4 text-sm">
-        <span class="font-semibold">动态背景效果</span>
+    <section class="settings-section settings-section-last" aria-labelledby="settings-profile-display-title">
+      <div class="settings-section-heading">
+        <div>
+          <h2 id="settings-profile-display-title">显示偏好</h2>
+          <p>只影响你自己的设备，不会改变其他人的浏览体验。</p>
+        </div>
+      </div>
+      <label for="settings-profile-dynamic-background" class="settings-toggle-row">
+        <span>
+          <span class="settings-toggle-title">动态背景效果</span>
+          <span class="settings-toggle-help">在支持的设备上显示轻微的背景动效。</span>
+        </span>
         <input id="settings-profile-dynamic-background" type="checkbox" :checked="dynamicBackgroundEnabled" @change="onDynamicBackgroundChange" />
       </label>
     </section>
   </div>
 </template>
+
+<style scoped>
+.settings-tab-content { display: grid; gap: 24px; }
+.settings-inline-error { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.settings-section { display: grid; gap: 16px; padding-bottom: 24px; border-bottom: 1px solid var(--ui-border); }
+.settings-section-last { padding-bottom: 0; border-bottom: 0; }
+.settings-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.settings-section-heading h2 { color: var(--ui-ink); font-size: 1rem; font-weight: 700; line-height: 1.4; }
+.settings-section-heading p { max-width: 64ch; margin-top: 4px; color: var(--ui-muted); font-size: .8125rem; line-height: 1.55; }
+.settings-form-stack { display: grid; gap: 14px; }
+.settings-field { display: grid; gap: 6px; min-width: 0; }
+.settings-field > label { color: var(--ui-ink); font-size: .8125rem; font-weight: 650; }
+.settings-form-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+.profile-avatar-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.profile-avatar-preview { display: flex; min-width: 0; align-items: center; gap: 12px; }
+.profile-avatar-preview img, .profile-avatar-fallback { width: 64px; height: 64px; border: 1px solid var(--ui-border); border-radius: 999px; object-fit: cover; }
+.profile-avatar-fallback { display: flex; align-items: center; justify-content: center; color: var(--ui-muted); background: var(--ui-subtle); font-size: 1.25rem; font-weight: 700; }
+.profile-avatar-copy { min-width: 0; color: var(--ui-ink); font-size: .875rem; font-weight: 650; }
+.profile-avatar-copy [role='status'] { margin-top: 4px; color: var(--ui-muted); font-size: .75rem; font-weight: 400; }
+.profile-avatar-action { flex: none; cursor: pointer; font-size: .75rem; }
+.profile-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.profile-bio-field { grid-column: 1 / -1; }
+.profile-bio-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.profile-bio-label { color: var(--ui-ink); font-size: .8125rem; font-weight: 650; }
+.profile-bio-heading > span { font-size: .75rem; }
+.settings-toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; padding: 12px 14px; border: 1px solid var(--ui-border); border-radius: 8px; background: color-mix(in srgb, var(--ui-subtle) 42%, var(--ui-surface)); cursor: pointer; }
+.settings-toggle-title { display: block; color: var(--ui-ink); font-size: .875rem; font-weight: 650; }
+.settings-toggle-help { display: block; margin-top: 3px; color: var(--ui-muted); font-size: .75rem; }
+.settings-toggle-row input { width: 1.1rem; height: 1.1rem; flex: none; accent-color: var(--ui-accent); }
+@media (max-width: 560px) {
+  .profile-avatar-row { align-items: flex-start; flex-direction: column; }
+  .profile-avatar-action { width: 100%; }
+  .profile-field-grid { grid-template-columns: 1fr; }
+  .profile-bio-field { grid-column: auto; }
+  .settings-form-actions > .ui-button, .settings-form-actions > .ui-button-primary { flex: 1 1 auto; }
+}
+@media (min-width: 960px) {
+  .profile-field-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+</style>

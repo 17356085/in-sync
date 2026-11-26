@@ -1,7 +1,7 @@
 <template>
-  <section class="ui-page mx-auto flex min-h-[60vh] max-w-xl items-center justify-center px-4 py-12">
-    <div class="ui-panel w-full p-6 text-center sm:p-8">
-      <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full" :class="success ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-300' : processing ? 'bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-300' : 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-300'" aria-hidden="true">
+  <section class="ui-page auth-callback-page">
+    <div class="ui-panel auth-callback-panel" :data-state="success ? 'success' : processing ? 'processing' : 'error'">
+      <div class="auth-callback-icon" :class="success ? 'auth-callback-success' : processing ? 'auth-callback-processing' : 'auth-callback-error'" aria-hidden="true">
         <svg v-if="success" viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M20 6 9 17l-5-5" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
@@ -13,14 +13,15 @@
         </svg>
       </div>
 
-      <h1 class="ui-title mt-4" aria-live="polite">
+      <p class="auth-kicker">授权登录</p>
+      <h1 class="ui-title" aria-live="polite">
         {{ success ? '登录成功，正在返回…' : processing ? '正在登录，请稍候…' : '第三方登录未完成' }}
       </h1>
-      <p class="ui-description mx-auto mt-2">
+      <p class="ui-description auth-callback-message">
         {{ message }}
       </p>
 
-      <div class="mt-6 flex items-center justify-center gap-3">
+      <div class="auth-callback-actions">
         <button
           v-if="!success && retryAvailable"
           data-test="oauth-retry"
@@ -42,6 +43,26 @@
     </div>
   </section>
 </template>
+
+<style scoped>
+.auth-callback-page { display: flex; min-height: 60vh; max-width: 560px; margin-inline: auto; align-items: center; justify-content: center; }
+.auth-callback-panel { display: grid; width: 100%; justify-items: center; gap: 12px; padding: 32px 28px; text-align: center; }
+.auth-callback-icon { display: grid; width: 48px; height: 48px; place-items: center; border-radius: 12px; }
+.auth-callback-icon svg { width: 24px; height: 24px; }
+.auth-callback-success { color: #047857; background: #d1fae5; }
+.auth-callback-processing { color: var(--ui-accent); background: var(--ui-accent-soft); }
+.auth-callback-error { color: #b91c1c; background: #fee2e2; }
+.dark .auth-callback-success { color: #a7f3d0; background: #064e3b; }
+.dark .auth-callback-processing { color: #c7d2fe; background: #293453; }
+.dark .auth-callback-error { color: #fecaca; background: #450a0a; }
+.auth-kicker { color: var(--ui-accent); font-size: .75rem; font-weight: 700; }
+.auth-callback-message { max-width: 42ch; margin-top: 0; }
+.auth-callback-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
+@media (max-width: 520px) {
+  .auth-callback-panel { padding: 26px 18px; }
+  .auth-callback-actions > .ui-button, .auth-callback-actions > .ui-button-primary { flex: 1 1 auto; }
+}
+</style>
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'

@@ -1,5 +1,5 @@
 <template>
-  <div class="sidebar-section">
+  <div v-if="!hideEmpty || followLoading || followError || feedItems.length" class="sidebar-section">
     <div class="flex items-center justify-between px-4 py-3">
       <span class="text-xs font-semibold ui-muted">动态</span>
       <button class="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300" @click="toggleFollowCollapsed">
@@ -51,7 +51,7 @@ import { formatRelativeTime } from '@/composables/time'
 import { normalizeImageUrl } from '@/utils/image'
 import type { Id } from '@/types'
 
-const props = defineProps<{ preferHomeOverview?: boolean }>()
+const props = defineProps<{ preferHomeOverview?: boolean; hideEmpty?: boolean }>()
 const authStore = useAuthStore()
 const { isLoggedIn, user } = storeToRefs(authStore)
 const followCollapsed = ref(false)

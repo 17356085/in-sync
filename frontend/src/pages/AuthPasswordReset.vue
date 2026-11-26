@@ -236,16 +236,26 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="ui-page mx-auto max-w-xl px-4 py-10">
-    <div class="ui-panel p-5 sm:p-6">
-      <div class="space-y-2">
+  <section class="ui-page auth-focused-page">
+    <div class="ui-panel auth-panel">
+      <header class="auth-heading">
+        <div class="auth-heading-mark" aria-hidden="true">钥</div>
+        <div>
+          <p class="auth-kicker">账号恢复</p>
         <h1 class="ui-title">重置密码</h1>
         <p class="ui-description">通过已绑定邮箱验证身份，设置一个新的登录密码。</p>
+        </div>
+      </header>
+
+      <div v-if="!completed" class="auth-steps" aria-label="重置密码进度">
+        <span :class="{ 'auth-step-active': !requestSent }">1. 验证邮箱</span>
+        <span aria-hidden="true">→</span>
+        <span :class="{ 'auth-step-active': requestSent }">2. 设置新密码</span>
       </div>
 
-      <form v-if="!completed" class="mt-6 space-y-4" :aria-busy="loading" @submit.prevent="requestSent ? confirmReset() : sendCode()">
-        <div>
-          <label for="password-reset-email" class="mb-1 block text-sm font-medium">邮箱</label>
+      <form v-if="!completed" class="auth-form" :aria-busy="loading" @submit.prevent="requestSent ? confirmReset() : sendCode()">
+        <div class="auth-field">
+          <label for="password-reset-email">邮箱</label>
           <input
             id="password-reset-email"
             ref="emailInput"
@@ -262,15 +272,15 @@ onBeforeUnmount(() => {
           <p v-if="errors.email" id="password-reset-email-error" role="alert" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ errors.email }}</p>
         </div>
 
-        <div v-if="requestSent" class="space-y-4 border-t border-gray-200 pt-4 dark:border-gray-700">
+        <div v-if="requestSent" class="auth-followup-fields">
           <p class="ui-muted text-sm" role="status" aria-live="polite">
             {{ message || '如果邮箱符合找回条件，我们会向该邮箱发送验证码' }}
           </p>
 
-          <div>
+          <div class="auth-field">
             <div class="flex items-end gap-2">
               <div class="min-w-0 flex-1">
-                <label for="password-reset-code" class="mb-1 block text-sm font-medium">邮箱验证码</label>
+                <label for="password-reset-code">邮箱验证码</label>
                 <input
                   id="password-reset-code"
                   ref="codeInput"
@@ -299,8 +309,8 @@ onBeforeUnmount(() => {
             <p v-if="errors.code" id="password-reset-code-error" role="alert" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ errors.code }}</p>
           </div>
 
-          <div>
-            <label for="password-reset-new-password" class="mb-1 block text-sm font-medium">新密码</label>
+          <div class="auth-field">
+            <label for="password-reset-new-password">新密码</label>
             <input
               id="password-reset-new-password"
               v-model="form.newPassword"
@@ -314,8 +324,8 @@ onBeforeUnmount(() => {
             <p v-if="errors.newPassword" id="password-reset-new-password-error" role="alert" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ errors.newPassword }}</p>
           </div>
 
-          <div>
-            <label for="password-reset-confirm-password" class="mb-1 block text-sm font-medium">确认新密码</label>
+          <div class="auth-field">
+            <label for="password-reset-confirm-password">确认新密码</label>
             <input
               id="password-reset-confirm-password"
               v-model="form.confirmPassword"
@@ -332,7 +342,7 @@ onBeforeUnmount(() => {
 
         <p v-if="message" :class="messageError ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-300'" :role="messageError ? 'alert' : 'status'" aria-live="polite">{{ message }}</p>
 
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <div class="auth-form-actions">
           <router-link to="/discover" class="ui-button">取消</router-link>
           <button id="password-reset-submit" type="submit" class="ui-button-primary disabled:opacity-60" :disabled="loading || cooldown > 0 && !requestSent">
             {{ loading ? (requestSent ? '重置中…' : '发送中…') : (requestSent ? '重置密码' : '发送验证码') }}
@@ -340,11 +350,11 @@ onBeforeUnmount(() => {
         </div>
       </form>
 
-      <div v-else class="mt-6 space-y-4" role="status" aria-live="polite">
-        <div class="border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300">
+      <div v-else class="auth-complete" role="status" aria-live="polite">
+        <div class="auth-success-state">
           {{ message }}
         </div>
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="auth-form-actions auth-complete-actions">
           <button type="button" class="ui-button-primary" @click="returnToLogin">返回登录</button>
           <router-link to="/discover" class="ui-button">返回发现</router-link>
         </div>
@@ -352,3 +362,27 @@ onBeforeUnmount(() => {
     </div>
   </section>
 </template>
+
+<style scoped>
+.auth-focused-page { max-width: 560px; margin-inline: auto; }
+.auth-panel { display: grid; gap: 22px; padding: 26px 28px; }
+.auth-heading { display: flex; align-items: flex-start; gap: 12px; }
+.auth-heading-mark { display: grid; width: 34px; height: 34px; flex: none; place-items: center; border-radius: 8px; color: #fff; background: var(--ui-accent); font-size: .9rem; font-weight: 700; }
+.auth-kicker { margin-bottom: 7px; color: var(--ui-accent); font-size: .75rem; font-weight: 700; }
+.auth-steps { display: flex; align-items: center; gap: 8px; color: var(--ui-muted); font-size: .75rem; }
+.auth-step-active { color: var(--ui-accent); font-weight: 700; }
+.auth-form { display: grid; gap: 16px; }
+.auth-field { display: grid; gap: 6px; }
+.auth-field > label { color: var(--ui-ink); font-size: .8125rem; font-weight: 650; }
+.auth-followup-fields { display: grid; gap: 16px; padding-top: 18px; border-top: 1px solid var(--ui-border); }
+.auth-form-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 2px; }
+.auth-success-state { padding: 13px 14px; border: 1px solid #86efac; border-radius: 8px; color: #166534; background: #f0fdf4; font-size: .875rem; line-height: 1.55; }
+.dark .auth-success-state { border-color: #166534; color: #bbf7d0; background: #052e16; }
+.auth-complete { display: grid; gap: 16px; }
+.auth-complete-actions { justify-content: flex-start; }
+@media (max-width: 560px) {
+  .auth-panel { padding: 22px 16px; }
+  .auth-heading { gap: 10px; }
+  .auth-form-actions > .ui-button, .auth-form-actions > .ui-button-primary { flex: 1 1 auto; }
+}
+</style>

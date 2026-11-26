@@ -6,7 +6,9 @@ import { normalizeImageUrl } from '@/utils/image'
 import { createBaseMarkdownRenderer, renderInlineMarkdown } from '@/utils/markdownBase'
 import { getSingleQueryValue } from '@/utils/router'
 import { getEmptyPageFallback } from '@/utils/pagination'
-import { formatAbsoluteTime } from '@/composables/time'
+import { formatAbsoluteTime, formatRelativeTime } from '@/composables/time'
+import DiscoverContext from '@/components/DiscoverContext.vue'
+import UiIcon from '@/components/UiIcon.vue'
 import type { Id, Thread } from '@/types'
 
 const loading = ref(false)
@@ -168,7 +170,7 @@ async function load() {
 
     if (requestSeq !== loadRequestSeq || !isCurrentRouteSnapshot(routeSnapshot)) return
     items.value = sortThreadsByCreatedAt(data.items)
-    currentSectionName.value = data.items.length > 0 ? (data.items[0].sectionName || '') : ''
+    currentSectionName.value = sid && data.items.length > 0 ? (data.items[0].sectionName || '') : ''
     total.value = data.total
     page.value = rp
     size.value = data.size
@@ -255,140 +257,155 @@ function getAuthorAvatarUrl(thread: Thread): string {
 </script>
 
 <template>
-  <div class="ui-page discover-page mx-auto w-full max-w-[1480px]">
-    <h1 class="sr-only">发现</h1>
-
-    <div v-if="q || tag || (sectionId !== null && currentSectionName)" class="ui-toolbar mb-4 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface)]" aria-label="当前筛选">
-      <span class="ui-muted text-sm font-medium">当前筛选</span>
-      <span v-if="sectionId !== null && currentSectionName" class="ui-tag">分区：{{ currentSectionName }}</span>
-      <span v-if="q" class="ui-tag">搜索关键字：{{ q }}</span>
-      <span v-if="tag" class="ui-tag">标签：#{{ tag }}</span>
-    </div>
-
-    <div v-if="loading" class="ui-panel" role="status" aria-live="polite">
-      <div class="ui-empty">
-        <h2>正在加载...</h2>
-        <div class="mx-auto mt-4 max-w-2xl space-y-3 text-left" aria-hidden="true">
-          <div class="ui-skeleton h-5 w-2/3" />
-          <div class="ui-skeleton h-4 w-full" />
-          <div class="ui-skeleton h-4 w-5/6" />
-        </div>
+  <div class="ui-page discover-page">
+    <header class="discover-heading">
+      <div>
+        <h1 class="ui-title">{{ q ? '搜索帖子' : currentSectionName || '发现' }}</h1>
+        <p v-if="!q && !tag" class="ui-description">{{ currentSectionName ? '这个分区的最新讨论' : '社区最新讨论' }}</p>
       </div>
-    </div>
-    <div v-else-if="error" class="ui-error" role="alert">
-      <p>{{ error }}</p>
-      <button type="button" class="ui-button mt-3" @click="retryLoad">重试</button>
-    </div>
-    <div v-else-if="items.length === 0" class="ui-panel ui-empty">
-      <h2>暂无帖子</h2>
-      <p>换一个关键词或标签试试。</p>
-    </div>
-    <div v-else class="ui-panel discover-results overflow-hidden">
-      <ul class="discover-results__list">
-        <li v-for="t in items" :key="t.id" class="ui-list-row discover-thread">
-          <div class="discover-thread__layout flex min-w-0 flex-col items-start lg:flex-row">
-            <div v-if="firstImageUrl(t.content)" class="discover-thread__media order-2 h-40 w-full shrink-0 overflow-hidden rounded-lg border border-[var(--ui-border)] bg-[var(--ui-subtle)] lg:order-none lg:w-48">
-              <img :src="firstImageUrl(t.content)" alt="帖子图片" loading="lazy" class="h-full w-full object-contain" />
-            </div>
+      <nav class="flex items-center gap-3 text-sm" aria-label="发现快捷入口">
+        <router-link to="/sections" class="discovery-link"><UiIcon name="section" /> 分区</router-link>
+        <router-link to="/ranking" class="discovery-link"><UiIcon name="rank" /> 排行榜</router-link>
+      </nav>
+    </header>
+    <div class="discover-grid">
+      <section class="discover-stream" aria-label="最新讨论">
 
-            <div class="discover-thread__body order-1 w-full min-w-0 flex-1 md:order-none">
-              <div class="discover-thread__copy">
-                <router-link :to="`/threads/${t.id}`" class="group block">
-                  <h2 class="mb-2 line-clamp-2 break-words text-lg font-semibold leading-snug text-[var(--ui-ink)] group-hover:text-[var(--ui-accent)]" v-html="renderTitleMarkdownHtml(t.title)" />
-                </router-link>
-                <p class="discover-thread__excerpt line-clamp-3 text-[var(--ui-muted)]">{{ textExcerpt(t.content) }}</p>
-                <div v-if="t.tags?.length" class="mt-3 flex flex-wrap gap-2">
-                  <router-link
-                    v-for="tag in t.tags"
-                    :key="tag"
-                    :to="{ name: 'discover', query: { tag, page: 1, sectionId: t.sectionId } }"
-                    class="ui-tag"
-                  >
-                    #{{ tag }}
-                  </router-link>
-                </div>
-              </div>
+        <div v-if="q || tag || (sectionId !== null && currentSectionName)" class="ui-toolbar mb-4 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface)]" aria-label="当前筛选">
+          <span class="ui-muted text-sm font-medium">当前筛选</span>
+          <span v-if="sectionId !== null && currentSectionName" class="ui-tag">分区：{{ currentSectionName }}</span>
+          <span v-if="q" class="ui-tag">搜索关键字：{{ q }}</span>
+          <span v-if="tag" class="ui-tag">标签：#{{ tag }}</span>
+          <router-link to="/discover" class="ui-icon-button ml-auto" aria-label="清除筛选" title="清除筛选"><UiIcon name="close" /></router-link>
+        </div>
 
-              <div class="discover-thread__meta mt-4 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-xs text-[var(--ui-muted)]">
-                <router-link :to="t.authorId ? ('/users/' + t.authorId) : '/users'" class="inline-flex max-w-full min-w-0 items-center gap-2 text-[var(--ui-ink)] hover:text-[var(--ui-accent)]">
-                  <img
-                    :src="getAuthorAvatarUrl(t) || `https://api.dicebear.com/7.x/initials/svg?seed=${t.authorNickname || t.authorUsername || t.authorId || 'U'}`"
-                    class="h-6 w-6 rounded-full bg-[var(--ui-subtle)] object-cover"
-                    alt=""
-                  />
-                  <span class="truncate">{{ t.authorNickname || t.authorUsername || t.authorId }}</span>
-                </router-link>
-                <span aria-hidden="true">·</span>
-                <router-link :to="{ name: 'discover', query: { sectionId: t.sectionId, page: 1 } }" class="ui-tag">
-                  {{ t.sectionName || t.sectionId }}
-                </router-link>
-                <span aria-hidden="true">·</span>
-                <time :datetime="t.createdAt">{{ formatAbsoluteTime(t.createdAt) || '时间未知' }}</time>
-              </div>
+        <div v-if="loading" class="ui-panel" role="status" aria-live="polite">
+          <div class="ui-empty">
+            <h2>正在加载...</h2>
+            <div class="mx-auto mt-4 max-w-2xl space-y-3 text-left" aria-hidden="true">
+              <div class="ui-skeleton h-5 w-2/3" />
+              <div class="ui-skeleton h-4 w-full" />
+              <div class="ui-skeleton h-4 w-5/6" />
             </div>
           </div>
-        </li>
-      </ul>
-      <div class="discover-results__pagination flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ui-border)] px-4 py-4 sm:px-6">
-        <div class="ui-muted text-xs">共 {{ total }} 条 · 每页 {{ size }} 条</div>
-        <nav class="ui-pagination-controls" aria-label="帖子分页">
-          <button class="ui-button min-h-9 px-3 py-1" :disabled="page <= 1" @click="prevPage">上一页</button>
-          <span class="ui-page-position ui-muted text-sm lg:hidden" aria-live="polite">{{ page }} / {{ totalPages }}</span>
-          <label class="ui-page-position ui-muted hidden text-sm lg:inline-flex">
-            <span>第</span>
-            <input
-              v-model="inputPage"
-              type="text"
-              inputmode="numeric"
-              pattern="[0-9]*"
-              aria-label="页码"
-              class="ui-field py-1 text-center"
-              @keyup.enter="goToInputPage"
-              @blur="goToInputPage"
-            />
-            <span>/ {{ totalPages }} 页</span>
-          </label>
-          <button class="ui-button min-h-9 px-3 py-1" :disabled="page >= totalPages" @click="nextPage">下一页</button>
-        </nav>
-      </div>
+        </div>
+        <div v-else-if="error" class="ui-error" role="alert">
+          <p>{{ error }}</p>
+          <button type="button" class="ui-button mt-3" @click="retryLoad">重试</button>
+        </div>
+        <div v-else-if="items.length === 0" class="ui-panel ui-empty">
+          <div class="discussion-mark" aria-hidden="true"><UiIcon name="activity" /></div>
+          <h2>暂无帖子</h2>
+          <p v-if="q || tag">换一个关键词或标签试试。</p>
+          <router-link v-else to="/threads/new" class="ui-button mt-3">发第一篇帖子</router-link>
+        </div>
+        <div v-else class="ui-panel discover-results overflow-hidden">
+          <ul class="discover-results__list">
+            <li v-for="t in items" :key="t.id" class="ui-list-row discover-thread">
+              <div class="discover-thread__layout flex min-w-0 flex-col items-start lg:flex-row">
+                <div class="discover-thread__body w-full min-w-0 flex-1">
+                  <div class="discover-thread__copy">
+                    <router-link :to="`/threads/${t.id}`" class="group block">
+                      <h2 class="mb-2 line-clamp-2 break-words text-lg font-semibold leading-snug text-[var(--ui-ink)] group-hover:text-[var(--ui-accent)]" v-html="renderTitleMarkdownHtml(t.title)" />
+                    </router-link>
+                    <p class="discover-thread__excerpt line-clamp-2 text-[var(--ui-muted)]">{{ textExcerpt(t.content) }}</p>
+                    <div v-if="t.tags?.length" class="mt-3 flex flex-wrap gap-2">
+                      <router-link
+                        v-for="tag in t.tags"
+                        :key="tag"
+                        :to="{ name: 'discover', query: { tag, page: 1, sectionId: t.sectionId } }"
+                        class="ui-tag"
+                      >
+                        #{{ tag }}
+                      </router-link>
+                    </div>
+                  </div>
+
+                  <div class="discover-thread__meta mt-4 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-xs text-[var(--ui-muted)]">
+                    <router-link :to="t.authorId ? ('/users/' + t.authorId) : '/users'" class="inline-flex max-w-full min-w-0 items-center gap-2 text-[var(--ui-ink)] hover:text-[var(--ui-accent)]">
+                      <img
+                        :src="getAuthorAvatarUrl(t) || `https://api.dicebear.com/7.x/initials/svg?seed=${t.authorNickname || t.authorUsername || t.authorId || 'U'}`"
+                        class="h-6 w-6 rounded-full bg-[var(--ui-subtle)] object-cover"
+                        alt=""
+                      />
+                      <span class="truncate">{{ t.authorNickname || t.authorUsername || t.authorId }}</span>
+                    </router-link>
+                    <span aria-hidden="true">·</span>
+                    <router-link :to="{ name: 'discover', query: { sectionId: t.sectionId, page: 1 } }" class="ui-tag">
+                      {{ t.sectionName || t.sectionId }}
+                    </router-link>
+                    <span aria-hidden="true">·</span>
+                    <time :datetime="t.createdAt" :title="formatAbsoluteTime(t.createdAt)">{{ formatRelativeTime(t.createdAt) || '时间未知' }}</time>
+                    <span v-if="t.replyCount != null" class="discover-stat" :aria-label="t.replyCount + ' 条回复'">
+                      <UiIcon name="reply" /> {{ t.replyCount }}
+                    </span>
+                    <span v-if="t.viewCount != null" class="discover-stat" :aria-label="t.viewCount + ' 次浏览'">
+                      <UiIcon name="eye" /> {{ t.viewCount }}
+                    </span>
+                  </div>
+                </div>
+                <router-link v-if="firstImageUrl(t.content)" :to="`/threads/${t.id}`" aria-label="查看帖子图片" class="discover-thread__media">
+                  <img :src="firstImageUrl(t.content)" alt="" loading="lazy" class="h-full w-full object-cover" />
+                </router-link>
+              </div>
+            </li>
+          </ul>
+          <div class="discover-results__pagination flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ui-border)] px-4 py-4 sm:px-6">
+            <div class="ui-muted text-xs">共 {{ total }} 条 · 每页 {{ size }} 条</div>
+            <nav class="ui-pagination-controls" aria-label="帖子分页">
+              <button class="ui-icon-button" aria-label="上一页" title="上一页" :disabled="page <= 1" @click="prevPage"><UiIcon name="previous" /><span class="sr-only">上一页</span></button>
+              <span class="ui-page-position ui-muted text-sm lg:hidden" aria-live="polite">{{ page }} / {{ totalPages }}</span>
+              <label class="ui-page-position ui-muted hidden text-sm lg:inline-flex">
+                <span>第</span>
+                <input
+                  v-model="inputPage"
+                  type="text"
+                  inputmode="numeric"
+                  pattern="[0-9]*"
+                  aria-label="页码"
+                  class="ui-field py-1 text-center"
+                  @keyup.enter="goToInputPage"
+                  @blur="goToInputPage"
+                />
+                <span>/ {{ totalPages }} 页</span>
+              </label>
+              <button class="ui-icon-button" aria-label="下一页" title="下一页" :disabled="page >= totalPages" @click="nextPage"><UiIcon name="next" /><span class="sr-only">下一页</span></button>
+            </nav>
+          </div>
+        </div>
+      </section>
+      <DiscoverContext :section-id="sectionId" :current-section-name="currentSectionName" />
     </div>
   </div>
-  </template>
+</template>
 
 <style scoped>
-.discover-thread { padding: clamp(18px, 1.6vw, 28px); }
-.discover-thread__layout { gap: clamp(16px, 1.4vw, 24px); }
+.discover-heading { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 14px; margin-bottom: 18px; }
+.discover-heading .ui-title { font-size: 1.75rem; }
+.discovery-link { display: inline-flex; min-height: 44px; align-items: center; gap: 6px; color: var(--ui-muted); }
+.discovery-link svg { width: 17px; height: 17px; }
+.discovery-link:hover { color: var(--ui-accent); }
+.discover-grid { display: grid; align-items: start; gap: 22px; }
+.discover-stream { min-width: 0; }
+.discover-thread { padding: 16px 20px; }
+.discover-thread__layout { gap: 12px 20px; }
 .discover-thread__copy { max-width: 72ch; }
-.discover-thread__excerpt { font-size: 0.9375rem; line-height: 1.75; }
-.discover-thread__meta time { cursor: default; user-select: none; }
-@media (min-width: 1500px) {
-  .discover-results {
-    overflow: visible;
-    border: 0;
-    background: transparent;
-  }
-  .discover-results__list {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
-  }
-  .discover-thread,
-  .discover-thread:last-child {
-    border: 1px solid var(--ui-border);
-    border-radius: var(--ui-radius);
-    background: var(--ui-surface);
-  }
-  .discover-thread:only-child { grid-column: 1 / -1; }
-  .discover-thread__media { width: clamp(7rem, 9vw, 10rem); height: 7.5rem; }
-  .discover-results__pagination {
-    margin-top: 16px;
-    border: 1px solid var(--ui-border);
-    border-radius: var(--ui-radius);
-    background: var(--ui-surface);
-  }
+.discover-thread__excerpt { font-size: .875rem; line-height: 1.65; }
+.discover-thread__meta { margin-top: 10px; }
+.discover-thread__meta time { cursor: default; }
+.discover-thread__media { flex: none; width: 100%; height: 144px; overflow: hidden; border-radius: 7px; border: 1px solid var(--ui-border); }
+.discover-stat { display: inline-flex; align-items: center; gap: 4px; }
+.discover-stat svg { width: 15px; height: 15px; }
+.discussion-mark { display: grid; width: 54px; height: 48px; place-items: center; margin: 0 auto 14px; border: 1px solid var(--ui-border); border-radius: 10px 10px 10px 3px; background: var(--ui-accent-soft); color: var(--ui-accent); }
+.discussion-mark svg { width: 31px; height: 31px; }
+@media (min-width: 1024px) {
+  .discover-grid { grid-template-columns: minmax(0, 1fr) clamp(200px, 23%, 308px); }
+  .discover-thread__media { width: clamp(88px, 9vw, 148px); height: 100px; }
 }
-@media (max-width: 1023px) {
+@media (max-width: 639px) {
+  .discover-heading { gap: 4px; }
+  .discover-heading .ui-title { font-size: 1.375rem; }
+  .discover-thread { padding-inline: 15px; }
   .discover-page h2 { overflow-wrap: anywhere; font-size: 17px; line-height: 1.5; }
-  .discover-page nav[aria-label="帖子分页"] { width: 100%; justify-content: space-between; }
 }
 </style>

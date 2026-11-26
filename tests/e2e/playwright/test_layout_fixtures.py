@@ -97,10 +97,23 @@ def test_content_and_header_fit(page: Page, width: int, dark: bool, path: str) -
 
 
 @pytest.mark.ui
-@pytest.mark.parametrize(("width", "columns"), ((1440, 1), (1920, 2), (2560, 2)))
-def test_discover_uses_desktop_width_without_stretching_a_single_card(
-    page: Page, width: int, columns: int,
-) -> None:
+@pytest.mark.parametrize(("width", "height"), ((390, 844), (1280, 800), (1920, 1080), (2560, 1440)))
+def test_writing_canvas_occupies_most_of_the_first_screen(page: Page, width: int, height: int) -> None:
+    page.set_viewport_size({"width": width, "height": height})
+    install_fixtures(page)
+    page.goto(BASE_URL + "/threads/new")
+    canvas = page.get_by_role("textbox", name="帖子正文", exact=True)
+    expect(canvas).to_be_visible(timeout=12000)
+    box = canvas.bounding_box()
+    assert box
+    assert box["width"] >= width * (0.65 if width >= 1920 else 0.78)
+    assert min(box["height"], height - box["y"]) >= height * 0.48
+    assert_header_fits(page, width)
+
+
+@pytest.mark.ui
+@pytest.mark.parametrize("width", (1440, 1920, 2560))
+def test_discover_keeps_the_discussion_flow_and_a_separate_context_column(page: Page, width: int) -> None:
     page.set_viewport_size({"width": width, "height": 1080})
     install_fixtures(page)
     page.route("**/api/v1/threads?*", lambda route: route.fulfill(json={
@@ -113,16 +126,15 @@ def test_discover_uses_desktop_width_without_stretching_a_single_card(
     rows = page.locator(".discover-page .ui-list-row")
     expect(rows).to_have_count(2)
     first, second = (row.bounding_box() for row in rows.all())
-    assert first and second
-    if columns == 2:
-        assert first["x"] < second["x"] and first["y"] == second["y"]
-        assert 500 <= first["width"] < 800
-    else:
-        assert first["x"] == second["x"] and first["y"] < second["y"]
+    context = page.get_by_role("complementary", name="讨论索引").bounding_box()
+    assert first and second and context
+    assert first["x"] == second["x"] and first["y"] < second["y"]
+    assert first["x"] + first["width"] < context["x"]
+    assert first["width"] >= (first["width"] + context["width"]) * 0.72
+    assert 200 <= context["width"] <= 310
     shell = page.locator(".community-layout").bounding_box()
     assert shell and shell["width"] >= min(width * 0.91, 1900)
     assert_header_fits(page, width)
-
 
 @pytest.mark.ui
 @pytest.mark.parametrize("width", (320, 1280))
@@ -149,7 +161,7 @@ def test_all_ranking_sections_are_reachable_without_a_scrollbar(page: Page, widt
 
 @pytest.mark.ui
 @pytest.mark.parametrize("total_tags", (11, 32))
-def test_sidebar_tag_pagination_fits_the_narrow_column(page: Page, total_tags: int) -> None:
+def test_context_tag_pagination_fits_the_narrow_column(page: Page, total_tags: int) -> None:
     page.set_viewport_size({"width": 1024, "height": 560})
     install_fixtures(page)
 
@@ -163,7 +175,7 @@ def test_sidebar_tag_pagination_fits_the_narrow_column(page: Page, total_tags: i
     page.route("**/api/v1/tags?*", tags_response)
     page.goto(BASE_URL + "/discover")
     heading = page.get_by_role("heading", name="发现", exact=True)
-    expect(heading).to_have_class("sr-only")
+    expect(heading).to_be_visible()
     expect(page.get_by_label("当前筛选")).to_have_count(0)
     page.get_by_role("button", name="更多标签").click()
     expect(page.get_by_text(f"共 {total_tags} 个标签", exact=True)).to_be_visible()

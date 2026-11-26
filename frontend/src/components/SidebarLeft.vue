@@ -1,5 +1,5 @@
 <template>
-  <aside class="community-sidebar space-y-5" aria-label="社区导航">
+  <aside class="community-sidebar space-y-4" aria-label="社区导航">
     <!-- 主导航菜单 -->
     <nav class="sidebar-section">
       <div class="px-4 py-3 text-xs font-semibold ui-muted">
@@ -82,16 +82,18 @@
       </ul>
     </nav>
 
-    <PopularTagsPanel :sections="sections" />
-    <FollowingFeedPanel v-if="isLoggedIn" :prefer-home-overview="homeOverviewEnabled && route.name === 'discover'" />
-    <RecentVisitsPanel v-if="isLoggedIn" />
-
     <!-- 个人中心菜单 (仅登录) -->
-    <nav v-if="isLoggedIn" class="sidebar-section">
+    <nav v-if="isLoggedIn" class="sidebar-section" aria-label="个人导航">
       <div class="px-4 py-3 text-xs font-semibold ui-muted">
         我的
       </div>
       <ul class="space-y-1 px-2 pb-2">
+        <li>
+          <router-link to="/feed" class="sidebar-task">
+            <UiIcon name="activity" />
+            <span>关注动态</span>
+          </router-link>
+        </li>
         <li>
           <router-link
             to="/messages"
@@ -167,6 +169,12 @@
             <span>设置</span>
           </router-link>
         </li>
+        <li>
+          <router-link to="/history" class="sidebar-task">
+            <UiIcon name="history" />
+            <span>最近浏览</span>
+          </router-link>
+        </li>
         <li v-if="canReviewReports">
           <router-link
             to="/admin/reports"
@@ -204,10 +212,8 @@ import { storeToRefs } from 'pinia'
 import { listSections } from '@/api/sections'
 import { getGovernanceMe, type GovernanceMe } from '@/api/governance'
 import { getStoredAccessToken } from '@/utils/authStorage'
-import PopularTagsPanel from '@/components/sidebar/PopularTagsPanel.vue'
-import FollowingFeedPanel from '@/components/sidebar/FollowingFeedPanel.vue'
+import UiIcon from '@/components/UiIcon.vue'
 import { homeOverviewEnabled } from '@/api/homeOverview'
-import RecentVisitsPanel from '@/components/sidebar/RecentVisitsPanel.vue'
 import type { Section } from '@/types'
 
 const route = useRoute()
@@ -287,8 +293,7 @@ function onAuthStateChanged(): void {
 }
 
 onMounted(() => {
-  // 默认加载分区
-  loadSectionsData()
+  if (sectionsOpen.value) loadSectionsData()
   loadGovernanceVisibility()
   window.addEventListener('auth-state-changed', onAuthStateChanged)
 })
@@ -301,7 +306,11 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.sidebar-section { padding-top: 4px; border-bottom: 1px solid var(--ui-border); padding-bottom: 12px; }
+.sidebar-section { padding-top: 4px; border-bottom: 1px solid var(--ui-border); padding-bottom: 8px; }
+.sidebar-section:last-child { border-bottom: 0; }
+.sidebar-task { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 8px; font-size: .875rem; font-weight: 500; }
+.sidebar-task:hover { background: var(--ui-subtle); }
+.sidebar-task.router-link-active { background: var(--ui-accent-soft); color: var(--ui-accent); }
 .community-sidebar :deep(a), .community-sidebar :deep(button) { overflow-wrap: anywhere; }
 .community-sidebar :deep(.text-gray-400) { color: var(--ui-muted); }
 </style>

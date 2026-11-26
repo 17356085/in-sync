@@ -430,20 +430,20 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <header class="border-b border-[var(--ui-border)] bg-[var(--ui-subtle)] px-5 py-6 sm:px-8">
-    <div class="flex min-w-0 items-start gap-4">
+  <header class="thread-detail-header border-b border-[var(--ui-border)] px-5 py-6 sm:px-8 sm:py-8">
+    <div class="thread-detail-header-inner">
       <button
         type="button"
         aria-label="返回"
-        class="ui-button mt-1 h-10 w-10 shrink-0 !p-2 text-[var(--ui-muted)]"
+        class="ui-button thread-detail-back mt-1 h-10 w-10 shrink-0 !p-2 text-[var(--ui-muted)]"
         @click="$emit('back')"
       >
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-5 w-5">
           <path fill-rule="evenodd" d="M11.03 3.97a.75.75 0 010 1.06l-6.22 6.22H21a.75.75 0 010 1.5H4.81l6.22 6.22a.75.75 0 11-1.06 1.06l-7.5-7.5a.75.75 0 010-1.06l7.5-7.5a.75.75 0 011.06 0z" clip-rule="evenodd" />
         </svg>
       </button>
-      <div class="min-w-0 flex-1">
-        <div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--ui-muted)]">
+      <div class="thread-detail-header-main">
+        <div class="thread-detail-meta mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--ui-muted)]">
           <router-link
             :to="{ name: 'discover', query: { sectionId: props.thread.sectionId, page: 1 } }"
             class="ui-tag"
@@ -456,7 +456,7 @@ onBeforeUnmount(() => {
             (编辑于 {{ formatRelativeTime(props.thread.updatedAt) }})
           </span>
         </div>
-        <h1 class="ui-title break-words" v-html="renderTitleMarkdownHtml(props.thread.title)" />
+        <h1 class="thread-detail-title ui-title break-words" v-html="renderTitleMarkdownHtml(props.thread.title)" />
 
         <div v-if="props.thread.tags?.length" class="mt-3 flex flex-wrap gap-2">
           <router-link
@@ -469,14 +469,14 @@ onBeforeUnmount(() => {
           </router-link>
         </div>
 
-        <div class="mt-5 flex flex-wrap items-center justify-between gap-3">
+        <div class="thread-detail-author-row mt-5 flex flex-wrap items-center justify-between gap-3">
           <router-link :to="props.thread.authorId ? (`/users/${props.thread.authorId}`) : '/users'" class="group flex min-w-0 items-center gap-2">
             <img
               :src="props.displayAuthorAvatarUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${props.thread.authorNickname || props.thread.authorUsername || 'U'}`"
-              class="h-8 w-8 rounded-full bg-[var(--ui-subtle)] object-cover"
+              class="thread-detail-avatar h-9 w-9 rounded-full bg-[var(--ui-subtle)] object-cover"
               alt=""
             />
-            <span class="truncate text-sm font-medium text-[var(--ui-ink)] group-hover:text-[var(--ui-accent)]">
+            <span class="truncate text-sm font-semibold text-[var(--ui-ink)] group-hover:text-[var(--ui-accent)]">
               {{ props.thread.authorNickname || props.thread.authorUsername || props.thread.authorId }}
             </span>
           </router-link>
@@ -506,3 +506,55 @@ onBeforeUnmount(() => {
     </div>
   </header>
 </template>
+
+<style scoped>
+.thread-detail-header {
+  background: var(--ui-surface);
+}
+
+.thread-detail-header-inner {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 1rem;
+  width: min(100%, 1000px);
+  margin-inline: auto;
+}
+
+.thread-detail-header-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.thread-detail-title {
+  font-size: clamp(1.5rem, 4vw, 2.125rem);
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+
+.thread-detail-meta {
+  line-height: 1.4;
+}
+
+.thread-detail-avatar {
+  flex: none;
+}
+
+@media (max-width: 639px) {
+  .thread-detail-header {
+    padding-inline: 1rem;
+  }
+
+  .thread-detail-header-inner {
+    gap: 0.625rem;
+  }
+
+  .thread-detail-back {
+    margin-left: -0.25rem;
+  }
+
+  .thread-detail-title {
+    font-size: 1.5rem;
+  }
+}
+</style>

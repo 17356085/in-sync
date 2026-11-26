@@ -498,59 +498,75 @@ onBeforeUnmount(() => {
 <template>
   <section
     v-if="showSection"
-    class="border-b border-[var(--ui-border)] bg-[var(--ui-accent-soft)] px-5 py-4 sm:px-8"
+    class="thread-detail-summary border-b border-[var(--ui-border)] bg-[var(--ui-accent-soft)] px-5 py-4 sm:px-8"
     aria-label="AI 智能摘要"
   >
-    <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-2">
+    <div class="thread-detail-summary-inner">
+      <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
         <span class="ui-tag !rounded-full !bg-[var(--ui-surface)] !text-[var(--ui-accent)]">AI 摘要</span>
         <span v-if="mockProvider" class="ui-muted text-xs" role="note">测试模式</span>
-      </div>
-      <div v-if="canManage || pollingPaused" class="flex flex-wrap items-center justify-end gap-2">
-        <template v-if="canManage">
+        </div>
+        <div v-if="canManage || pollingPaused" class="flex flex-wrap items-center justify-end gap-2">
+          <template v-if="canManage">
+            <button
+              v-if="canCancel"
+              type="button"
+              class="ui-button min-h-11 px-3 py-1 text-xs"
+              :disabled="aiBusy"
+              @click="handleCancelSummary"
+            >
+              {{ aiBusy ? '处理中...' : '停止生成' }}
+            </button>
+            <button
+              v-else-if="!isPending && !pollingPaused"
+              type="button"
+              class="ui-button min-h-11 px-3 py-1 text-xs"
+              :disabled="aiBusy"
+              @click="handleGenerateSummary(aiStatus === 'FAILED')"
+            >
+              {{ aiStatus === 'FAILED' ? '重试生成' : aiStatus === 'IDLE' ? '生成 AI 摘要' : '重新生成' }}
+            </button>
+          </template>
           <button
-            v-if="canCancel"
+            v-if="pollingPaused"
             type="button"
             class="ui-button min-h-11 px-3 py-1 text-xs"
             :disabled="aiBusy"
-            @click="handleCancelSummary"
+            @click="refreshSummary"
           >
-            {{ aiBusy ? '处理中...' : '停止生成' }}
+            刷新状态
           </button>
-          <button
-            v-else-if="!isPending && !pollingPaused"
-            type="button"
-            class="ui-button min-h-11 px-3 py-1 text-xs"
-            :disabled="aiBusy"
-            @click="handleGenerateSummary(aiStatus === 'FAILED')"
-          >
-            {{ aiStatus === 'FAILED' ? '重试生成' : aiStatus === 'IDLE' ? '生成 AI 摘要' : '重新生成' }}
-          </button>
-        </template>
-        <button
-          v-if="pollingPaused"
-          type="button"
-          class="ui-button min-h-11 px-3 py-1 text-xs"
-          :disabled="aiBusy"
-          @click="refreshSummary"
-        >
-          刷新状态
-        </button>
+        </div>
       </div>
+      <p v-if="aiStatus === 'COMPLETED' && aiSummary" class="max-w-3xl text-sm leading-6 text-[var(--ui-ink)]">
+        {{ aiSummary }}
+      </p>
+      <p v-else class="max-w-3xl text-sm leading-6 text-[var(--ui-ink)]" role="status" aria-live="polite">
+        {{ aiLoading && isPending ? (aiStatus === 'PROCESSING' ? '正在生成摘要，请稍候...' : '摘要任务已排队，请稍候...') : displayMessage }}
+      </p>
+      <p v-if="aiMessage && aiMessage !== stateMessage" class="ui-muted mt-2 text-xs" role="alert">
+        {{ aiMessage }}
+      </p>
     </div>
-    <p v-if="aiStatus === 'COMPLETED' && aiSummary" class="max-w-3xl text-sm leading-6 text-[var(--ui-ink)]">
-      {{ aiSummary }}
-    </p>
-    <p v-else class="max-w-3xl text-sm leading-6 text-[var(--ui-ink)]" role="status" aria-live="polite">
-      {{ aiLoading && isPending ? (aiStatus === 'PROCESSING' ? '正在生成摘要，请稍候...' : '摘要任务已排队，请稍候...') : displayMessage }}
-    </p>
-    <p v-if="aiMessage && aiMessage !== stateMessage" class="ui-muted mt-2 text-xs" role="alert">
-      {{ aiMessage }}
-    </p>
   </section>
-  <section v-else-if="canManage" class="flex justify-end border-b border-[var(--ui-border)] px-5 py-3 sm:px-8">
-    <button type="button" class="ui-button min-h-11 px-3 py-1 text-xs" @click="handleGenerateSummary()">
-      生成 AI 摘要
-    </button>
+  <section v-else-if="canManage" class="thread-detail-summary-empty px-5 sm:px-8" aria-label="AI 智能摘要">
+    <div class="thread-detail-summary-inner flex justify-end">
+      <button type="button" class="ui-button min-h-11 px-3 py-1 text-xs" @click="handleGenerateSummary()">
+        生成 AI 摘要
+      </button>
+    </div>
   </section>
 </template>
+
+<style scoped>
+.thread-detail-summary-inner {
+  width: min(100%, 1000px);
+  margin-inline: auto;
+}
+
+.thread-detail-summary-empty {
+  padding-bottom: 1rem;
+  background: var(--ui-surface);
+}
+</style>

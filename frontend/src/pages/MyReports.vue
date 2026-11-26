@@ -1,11 +1,15 @@
 <template>
-  <section class="ui-page">
+  <section class="ui-page my-reports">
     <header class="ui-page-header">
       <div>
+        <p class="my-reports__eyebrow">账户记录</p>
         <h1 class="ui-title">我的举报</h1>
         <p class="ui-description max-w-2xl">查看你提交的举报及处理结果。</p>
       </div>
-      <button type="button" class="ui-button shrink-0" :disabled="loading" @click="refreshReports">刷新列表</button>
+      <button type="button" class="ui-button shrink-0" :disabled="loading" @click="refreshReports">
+        <svg class="my-reports__button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M19 8a7 7 0 0 0-12.2-1.9L5 8M5 8V4m0 4h4M5 16a7 7 0 0 0 12.2 1.9L19 16m0 0v4m0-4h-4" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        刷新列表
+      </button>
     </header>
 
     <section v-if="loading" class="ui-panel ui-empty" role="status" aria-live="polite">
@@ -23,13 +27,13 @@
       <p>你提交的举报会显示在这里。</p>
     </section>
 
-    <section v-else class="ui-panel overflow-hidden">
+    <section v-else class="ui-panel my-reports__panel overflow-hidden">
       <ul>
         <li v-for="report in reports" :key="String(report.id)" class="ui-list-row">
-          <div class="space-y-3">
+          <div class="my-reports__row">
             <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--ui-muted)]">
               <span class="ui-tag">{{ targetTypeLabel(report.targetType) }}</span>
-              <span class="ui-tag">{{ statusLabel(report.status) }}</span>
+              <span class="ui-tag" :class="{ 'my-reports__status--pending': String(report.status).toUpperCase() === 'PENDING' }">{{ statusLabel(report.status) }}</span>
               <span>举报编号 #{{ report.id }}</span>
             </div>
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[var(--ui-ink)]">
@@ -55,6 +59,14 @@
     </section>
   </section>
 </template>
+
+<style scoped>
+.my-reports__eyebrow { margin-bottom: 2px; color: var(--ui-accent); font-size: .75rem; font-weight: 700; letter-spacing: .08em; }
+.my-reports__button-icon { width: 17px; height: 17px; flex: 0 0 auto; }
+.my-reports__panel .ui-list-row { padding-block: 18px; }
+.my-reports__row { display: grid; gap: 10px; }
+.my-reports__status--pending { color: var(--ui-accent); background: var(--ui-accent-soft); }
+</style>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'

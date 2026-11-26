@@ -192,7 +192,12 @@ onUnmounted(() => {
 
 <template>
   <section class="ui-page ranking-page">
-    <h1 class="sr-only">排行榜</h1>
+    <header class="ui-page-header">
+      <div>
+        <h1 class="ui-title">排行榜</h1>
+        <p class="ui-description">浏览全站或某个分区的热门讨论。</p>
+      </div>
+    </header>
     <div class="ui-panel overflow-hidden" data-testid="ranking-filters">
       <div class="flex flex-col gap-3 px-4 py-3">
         <select

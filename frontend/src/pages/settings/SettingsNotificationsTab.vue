@@ -336,9 +336,14 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="space-y-5">
-    <section aria-labelledby="notification-preferences-title" class="space-y-4 border-b border-gray-200 pb-6 dark:border-gray-700">
-      <h2 id="notification-preferences-title" class="text-base font-semibold">通知偏好</h2>
+  <div class="settings-tab-content">
+    <section aria-labelledby="notification-preferences-title" class="settings-section">
+      <div class="settings-section-heading">
+        <div>
+          <h2 id="notification-preferences-title">通知偏好</h2>
+          <p>选择哪些社区活动需要在站内提醒你。系统通知始终开启。</p>
+        </div>
+      </div>
       <div v-if="settingsLoading" class="ui-muted text-sm" role="status" aria-live="polite">
         正在加载通知偏好...
       </div>
@@ -348,35 +353,31 @@ onUnmounted(() => {
           重试加载
         </button>
       </div>
-      <div v-else-if="settingsLoaded" class="divide-y divide-gray-200 dark:divide-gray-700">
-        <label v-for="preference in notificationPreferences" :key="preference.key" :for="`notification-preference-${preference.key}`" class="flex min-h-20 cursor-pointer items-center justify-between gap-4 py-4 text-sm transition-colors hover:bg-[var(--ui-subtle)]">
-          <span>
-            <span class="block font-medium">{{ preference.label }}</span>
-            <span class="ui-muted mt-1 block text-xs">{{ preference.description }}</span>
+      <div v-else-if="settingsLoaded" class="settings-preference-list">
+        <label v-for="preference in notificationPreferences" :key="preference.key" :for="`notification-preference-${preference.key}`" class="settings-preference-row">
+          <span class="settings-preference-copy">
+            <span>{{ preference.label }}</span>
+            <span>{{ preference.description }}</span>
           </span>
-          <input :id="`notification-preference-${preference.key}`" v-model="notifSettings.inApp[preference.key]" type="checkbox" class="h-4 w-4 shrink-0 rounded border-gray-300 text-brandDay-600 focus:ring-brandDay-500 dark:border-gray-600 dark:bg-gray-700 dark:text-brandNight-500" />
+          <input :id="`notification-preference-${preference.key}`" v-model="notifSettings.inApp[preference.key]" type="checkbox" />
         </label>
-        <div class="flex items-start gap-4 py-4 text-sm">
-          <div class="flex items-start justify-between gap-3">
-            <div>
-              <p class="font-medium">系统通知</p>
-              <p class="ui-muted mt-1 text-xs">系统通知由平台统一发送，当前不可关闭。</p>
-            </div>
-            <span class="ui-tag shrink-0 text-[11px]">固定开启</span>
-          </div>
+        <div class="settings-preference-row settings-preference-fixed">
+          <span class="settings-preference-copy">
+            <span>系统通知</span>
+            <span>系统通知由平台统一发送，当前不可关闭。</span>
+          </span>
+          <span class="ui-tag">固定开启</span>
         </div>
-        <div class="flex items-start gap-4 py-4 text-sm">
-          <div class="flex items-start justify-between gap-3">
-            <div>
-              <p class="font-medium">邮件通知</p>
-              <p class="ui-muted mt-1 text-xs">邮件投递尚未实现，当前仅支持站内通知。</p>
-            </div>
-            <span class="ui-tag shrink-0 text-[11px]">暂不可用</span>
-          </div>
+        <div class="settings-preference-row settings-preference-fixed">
+          <span class="settings-preference-copy">
+            <span>邮件通知</span>
+            <span>邮件投递尚未实现，当前仅支持站内通知。</span>
+          </span>
+          <span class="ui-tag">暂不可用</span>
         </div>
       </div>
-      <div class="flex flex-wrap items-center justify-end gap-3 pt-1">
-        <span v-if="settingsDirty" class="text-xs text-amber-700 dark:text-amber-300">有未保存的修改</span>
+      <div class="settings-form-actions">
+        <span v-if="settingsDirty" class="settings-dirty-note">有未保存的修改</span>
         <span v-if="settingsMessage" :class="['text-xs', settingsMessageError ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-300']" role="status" aria-live="polite">{{ settingsMessage }}</span>
         <button
           type="button"
@@ -389,12 +390,17 @@ onUnmounted(() => {
       </div>
     </section>
 
-    <section aria-labelledby="notification-list-title" class="space-y-4">
-      <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <h2 id="notification-list-title" class="text-base font-semibold">通知列表</h2>
-        <div class="flex flex-wrap items-center gap-2 text-xs">
+    <section aria-labelledby="notification-list-title" class="settings-section settings-section-last">
+      <div class="settings-list-heading">
+        <div class="settings-section-heading">
+          <div>
+            <h2 id="notification-list-title">通知列表</h2>
+            <p>最近的回复、提及和社区活动会显示在这里。</p>
+          </div>
+        </div>
+        <div class="settings-list-filters">
           <label for="notification-type-filter" class="sr-only">通知类型</label>
-          <select id="notification-type-filter" v-model="notifQuery.type" aria-label="通知类型" class="ui-field min-h-9 w-auto px-2 py-1.5 text-xs">
+          <select id="notification-type-filter" v-model="notifQuery.type" aria-label="通知类型" class="ui-field notification-filter-select">
             <option value="">全部</option>
             <option value="reply">回复</option>
             <option value="mention">提及</option>
@@ -402,13 +408,13 @@ onUnmounted(() => {
             <option value="follow">关注</option>
             <option value="system">系统</option>
           </select>
-          <label class="ui-button inline-flex min-h-9 cursor-pointer gap-2 px-2 py-1.5 text-xs">
+          <label class="ui-button notification-unread-filter">
             <input v-model="notifQuery.unread" type="checkbox" /> 仅未读
           </label>
-          <button type="button" class="ui-button min-h-9 px-3 py-1.5 text-xs" @click="loadNotifications">刷新</button>
+          <button type="button" class="ui-button notification-refresh" @click="loadNotifications">刷新</button>
         </div>
       </div>
-      <div class="mt-3">
+      <div>
         <div v-if="notifLoading" class="ui-muted text-sm" role="status" aria-live="polite">正在加载通知...</div>
         <div v-else-if="notifError" class="ui-error flex items-center justify-between gap-3 text-sm" role="alert">
           <span>{{ notifError }}</span>
@@ -416,27 +422,27 @@ onUnmounted(() => {
             重试
           </button>
         </div>
-        <div v-else-if="!(notifList.items || []).length" class="ui-empty border border-dashed border-gray-200 dark:border-gray-700">
+        <div v-else-if="!(notifList.items || []).length" class="ui-empty settings-empty">
           暂无通知
         </div>
-        <ul v-else class="divide-y divide-gray-200 dark:divide-gray-700" aria-label="通知列表">
-          <li v-for="item in notifList.items || []" :key="item.id" class="ui-list-row px-0 py-4 text-sm">
+        <ul v-else class="settings-notification-list" aria-label="通知列表">
+          <li v-for="item in notifList.items || []" :key="item.id" class="settings-notification-row">
             <article>
-              <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="settings-notification-meta">
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="ui-tag">{{ notificationTypeLabel(item.type) }}</span>
-                  <span :class="item.read ? 'text-gray-400 dark:text-gray-500' : 'font-medium text-brandDay-700 dark:text-brandNight-300'">{{ notificationStatusLabel(item.read) }}</span>
+                  <span :class="item.read ? 'ui-muted' : 'notification-unread'">{{ notificationStatusLabel(item.read) }}</span>
                 </div>
-                <time class="text-[11px] text-gray-400 dark:text-gray-500" :datetime="item.createdAt || undefined" :title="notificationAbsoluteTime(item.createdAt)">
+                <time class="ui-muted text-[11px]" :datetime="item.createdAt || undefined" :title="notificationAbsoluteTime(item.createdAt)">
                   {{ notificationTimeLabel(item.createdAt) }}
                 </time>
               </div>
-              <div class="mt-2 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div class="min-w-0 flex-1">
-                   <span class="block font-medium">{{ notificationTitle(item) }}</span>
+              <div class="settings-notification-body">
+                <div class="min-w-0">
+                   <span class="notification-title">{{ notificationTitle(item) }}</span>
                    <span class="ui-muted mt-1 block">{{ item.content || '暂无详细内容' }}</span>
                 </div>
-                <div class="flex shrink-0 items-center gap-2 sm:pt-0.5">
+                <div class="settings-notification-actions">
                    <button v-if="notificationCanNavigate(item)" type="button" class="ui-button px-2 py-1 text-xs" :aria-label="`查看${notificationTitle(item)}`" @click="openNotification(item)">
                     查看
                   </button>
@@ -453,3 +459,47 @@ onUnmounted(() => {
     </section>
   </div>
 </template>
+
+<style scoped>
+.settings-tab-content { display: grid; gap: 24px; }
+.settings-section { display: grid; gap: 16px; padding-bottom: 24px; border-bottom: 1px solid var(--ui-border); }
+.settings-section-last { padding-bottom: 0; border-bottom: 0; }
+.settings-section-heading h2 { color: var(--ui-ink); font-size: 1rem; font-weight: 700; line-height: 1.4; }
+.settings-section-heading p { max-width: 64ch; margin-top: 4px; color: var(--ui-muted); font-size: .8125rem; line-height: 1.55; }
+.settings-preference-list { border-top: 1px solid var(--ui-border); }
+.settings-preference-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 68px; padding: 12px 0; border-bottom: 1px solid var(--ui-border); cursor: pointer; }
+.settings-preference-row:hover { background: color-mix(in srgb, var(--ui-subtle) 32%, transparent); }
+.settings-preference-copy { display: grid; gap: 3px; min-width: 0; }
+.settings-preference-copy > span:first-child { color: var(--ui-ink); font-size: .875rem; font-weight: 650; }
+.settings-preference-copy > span:last-child { color: var(--ui-muted); font-size: .75rem; line-height: 1.5; }
+.settings-preference-row input { width: 1.15rem; height: 1.15rem; flex: none; accent-color: var(--ui-accent); }
+.settings-preference-fixed { cursor: default; }
+.settings-preference-fixed:hover { background: transparent; }
+.settings-form-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+.settings-dirty-note { margin-right: auto; color: #92400e; font-size: .75rem; font-weight: 600; }
+.dark .settings-dirty-note { color: #fcd34d; }
+.settings-list-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.settings-list-filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.notification-filter-select { width: auto; min-height: 38px; padding: 6px 10px; font-size: .75rem; }
+.notification-unread-filter, .notification-refresh { min-height: 38px; padding: 6px 10px; font-size: .75rem; }
+.notification-unread-filter { cursor: pointer; }
+.notification-unread-filter input { width: 1rem; height: 1rem; accent-color: var(--ui-accent); }
+.settings-empty { border: 1px dashed var(--ui-border); }
+.settings-notification-list { border-top: 1px solid var(--ui-border); }
+.settings-notification-row { padding: 16px 0; border-bottom: 1px solid var(--ui-border); }
+.settings-notification-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: .75rem; }
+.notification-unread { color: var(--ui-accent); font-weight: 650; }
+.settings-notification-body { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-top: 10px; font-size: .875rem; line-height: 1.55; }
+.notification-title { display: block; color: var(--ui-ink); font-weight: 650; }
+.settings-notification-actions { display: flex; flex: none; align-items: center; gap: 8px; }
+.settings-notification-actions .ui-button { min-height: 34px; padding: 5px 9px; font-size: .75rem; }
+@media (max-width: 680px) {
+  .settings-list-heading { display: block; }
+  .settings-list-filters { justify-content: flex-start; margin-top: 12px; }
+}
+@media (max-width: 520px) {
+  .settings-notification-body { display: block; }
+  .settings-notification-actions { margin-top: 12px; }
+  .settings-form-actions > .ui-button-primary { flex: 1 1 auto; }
+}
+</style>

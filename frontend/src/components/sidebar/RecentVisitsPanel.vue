@@ -1,5 +1,5 @@
 <template>
-  <div class="sidebar-section">
+  <div v-if="!hideEmpty || scopeError || recentVisits.length" class="sidebar-section">
     <div class="flex items-center justify-between px-4 py-3">
       <span class="text-xs font-semibold ui-muted">最近浏览</span>
       <div class="flex gap-2">
@@ -39,6 +39,8 @@ import {
 import { useAuthStore } from '@/stores/auth'
 import type { RecentVisit } from '@/types'
 import type { RecentVisitsIdentity, RecentVisitsScope } from '@/composables/useRecentVisits'
+
+defineProps<{ hideEmpty?: boolean }>()
 
 const auth = useAuthStore()
 const recentVisits = ref<RecentVisit[]>([])

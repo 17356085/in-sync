@@ -563,8 +563,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="space-y-5">
-    <div v-if="accountLoadError" role="alert" aria-live="assertive" class="ui-error flex flex-col gap-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+  <div class="settings-tab-content">
+    <div v-if="accountLoadError" role="alert" aria-live="assertive" class="ui-error settings-inline-error">
       <span>{{ accountLoadError }}</span>
       <button type="button" class="ui-button self-start px-3 py-1.5 text-xs sm:self-auto" :disabled="accountLoading" @click="reloadProfile">
         {{ accountLoading ? '重试中...' : '重试' }}
@@ -572,17 +572,23 @@ onBeforeUnmount(() => {
     </div>
     <div v-if="accountLoading && !accountLoaded" class="ui-muted text-sm" role="status" aria-live="polite">正在加载账户信息...</div>
 
-    <section class="space-y-4 border-b border-gray-200 pb-6 dark:border-gray-700">
-      <fieldset :disabled="!accountLoaded || accountLoading" class="space-y-3">
-        <legend class="text-base font-semibold">账户信息</legend>
+    <section class="settings-section" aria-labelledby="settings-account-profile-title">
+      <div class="settings-section-heading">
         <div>
-          <label for="settings-account-username" class="mb-1 block text-sm font-medium">账户名</label>
+          <h2 id="settings-account-profile-title">账户信息</h2>
+          <p>账户名用于登录后识别你，修改后会同步到社区显示。</p>
+        </div>
+      </div>
+      <fieldset :disabled="!accountLoaded || accountLoading" class="settings-form-stack">
+        <legend class="sr-only">账户信息</legend>
+        <div class="settings-field">
+          <label for="settings-account-username">账户名</label>
           <input id="settings-account-username" v-model.trim="profile.username" type="text" maxlength="64" placeholder="3-64 位字母、数字或下划线"
                  :aria-invalid="errors.username ? 'true' : 'false'" :aria-describedby="errors.username ? 'settings-account-username-error' : undefined"
-                 class="ui-field text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]" />
+                 class="ui-field text-sm" />
           <p v-if="errors.username" id="settings-account-username-error" role="alert" aria-live="assertive" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ errors.username }}</p>
         </div>
-        <div class="flex flex-col items-stretch gap-2 pt-2 sm:flex-row sm:items-center sm:justify-end">
+        <div class="settings-form-actions">
           <span v-if="profileMessage" role="status" aria-live="polite" :class="['text-xs sm:mr-auto', profileMessageError ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-300']">{{ profileMessage }}</span>
           <button type="button" class="ui-button" @click="reloadProfile">重置</button>
           <button type="button" class="ui-button-primary"
@@ -591,19 +597,21 @@ onBeforeUnmount(() => {
       </fieldset>
     </section>
 
-    <section id="settings-account-contacts" class="space-y-3 border-b border-gray-200 pb-6 dark:border-gray-700">
-      <div>
-        <h2 class="text-base font-semibold">联系方式</h2>
-        <p class="ui-muted mt-1 text-sm">邮箱和手机号只能在账号安全中心更换或验证。</p>
-      </div>
-      <dl class="grid gap-3 text-sm sm:grid-cols-2">
-        <div class="rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700">
-          <dt class="ui-muted">电子邮箱</dt>
-          <dd class="mt-1 break-all font-medium">{{ profile.email || '未设置' }}</dd>
+    <section id="settings-account-contacts" class="settings-section">
+      <div class="settings-section-heading">
+        <div>
+          <h2>联系方式</h2>
+          <p>邮箱和手机号只能在账号安全中心更换或验证。</p>
         </div>
-        <div class="rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700">
-          <dt class="ui-muted">手机号</dt>
-          <dd class="mt-1 font-medium">{{ profile.phone || '未设置' }}</dd>
+      </div>
+      <dl class="settings-contact-grid">
+        <div class="settings-contact-value">
+          <dt>电子邮箱</dt>
+          <dd>{{ profile.email || '未设置' }}</dd>
+        </div>
+        <div class="settings-contact-value">
+          <dt>手机号</dt>
+          <dd>{{ profile.phone || '未设置' }}</dd>
         </div>
       </dl>
       <router-link id="settings-account-security" to="/settings/security" class="ui-button inline-flex">
@@ -611,32 +619,39 @@ onBeforeUnmount(() => {
       </router-link>
     </section>
 
-    <section class="space-y-4">
-      <fieldset :disabled="!accountLoaded || accountLoading" class="space-y-3">
-        <legend class="text-base font-semibold">修改密码</legend>
+    <section class="settings-section" aria-labelledby="settings-account-password-title">
+      <div class="settings-section-heading">
         <div>
-          <label for="settings-account-current-password" class="mb-1 block text-sm font-medium">当前密码</label>
+          <h2 id="settings-account-password-title">修改密码</h2>
+          <p>使用强密码保护账号。密码仅用于本次验证，不会被保存到页面。</p>
+        </div>
+        <span class="settings-sensitive-badge">敏感操作</span>
+      </div>
+      <fieldset :disabled="!accountLoaded || accountLoading" class="settings-form-stack">
+        <legend class="sr-only">修改密码</legend>
+        <div class="settings-field">
+          <label for="settings-account-current-password">当前密码</label>
           <input id="settings-account-current-password" v-model="pwd.current" type="password" autocomplete="current-password" placeholder="请输入当前密码"
                  :aria-invalid="errors.currentPassword ? 'true' : 'false'" :aria-describedby="errors.currentPassword ? 'settings-account-current-password-error' : undefined"
-                 class="ui-field text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]" />
+                 class="ui-field text-sm" />
           <p v-if="errors.currentPassword" id="settings-account-current-password-error" role="alert" aria-live="assertive" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ errors.currentPassword }}</p>
         </div>
-        <div>
-          <label for="settings-account-new-password" class="mb-1 block text-sm font-medium">新密码</label>
+        <div class="settings-field">
+          <label for="settings-account-new-password">新密码</label>
           <input id="settings-account-new-password" v-model="pwd.next" type="password" autocomplete="new-password" placeholder="至少 8 位且含大小写字母和数字"
                  :aria-invalid="errors.newPassword ? 'true' : 'false'" :aria-describedby="errors.newPassword ? 'settings-account-new-password-error' : undefined"
-                 class="ui-field text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]" />
+                 class="ui-field text-sm" />
           <p v-if="errors.newPassword" id="settings-account-new-password-error" role="alert" aria-live="assertive" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ errors.newPassword }}</p>
         </div>
-        <div>
-          <label for="settings-account-confirm-password" class="mb-1 block text-sm font-medium">确认新密码</label>
+        <div class="settings-field">
+          <label for="settings-account-confirm-password">确认新密码</label>
           <input id="settings-account-confirm-password" v-model="pwd.confirm" type="password" autocomplete="new-password" placeholder="再次输入新密码"
                  :aria-invalid="errors.confirmPassword ? 'true' : 'false'" :aria-describedby="errors.confirmPassword ? 'settings-account-confirm-password-error' : undefined"
-                 class="ui-field text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]" />
+                 class="ui-field text-sm" />
           <p v-if="errors.confirmPassword" id="settings-account-confirm-password-error" role="alert" aria-live="assertive" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ errors.confirmPassword }}</p>
         </div>
 
-        <div class="flex flex-col items-stretch gap-2 pt-2 sm:flex-row sm:items-center sm:justify-end">
+        <div class="settings-form-actions">
           <span v-if="passwordMessage" role="status" aria-live="polite" :class="['text-xs sm:mr-auto', passwordMessageError ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-300']">{{ passwordMessage }}</span>
           <button type="button" class="ui-button" @click="resetPwdForm">清空</button>
           <button type="button" class="ui-button-primary"
@@ -645,10 +660,12 @@ onBeforeUnmount(() => {
       </fieldset>
     </section>
 
-    <section class="space-y-3 border-t border-gray-200 pt-6 dark:border-gray-700">
-      <div>
-        <h2 class="text-base font-semibold">找回邮箱</h2>
-        <p class="ui-muted mt-1 text-sm">验证当前保存的邮箱后，它才能用于找回密码。</p>
+    <section class="settings-section settings-section-last" aria-labelledby="settings-account-recovery-title">
+      <div class="settings-section-heading">
+        <div>
+          <h2 id="settings-account-recovery-title">找回邮箱</h2>
+          <p>验证当前保存的邮箱后，它才能用于找回密码。</p>
+        </div>
       </div>
       <div>
         <router-link id="settings-account-recovery-email" to="/settings/recovery-email" class="ui-button">
@@ -660,4 +677,27 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.settings-tab-content { display: grid; gap: 24px; }
+.settings-inline-error { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.settings-section { display: grid; gap: 16px; padding-bottom: 24px; border-bottom: 1px solid var(--ui-border); }
+.settings-section-last { padding-bottom: 0; border-bottom: 0; }
+.settings-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.settings-section-heading h2 { color: var(--ui-ink); font-size: 1rem; font-weight: 700; line-height: 1.4; }
+.settings-section-heading p { max-width: 64ch; margin-top: 4px; color: var(--ui-muted); font-size: .8125rem; line-height: 1.55; }
+.settings-form-stack { display: grid; gap: 14px; max-width: 54rem; }
+.settings-field { display: grid; gap: 6px; }
+.settings-field > label { color: var(--ui-ink); font-size: .8125rem; font-weight: 650; }
+.settings-form-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+.settings-contact-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.settings-contact-value { min-width: 0; padding: 11px 12px; border: 1px solid var(--ui-border); border-radius: 8px; background: color-mix(in srgb, var(--ui-subtle) 48%, var(--ui-surface)); }
+.settings-contact-value dt { color: var(--ui-muted); font-size: .75rem; }
+.settings-contact-value dd { margin-top: 4px; overflow-wrap: anywhere; color: var(--ui-ink); font-size: .875rem; font-weight: 650; }
+.settings-sensitive-badge { flex: none; border: 1px solid color-mix(in srgb, #a16207 34%, var(--ui-border)); border-radius: 999px; padding: 4px 8px; color: #854d0e; background: #fefce8; font-size: .7rem; font-weight: 650; }
+.dark .settings-sensitive-badge { color: #fde68a; background: #422006; border-color: #854d0e; }
+@media (max-width: 560px) {
+  .settings-section-heading { display: block; }
+  .settings-sensitive-badge { display: inline-flex; margin-top: 10px; }
+  .settings-contact-grid { grid-template-columns: 1fr; }
+  .settings-form-actions > .ui-button, .settings-form-actions > .ui-button-primary { flex: 1 1 auto; }
+}
 </style>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiIcon from '@/components/UiIcon.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useAuthStore } from '@/stores/auth'
@@ -472,11 +473,14 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="ui-page mx-auto max-w-[920px]">
-    <h1 class="sr-only">关注动态</h1>
-    <div v-if="currentUserId" class="mb-3 flex justify-end">
-      <router-link :to="`/users/${currentUserId}/following`" class="ui-button">全部关注</router-link>
-    </div>
+  <section class="ui-page">
+    <header class="ui-page-header">
+      <div>
+        <h1 class="ui-title">关注动态</h1>
+        <p class="ui-description">看看你关注的人最近发了什么。</p>
+      </div>
+      <router-link v-if="currentUserId" :to="`/users/${currentUserId}/following`" class="ui-button">全部关注</router-link>
+    </header>
 
     <section class="ui-panel mb-3 px-3 py-2">
       <div ref="channelRail" class="flex min-h-20 items-center gap-2">
@@ -506,9 +510,7 @@ onBeforeUnmount(() => {
                 style="width: 48px; height: 48px; max-width: 48px; max-height: 48px;"
                 :class="selectedUserId === 'all' ? 'border-[var(--ui-accent)]' : 'border-[var(--ui-border)]'"
               >
-                <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4" />
-                </svg>
+                <UiIcon name="activity" class="h-6 w-6" />
               </div>
               <div
                 class="mt-1.5 h-4 w-full truncate text-xs leading-4"
@@ -570,6 +572,7 @@ onBeforeUnmount(() => {
     <div v-else-if="visibleItems.length === 0" class="ui-panel ui-empty" role="status">
       <h2>{{ emptyTitle }}</h2>
       <p>{{ emptyDescription }}</p>
+      <router-link to="/discover" class="ui-button mt-4">浏览最新讨论</router-link>
     </div>
 
     <div v-else class="ui-panel overflow-hidden">

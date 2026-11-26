@@ -386,33 +386,43 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="ui-page mx-auto max-w-2xl px-4 py-8 sm:py-10">
-    <div class="ui-panel space-y-7 p-5 sm:p-6">
-      <header class="space-y-2">
+  <section class="ui-page settings-focused-page account-data-page">
+    <div class="ui-panel settings-focused-panel">
+      <header class="settings-route-heading">
+        <div>
+          <p class="settings-route-kicker">账户与隐私</p>
         <h1 class="ui-title">导出账户数据</h1>
         <p class="ui-description">下载属于你的 InSync 账户数据副本，并在本地保存。</p>
+        </div>
       </header>
 
-      <section aria-labelledby="settings-account-data-scope-title" class="space-y-3">
-        <h2 id="settings-account-data-scope-title" class="text-base font-semibold">导出范围</h2>
-        <p class="ui-muted text-sm">文件会合并三个服务返回的账户数据。</p>
-        <ul class="ui-muted list-disc space-y-1 pl-5 text-sm">
+      <section aria-labelledby="settings-account-data-scope-title" class="settings-route-section">
+        <div class="settings-section-heading">
+          <div>
+            <h2 id="settings-account-data-scope-title">导出范围</h2>
+            <p>文件会合并三个服务返回的账户数据。</p>
+          </div>
+        </div>
+        <ul class="settings-scope-list">
           <li>账号资料、本人帖子和评论、关系与收藏</li>
           <li>可见的本人已发消息、会话成员状态与聊天偏好</li>
           <li>发给本人的站内通知</li>
         </ul>
-        <p class="text-sm">只有三项服务都成功返回才会下载文件。任一服务出错都不会生成部分导出。</p>
+        <p class="settings-callout">只有三项服务都成功返回才会下载文件。任一服务出错都不会生成部分导出。</p>
       </section>
 
-      <section aria-labelledby="settings-account-data-proof-title" class="space-y-4 border-t border-gray-200 pt-7 dark:border-gray-700">
-        <div>
-          <h2 id="settings-account-data-proof-title" class="text-base font-semibold">验证身份</h2>
-          <p class="ui-muted mt-1 text-sm">请选择一种方式确认这是你的账户。</p>
+      <section aria-labelledby="settings-account-data-proof-title" class="settings-route-section settings-route-section-separated account-data-proof">
+        <div class="settings-section-heading">
+          <div>
+            <h2 id="settings-account-data-proof-title">验证身份</h2>
+            <p>请选择一种方式确认这是你的账户。凭据只用于本次导出。</p>
+          </div>
+          <span class="settings-sensitive-badge">敏感操作</span>
         </div>
 
         <fieldset :disabled="submitting" class="space-y-3">
           <legend class="sr-only">身份验证方式</legend>
-          <label class="flex items-start gap-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+          <label class="settings-proof-option">
             <input v-model="method" type="radio" name="account-data-proof" value="password" class="mt-1" @change="onMethodChanged" />
             <span>
               <span class="block text-sm font-medium">当前密码</span>
@@ -420,7 +430,7 @@ onBeforeUnmount(() => {
             </span>
           </label>
 
-          <label class="flex items-start gap-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700" :class="!verifiedEmail ? 'opacity-70' : ''">
+          <label class="settings-proof-option" :class="!verifiedEmail ? 'settings-proof-disabled' : ''">
             <input v-model="method" type="radio" name="account-data-proof" value="email" :disabled="contactsLoading || !verifiedEmail" class="mt-1" @change="onMethodChanged" />
             <span>
               <span class="block text-sm font-medium">已验证邮箱</span>
@@ -429,7 +439,7 @@ onBeforeUnmount(() => {
               <span v-else class="ui-muted block text-xs">当前没有可用的已验证邮箱，请先验证找回邮箱。</span>
             </span>
           </label>
-          <label v-if="verifiedPhone" class="flex items-start gap-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+          <label v-if="verifiedPhone" class="settings-proof-option">
             <input v-model="method" type="radio" name="account-data-proof" value="phone" :disabled="contactsLoading" class="mt-1" @change="onMethodChanged" />
             <span>
               <span class="block text-sm font-medium">已验证手机号</span>
@@ -443,9 +453,9 @@ onBeforeUnmount(() => {
           <button type="button" class="ui-button px-3 py-1.5 text-xs" :disabled="submitting" @click="loadVerifiedContacts">重试</button>
         </div>
 
-        <form class="space-y-4" @submit.prevent="submitExport">
+        <form class="settings-form-stack" @submit.prevent="submitExport">
           <div v-if="method === 'password'">
-            <label for="settings-account-data-current-password" class="mb-1 block text-sm font-medium">当前密码</label>
+            <label for="settings-account-data-current-password" class="settings-field-label">当前密码</label>
             <input
               id="settings-account-data-current-password"
               v-model="currentPassword"
@@ -462,7 +472,7 @@ onBeforeUnmount(() => {
               </button>
             </div>
             <div v-if="codeSent">
-              <label :for="`settings-account-data-${method}-code`" class="mb-1 block text-sm font-medium">{{ codeLabel }}</label>
+              <label :for="`settings-account-data-${method}-code`" class="settings-field-label">{{ codeLabel }}</label>
               <input
                 :id="`settings-account-data-${method}-code`"
                 v-model.trim="verificationCode"
@@ -479,7 +489,7 @@ onBeforeUnmount(() => {
           <p v-if="error" role="alert" aria-live="assertive" class="text-sm text-red-600 dark:text-red-400">{{ error }}</p>
           <p v-if="message" :class="messageIsError ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-300'" :role="messageIsError ? 'alert' : 'status'" aria-live="polite">{{ message }}</p>
 
-          <div class="flex flex-wrap justify-end gap-2 pt-1">
+          <div class="settings-form-actions">
             <router-link to="/settings/security" class="ui-button">返回账号安全</router-link>
             <button id="settings-account-data-submit" type="submit" class="ui-button-primary" :disabled="submitting || (method !== 'password' && !codeSent)">
               {{ submitting ? '验证并导出中…' : '验证并下载' }}
@@ -488,7 +498,49 @@ onBeforeUnmount(() => {
         </form>
       </section>
 
-      <SettingsAccountClosure :verified-email="verifiedEmail" :verified-phone="verifiedPhone" :contacts-loading="contactsLoading" />
+      <SettingsAccountClosure class="account-data-closure" :verified-email="verifiedEmail" :verified-phone="verifiedPhone" :contacts-loading="contactsLoading" />
     </div>
   </section>
 </template>
+
+<style scoped>
+.settings-focused-page { max-width: 1320px; margin-inline: 0 auto; }
+.settings-focused-panel { display: grid; gap: 28px; padding: 24px 28px; }
+.settings-route-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.settings-route-kicker { margin-bottom: 7px; color: var(--ui-accent); font-size: .75rem; font-weight: 700; }
+.settings-route-section { display: grid; gap: 14px; }
+.settings-route-section-separated { padding-top: 24px; border-top: 1px solid var(--ui-border); }
+.settings-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.settings-section-heading h2 { color: var(--ui-ink); font-size: 1rem; font-weight: 700; }
+.settings-section-heading p { margin-top: 4px; color: var(--ui-muted); font-size: .8125rem; line-height: 1.55; }
+.settings-scope-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; color: var(--ui-ink); font-size: .875rem; }
+.settings-scope-list li { position: relative; padding-left: 18px; }
+.settings-scope-list li::before { content: ''; position: absolute; top: .62em; left: 2px; width: 6px; height: 6px; border-radius: 999px; background: var(--ui-accent); }
+.settings-callout { padding: 10px 12px; border: 1px solid var(--ui-border); border-radius: 8px; color: var(--ui-muted); background: color-mix(in srgb, var(--ui-subtle) 45%, var(--ui-surface)); font-size: .8125rem; line-height: 1.55; }
+.settings-sensitive-badge { flex: none; border: 1px solid color-mix(in srgb, #a16207 34%, var(--ui-border)); border-radius: 999px; padding: 4px 8px; color: #854d0e; background: #fefce8; font-size: .7rem; font-weight: 650; }
+.dark .settings-sensitive-badge { color: #fde68a; background: #422006; border-color: #854d0e; }
+.settings-proof-option { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--ui-border); border-radius: 8px; cursor: pointer; }
+.settings-proof-option:hover { background: color-mix(in srgb, var(--ui-subtle) 36%, transparent); }
+.settings-proof-option > span { display: grid; gap: 3px; min-width: 0; }
+.settings-proof-option > span > span:first-child { color: var(--ui-ink); font-size: .875rem; font-weight: 650; }
+.settings-proof-option > span > span:last-child { color: var(--ui-muted); font-size: .75rem; line-height: 1.5; }
+.settings-proof-disabled { opacity: .66; cursor: not-allowed; }
+.settings-form-stack { display: grid; gap: 14px; }
+.settings-field-label { display: block; margin-bottom: 6px; color: var(--ui-ink); font-size: .8125rem; font-weight: 650; }
+.settings-form-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 2px; }
+@media (min-width: 1280px) {
+  .account-data-page .settings-focused-panel {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    align-items: start;
+  }
+  .account-data-page .settings-route-heading,
+  .account-data-closure { grid-column: 1 / -1; }
+  .account-data-proof { padding-top: 0; padding-inline-start: 24px; border-top: 0; border-inline-start: 1px solid var(--ui-border); }
+}
+@media (max-width: 560px) {
+  .settings-focused-panel { padding: 20px 16px; }
+  .settings-section-heading { display: block; }
+  .settings-sensitive-badge { display: inline-flex; margin-top: 10px; }
+  .settings-form-actions > .ui-button, .settings-form-actions > .ui-button-primary { flex: 1 1 auto; }
+}
+</style>

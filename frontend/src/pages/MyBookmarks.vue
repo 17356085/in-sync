@@ -2,7 +2,6 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { listBookmarks, type BookmarkPage } from '@/api/bookmarkPages'
-import Pagination from '@/components/Pagination.vue'
 import { useAuthStore } from '@/stores/auth'
 import { getStoredAccessToken, hasRealToken } from '@/utils/authStorage'
 import type { Id } from '@/types'
@@ -12,6 +11,7 @@ const { token, user } = storeToRefs(authStore)
 
 const page = ref(1)
 const size = ref(10)
+const inputPage = ref('1')
 const loading = ref(true)
 const error = ref('')
 const bookmarks = ref<BookmarkPage>({ items: [], page: 1, size: 10, total: 0 })
@@ -267,6 +267,23 @@ function setPage(nextPage: number): void {
   void load(target)
 }
 
+function goToInputPage(): void {
+  const raw = String(inputPage.value || '').trim()
+  if (!raw || !/^\d+$/.test(raw)) {
+    inputPage.value = String(page.value || 1)
+    return
+  }
+  const parsed = Number(raw)
+  if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+    inputPage.value = String(page.value || 1)
+    return
+  }
+  setPage(Math.min(parsed, totalPages.value))
+  inputPage.value = String(page.value || 1)
+}
+
+watch(page, value => { inputPage.value = String(value || 1) }, { immediate: true })
+
 const stopSessionWatch = watch(
   [() => currentToken(), () => storedToken(), () => idKey(currentOwnerId())],
   () => {
@@ -311,10 +328,16 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section class="ui-page">
-    <h1 class="sr-only">我的收藏</h1>
+  <section class="ui-page my-bookmarks">
+    <header class="my-bookmarks__header ui-page-header">
+      <div>
+        <p class="my-bookmarks__eyebrow">个人内容</p>
+        <h1 class="ui-title">我的收藏</h1>
+        <p class="ui-description">把想稍后阅读的帖子留在手边。</p>
+      </div>
+    </header>
 
-    <section class="ui-panel overflow-hidden">
+    <section class="ui-panel my-bookmarks__panel overflow-hidden">
       <div v-if="loading" role="status" class="ui-empty">正在加载收藏...</div>
 
       <div v-else-if="error" role="alert" class="ui-error m-4">
@@ -330,15 +353,19 @@ onUnmounted(() => {
         <template v-else>
           <h2>暂无收藏</h2>
           <p>收藏帖子后，它们会出现在这里。</p>
+          <router-link to="/discover" class="ui-button-primary mt-4">去发现帖子</router-link>
         </template>
       </div>
 
       <ul v-else>
-        <li v-for="item in bookmarks.items" :key="String(item.threadId)" class="ui-list-row">
+        <li v-for="item in bookmarks.items" :key="String(item.threadId)" class="ui-list-row my-bookmarks__row">
           <router-link :to="`/threads/${item.threadId}`" class="block min-w-0">
-            <h2 class="line-clamp-2 text-base font-semibold leading-6 text-[var(--ui-ink)] hover:text-[var(--ui-accent)]">
+            <div class="my-bookmarks__row-title">
+              <svg class="my-bookmarks__bookmark-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M7 4.5h10v15l-5-3-5 3v-15Z" stroke-width="1.7" stroke-linejoin="round" /></svg>
+              <h2 class="line-clamp-2 text-base font-semibold leading-6 text-[var(--ui-ink)] hover:text-[var(--ui-accent)]">
               {{ item.title }}
-            </h2>
+              </h2>
+            </div>
             <div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-[var(--ui-muted)]">
               <span class="ui-tag">{{ item.sectionName || '未分区' }}</span>
               <span>收藏于 {{ formatBookmarkedAt(item.bookmarkedAt) }}</span>
@@ -348,7 +375,14 @@ onUnmounted(() => {
       </ul>
 
       <div v-if="!loading && !error && hasKnownTotal && (bookmarks.items.length > 0 || page > 1)" class="border-t border-[var(--ui-border)] px-4 py-4 sm:px-6">
-        <Pagination :page="page" :size="bookmarks.size || size" :total="bookmarks.total" @update:page="setPage" />
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <span class="text-xs text-[var(--ui-muted)]">共 {{ bookmarks.total }} 条 · 每页 {{ bookmarks.size || size }} 条</span>
+          <div class="ui-pagination-controls">
+            <button type="button" class="ui-button disabled:opacity-50" :disabled="page <= 1" @click="setPage(page - 1)">上一页</button>
+            <label class="ui-page-position ui-muted text-sm"><span>第</span><input v-model="inputPage" aria-label="页码" class="ui-field text-center" inputmode="numeric" @keyup.enter="goToInputPage" @blur="goToInputPage" /><span>/ {{ totalPages }} 页</span></label>
+            <button type="button" class="ui-button disabled:opacity-50" :disabled="page >= totalPages" @click="setPage(page + 1)">下一页</button>
+          </div>
+        </div>
       </div>
 
       <div v-else-if="!loading && !error && !hasKnownTotal && (bookmarks.items.length > 0 || page > 1)" class="border-t border-[var(--ui-border)] px-4 py-4 sm:px-6">
@@ -364,3 +398,13 @@ onUnmounted(() => {
     </section>
   </section>
 </template>
+
+<style scoped>
+.my-bookmarks__header { align-items: flex-end; }
+.my-bookmarks__eyebrow { margin-bottom: 2px; color: var(--ui-accent); font-size: .75rem; font-weight: 700; letter-spacing: .08em; }
+.my-bookmarks__panel .ui-empty { min-height: 16rem; }
+.my-bookmarks__row { padding-block: 18px; }
+.my-bookmarks__row-title { display: flex; min-width: 0; align-items: flex-start; gap: 10px; }
+.my-bookmarks__bookmark-icon { width: 18px; height: 18px; flex: 0 0 auto; margin-top: 3px; color: var(--ui-accent); }
+@media (max-width: 640px) { .my-bookmarks__header { align-items: flex-start; } }
+</style>

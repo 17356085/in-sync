@@ -54,6 +54,27 @@ const routeViewKey = computed(() => typeof route.meta?.publicViewKey === 'string
 const { inputActive, viewportStyle } = useMobileViewport()
 const showMobileCreate = computed(() => ['/discover', '/sections', '/ranking', '/feed', '/my/threads'].includes(route.path))
 
+const layout = computed(() => {
+  switch (route.name) {
+    case 'messages':
+    case 'admin-community':
+    case 'admin-reports':
+    case 'settings':
+    case 'thread-detail':
+      return 'wide'
+    case 'thread-create':
+    case 'thread-edit':
+      return 'writing'
+    case 'auth-oauth-callback':
+    case 'auth-qr-confirm':
+    case 'auth-password-reset':
+    case 'account-closed':
+      return 'focused'
+    default:
+      return 'standard'
+  }
+})
+
 function onAuthStateChanged(): void {
   authRenderKey.value += 1
 }
@@ -320,7 +341,7 @@ onUnmounted(() => {
   <div class="community-app relative flex min-h-screen min-w-0 flex-col dark:text-gray-100" :class="{ 'mobile-input-active': inputActive }" :style="viewportStyle">
     <a href="#main-content" class="skip-link">跳到主要内容</a>
     <!-- Day/Night 背景质感层：Day 为雪、Night 为星光；可选轻微闪烁 -->
-    <div :class="[
+    <div v-if="dynamicBackgroundEnabled" :class="[
       'pointer-events-none absolute inset-0 z-0 motion-safe:transition-opacity motion-safe:duration-300',
       isDark ? 'stars-overlay' : 'snow-overlay',
       'opacity-20',
@@ -332,8 +353,8 @@ onUnmounted(() => {
     <div class="relative flex-1">
       <AppHeader />
 
-    <main id="main-content" tabindex="-1" class="community-shell community-layout mx-auto grid w-full min-w-0 grid-cols-1 items-start gap-8 px-4 py-6 sm:px-6 md:py-8">
-      <div tabindex="0" aria-label="社区侧栏" class="community-sidebar-scroll ui-scroll ui-scroll-on-interaction hidden min-w-0 lg:sticky lg:top-24 lg:block lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
+    <main id="main-content" tabindex="-1" class="community-shell community-layout mx-auto grid w-full min-w-0 grid-cols-1 items-start gap-6 px-4 py-6 sm:px-6 md:py-8" :data-layout="layout">
+      <div v-if="layout !== 'focused' && layout !== 'writing'" tabindex="0" aria-label="社区侧栏" class="community-sidebar-scroll ui-scroll ui-scroll-on-interaction hidden min-w-0 lg:sticky lg:top-24 lg:block lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
         <SidebarLeft />
       </div>
       <div class="min-w-0">
@@ -345,7 +366,7 @@ onUnmounted(() => {
     </div>
     <!-- 页脚置于外层 flex 列容器中，通过 mt-auto 固定在底部 -->
     <footer class="community-footer mt-auto w-full">
-      <div class="community-shell mx-auto flex flex-wrap items-center justify-between gap-2 px-6 py-6 text-xs ui-muted"><span>© {{ new Date().getFullYear() }} {{ SITE_NAME }}</span><span>分享所爱，遇见同好。</span></div>
+      <div class="community-shell mx-auto flex flex-wrap items-center justify-between gap-2 px-6 py-6 text-xs ui-muted"><span>© {{ new Date().getFullYear() }} {{ SITE_NAME }}</span></div>
     </footer>
     <router-link v-if="showMobileCreate && !inputActive" to="/threads/new" class="mobile-create" aria-label="发帖">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke-linecap="round" /></svg>
@@ -367,7 +388,10 @@ onUnmounted(() => {
 .skip-link { position: fixed; top: 8px; left: 16px; z-index: var(--ui-z-skip-link); transform: translateY(-150%); padding: 8px 16px; border-radius: 8px; color: var(--ui-surface); background: var(--ui-ink); }
 .skip-link:focus { transform: translateY(0); }
 @media (min-width: 1024px) {
-  .community-layout { grid-template-columns: minmax(220px, 240px) minmax(0, 1fr); column-gap: clamp(24px, 2.5vw, 48px); }
+  .community-layout { grid-template-columns: minmax(174px, 208px) minmax(0, 1fr); column-gap: clamp(20px, 2.5vw, 42px); }
+  .community-layout[data-layout="wide"] { grid-template-columns: minmax(156px, 184px) minmax(0, 1fr); }
+  .community-layout[data-layout="writing"] { grid-template-columns: minmax(0, 1fr); width: min(96vw, 2080px); padding-block-start: 14px; }
+  .community-layout[data-layout="focused"] { grid-template-columns: minmax(0, 1fr); max-width: 1080px; }
 }
 .community-sidebar-scroll { padding-inline-end: 8px; }
 .community-sidebar-scroll:focus-visible {

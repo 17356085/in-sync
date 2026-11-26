@@ -4,6 +4,7 @@ import { listSections } from '@/api/sections'
 import { listSectionPreviews } from '@/api/sectionPreviews'
 import type { SectionPreviewItem } from '@/api/sectionPreviews'
 import Pagination from '@/components/Pagination.vue'
+import UiIcon from '@/components/UiIcon.vue'
 import { renderInlineMarkdown, createBaseMarkdownRenderer } from '@/utils/markdownBase'
 import { normalizeImageUrl } from '@/utils/image'
 import type { Section } from '@/types'
@@ -30,18 +31,6 @@ function totalPageCount(rawTotal: unknown): number {
 }
 
 const totalPages = computed(() => totalPageCount(total.value))
-const sectionEmojiMap: Record<string, string> = {
-  reading: '📚',
-  tech: '💻',
-  coding: '⌨️',
-  food: '🍜',
-  model: '🤖',
-  anime: '🌸',
-  music: '🎧',
-  game: '🎮',
-  f1: '🏁',
-}
-
 function sectionKey(section: Section): string {
   return String(section.id).replace(/^0+/, '') || '0'
 }
@@ -52,22 +41,6 @@ function sectionLink(section: Section) {
 
 function renderTitle(text: string | undefined): string {
   return renderInlineMarkdown(titleRenderer, text)
-}
-
-function sectionEmoji(section: Section): string {
-  const slug = String(section.slug || '').toLowerCase()
-  const name = String(section.name || '')
-  if (sectionEmojiMap[slug]) return sectionEmojiMap[slug]
-  if (name.includes('阅读')) return '📚'
-  if (name.includes('科技') || name.includes('数码')) return '💻'
-  if (name.includes('编程')) return '⌨️'
-  if (name.includes('美食')) return '🍜'
-  if (name.includes('模型')) return '🤖'
-  if (name.includes('动画')) return '🌸'
-  if (name.includes('音乐')) return '🎧'
-  if (name.includes('游戏')) return '🎮'
-  if (name.toLowerCase().includes('f1')) return '🏁'
-  return '✨'
 }
 
 function formatTime(raw: string | undefined): string {
@@ -199,7 +172,12 @@ onUnmounted(() => {
 
 <template>
   <section class="ui-page">
-    <h1 class="sr-only">分区</h1>
+    <header class="ui-page-header">
+      <div>
+        <h1 class="ui-title">分区</h1>
+        <p class="ui-description">从感兴趣的主题开始，看看分区的最新帖子。</p>
+      </div>
+    </header>
 
     <div v-if="loading" class="ui-panel ui-empty" role="status">正在加载...</div>
     <div v-else-if="error" class="ui-error" role="alert">
@@ -220,13 +198,10 @@ onUnmounted(() => {
         <div class="grid gap-4 md:grid-cols-[220px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)]">
           <div class="min-w-0 md:pr-1">
             <div class="flex items-center gap-3">
-              <span class="shrink-0 text-2xl leading-none">{{ sectionEmoji(section) }}</span>
+              <span class="inline-grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[var(--ui-accent-soft)] text-[var(--ui-accent)]"><UiIcon name="section" /></span>
               <router-link :to="sectionLink(section)" class="truncate text-lg font-bold text-[var(--ui-ink)] hover:text-[var(--ui-accent)]">
                 {{ section.name }}
               </router-link>
-              <span v-if="section.slug" class="ui-tag shrink-0">
-                {{ section.slug }}
-              </span>
             </div>
               <p class="mt-2 line-clamp-2 text-sm leading-6 text-[var(--ui-muted)]">
               {{ section.description || '暂无分区简介' }}
@@ -237,9 +212,9 @@ onUnmounted(() => {
               <span v-else-if="totals[sectionKey(section)] !== undefined">{{ totals[sectionKey(section)] }} 篇帖子</span>
               <router-link
                 :to="sectionLink(section)"
-                class="ui-button"
+                class="inline-flex min-h-11 items-center gap-1 font-semibold text-[var(--ui-accent)] hover:underline"
               >
-                进入分区
+                进入分区 <UiIcon name="next" class="h-4 w-4" />
               </router-link>
             </div>
           </div>
@@ -247,7 +222,6 @@ onUnmounted(() => {
           <div class="min-w-0 px-1 py-1 md:border-l md:border-[var(--ui-border)] md:pl-4">
             <div class="mb-2 flex items-center justify-between text-xs text-[var(--ui-muted)]">
               <span class="font-medium">最新帖子</span>
-              <router-link :to="sectionLink(section)" class="font-medium text-[var(--ui-accent)] hover:underline">查看更多</router-link>
             </div>
             <div v-if="previewLoading[sectionKey(section)]" class="border-t border-dashed border-[var(--ui-border)] px-2 py-5 text-center text-sm text-[var(--ui-muted)]" role="status">
               正在加载帖子...
@@ -270,8 +244,7 @@ onUnmounted(() => {
                     v-if="previewImageUrl(thread)"
                     class="relative h-11 w-14 shrink-0 overflow-hidden rounded border border-[var(--ui-border)] bg-[var(--ui-subtle)]"
                   >
-                    <img :src="previewImageUrl(thread)" alt="" class="absolute inset-0 h-full w-full object-cover opacity-40 blur-sm scale-110" />
-                    <img :src="previewImageUrl(thread)" alt="封面" loading="lazy" class="relative z-10 h-full w-full object-contain" />
+                    <img :src="previewImageUrl(thread)" alt="封面" loading="lazy" class="h-full w-full object-cover" />
                   </div>
                   <div class="min-w-0 flex-1">
                      <div class="block truncate text-sm font-medium leading-5 text-[var(--ui-ink)] group-hover:text-[var(--ui-accent)]" v-html="renderTitle(thread.title)" />

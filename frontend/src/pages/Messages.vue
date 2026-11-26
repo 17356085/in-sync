@@ -735,7 +735,7 @@ onUnmounted(() => {
     <aside class="messages__list" aria-label="消息导航">
       <div class="messages__top">
         <h1 class="ui-title messages__title">消息</h1>
-        <button type="button" class="ui-button" @click="startGroup">发起群聊</button>
+        <button type="button" class="ui-button" @click="startGroup"><svg class="messages__action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke-width="1.8" stroke-linecap="round" /></svg>发起群聊</button>
       </div>
       <nav class="messages__tabs" aria-label="消息分类">
         <button v-for="item in tabs" :key="item.id" class="messages__tab" type="button"
@@ -762,11 +762,11 @@ onUnmounted(() => {
         <template v-else-if="tab === 'friends'">
           <div v-if="!friends.length" class="space-y-2 p-3 text-sm">
             <p class="ui-muted">互相关注或接受好友申请后，好友会出现在这里。</p>
-            <RouterLink :to="{ name: 'users' }" class="ui-button">查找用户</RouterLink>
+            <RouterLink :to="{ name: 'users' }" class="ui-button"><svg class="messages__action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="10.8" cy="10.8" r="5.8" stroke-width="1.7" /><path d="m15.2 15.2 4.2 4.2" stroke-width="1.7" stroke-linecap="round" /></svg>查找用户</RouterLink>
           </div>
           <button v-for="user in friends" :key="user.id" class="messages__entry"
             type="button" @click="select({ peer: Number(user.id) })"
-          ><span class="font-semibold">{{ user.nickname || user.username }}</span><span class="ui-muted text-xs">发私信</span></button>
+          ><span class="messages__entry-line"><span class="messages__avatar" aria-hidden="true">{{ String(user.nickname || user.username || 'U').slice(0, 1).toUpperCase() }}</span><span class="min-w-0"><strong class="block truncate">{{ user.nickname || user.username }}</strong><span class="ui-muted text-xs">发私信</span></span></span></button>
         </template>
         <template v-else-if="tab === 'friendRequests'">
           <p v-if="!friends.length" class="ui-muted p-3 text-sm">暂无收到的好友申请</p>
@@ -776,11 +776,14 @@ onUnmounted(() => {
           </div>
         </template>
         <template v-else>
-          <p v-if="!previews.length" class="ui-muted p-3 text-sm">{{ tab === 'requests' ? '暂无消息请求或群邀请' : '还没有会话' }}</p>
+          <div v-if="!previews.length" class="p-3">
+            <p class="ui-muted text-sm">{{ tab === 'requests' ? '暂无消息请求或群邀请' : '还没有会话' }}</p>
+            <button v-if="tab === 'messages'" type="button" class="ui-button mt-3 lg:hidden" @click="changeTab('friends')">查看好友</button>
+          </div>
           <button v-for="item in previews" :key="item.id" type="button" class="messages__entry"
             :aria-pressed="roomId === item.id" @click="openPreview(item)"
           >
-            <span class="flex items-center justify-between gap-2"><strong class="truncate">{{ item.title }}</strong>
+            <span class="messages__entry-line"><span class="messages__avatar" aria-hidden="true">{{ String(item.title || '会').slice(0, 1).toUpperCase() }}</span><span class="min-w-0 flex-1"><span class="flex items-center justify-between gap-2"><strong class="truncate">{{ item.title }}</strong>
               <span v-if="isMuteActive(item)" class="messages__muted"
                 :aria-label="item.unread ? '会话已开启免打扰，仍有未读消息' : '会话已开启免打扰'">
                 免打扰<span v-if="item.unread"> · 未读</span>
@@ -788,7 +791,7 @@ onUnmounted(() => {
               <span v-else-if="item.unread" class="messages__dot" aria-label="有未读消息"></span></span>
             <span class="ui-muted truncate text-xs">{{ item.membership === 'INVITED' ? '群聊邀请' :
               item.state === 'PENDING' ? (tab === 'requests' ? '消息请求' : '等待对方接受') :
-              item.preview || (item.peerId ? '私信' : '群聊') }}</span>
+              item.preview || (item.peerId ? '私信' : '群聊') }}</span></span></span>
           </button>
         </template>
         <div v-if="tab !== 'settings' && total > 30" class="flex flex-wrap items-center justify-between gap-2 p-2 text-sm">
@@ -800,8 +803,8 @@ onUnmounted(() => {
     </aside>
 
     <section v-if="creating" class="messages__main messages__content">
-      <div class="flex items-center gap-2">
-        <button type="button" class="ui-button" @click="back">返回</button>
+      <div class="messages__subheader">
+        <button type="button" class="ui-button messages__back" aria-label="返回会话列表" title="返回会话列表" @click="back"><svg class="messages__action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m15 5-7 7 7 7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg><span>返回</span></button>
         <h2 class="font-semibold">发起群聊</h2>
       </div>
       <form class="space-y-4" @submit.prevent="create">
@@ -815,7 +818,7 @@ onUnmounted(() => {
 
     <section v-else-if="target" class="messages__main">
       <header class="messages__header">
-        <button type="button" class="ui-button messages__back" @click="back">返回</button>
+        <button type="button" class="ui-button messages__back" aria-label="返回会话列表" title="返回会话列表" @click="back"><svg class="messages__action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m15 5-7 7 7 7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg><span>返回</span></button>
         <h2 class="messages__title min-w-0 flex-1 truncate font-semibold" :title="title">{{ title }}</h2>
         <button v-if="canMute" type="button" class="ui-button" :disabled="busy"
           aria-controls="conversation-mute-menu" :aria-expanded="muteMenuOpen" @click="muteMenuOpen = !muteMenuOpen">
@@ -872,8 +875,8 @@ onUnmounted(() => {
         <p v-else-if="!messages.length" class="ui-muted text-center text-sm">暂无消息</p>
         <article v-for="message in messages" :key="message.id" class="messages__bubble"
           :class="{ 'messages__bubble--mine': message.sender.id === userId }">
-          <div class="ui-muted flex flex-wrap items-center gap-2 text-xs">
-            <span>{{ message.sender.name }}</span>
+          <div class="messages__bubble-meta ui-muted flex flex-wrap items-center gap-2 text-xs">
+            <span class="messages__sender" aria-hidden="true">{{ String(message.sender.name || 'U').slice(0, 1).toUpperCase() }}</span><span>{{ message.sender.name }}</span>
             <time :datetime="message.createdAt">{{ new Date(message.createdAt).toLocaleString('zh-CN') }}</time>
             <button v-if="message.sender.id !== userId && message.content !== null" class="underline" type="button"
               :aria-label="'举报来自 ' + message.sender.name + ' 的消息'" @click="openReport(message)">举报</button>
@@ -901,7 +904,7 @@ onUnmounted(() => {
               aria-label="消息内容" placeholder="输入消息" :disabled="busy" />
             <button type="submit" class="ui-button-primary shrink-0"
               :disabled="busy || !draft.trim() || Boolean(direct && !(direct.friend ?? direct.mutual) && !direct.quota.remaining && !retry)"
-            >{{ busy ? '发送中' : '发送' }}</button>
+            ><svg class="messages__action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m4 5 16 7-16 7 3.5-7L4 5Z" stroke-width="1.7" stroke-linejoin="round" /><path d="M7 12h13" stroke-width="1.7" stroke-linecap="round" /></svg>{{ busy ? '发送中' : '发送' }}</button>
           </form>
         </template>
         <p v-else-if="direct && !direct.canDecide" class="ui-muted text-sm">
@@ -909,7 +912,15 @@ onUnmounted(() => {
         </p>
       </div>
     </section>
-    <div v-else class="messages__empty ui-muted">选择一个会话，或从好友列表开始私信</div>
+    <div v-else class="messages__empty">
+      <div class="messages__empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6a2.5 2.5 0 0 1-2.5 2.5H12l-4 3v-3h-.5A2.5 2.5 0 0 1 5 12.5v-6Z" stroke-width="1.7" stroke-linejoin="round" /><path d="M9 9.5h6M9 12h3" stroke-width="1.7" stroke-linecap="round" /></svg></div>
+      <h2>从一段对话开始</h2>
+      <p class="ui-muted">选择已有会话，或先找到一位用户发送私信。</p>
+      <div class="messages__empty-actions">
+        <RouterLink :to="{ name: 'users' }" class="ui-button-primary"><svg class="messages__action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="10.8" cy="10.8" r="5.8" stroke-width="1.7" /><path d="m15.2 15.2 4.2 4.2" stroke-width="1.7" stroke-linecap="round" /></svg>查找用户</RouterLink>
+        <button type="button" class="ui-button" @click="changeTab('friends')"><svg class="messages__action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="9" cy="8" r="3" stroke-width="1.7" /><path d="M3.5 18a5.5 5.5 0 0 1 11 0M16 11a3 3 0 0 1 4.5 2.6M17 18h4" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>查看好友</button>
+      </div>
+    </div>
 
     <ReportDialog v-if="reportOpen" v-model="reportOpen" target-type="CHAT_MESSAGE" :target-id="reportId" :is-logged-in="auth.isLoggedIn" />
   </section>
@@ -919,9 +930,7 @@ onUnmounted(() => {
 .messages {
   display: grid;
   width: 100%;
-  max-width: 1480px;
-  margin-inline: auto;
-  grid-template-columns: minmax(16rem, 0.34fr) minmax(0, 1fr);
+  grid-template-columns: clamp(16rem, 28%, 23rem) minmax(0, 1fr);
   min-width: 0;
   min-height: 28rem;
   height: clamp(28rem, calc(100dvh - 9rem), 56rem);
@@ -929,7 +938,7 @@ onUnmounted(() => {
 }
 .messages__list, .messages__main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .messages__main { overflow: hidden; }
-.messages__list { border-inline-end: 1px solid var(--ui-border); }
+.messages__list { border-inline-end: 1px solid var(--ui-border); background: color-mix(in srgb, var(--ui-subtle) 28%, var(--ui-surface)); }
 .messages__top, .messages__header {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem;
   padding: 0.85rem 1rem; border-block-end: 1px solid var(--ui-border);
@@ -937,23 +946,35 @@ onUnmounted(() => {
 }
 .messages__top .ui-title { font-size: 1.125rem; white-space: nowrap; }
 .messages__title { cursor: default; user-select: none; }
+.messages__action-icon { width: 17px; height: 17px; flex: 0 0 auto; }
 .messages :where(button:not(:disabled), a) { cursor: pointer; }
 .messages__tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; padding: 0.5rem; }
-.messages__tab { padding: 0.5rem 0.55rem; border-radius: 0.5rem; font-size: 0.875rem; color: var(--ui-muted); }
+.messages__tab { min-height: 36px; padding: 0.45rem 0.55rem; border-radius: 0.5rem; font-size: 0.8rem; color: var(--ui-muted); }
 .messages__tab[aria-pressed="true"], .messages__entry[aria-pressed="true"] { background: var(--ui-subtle); color: var(--ui-accent); }
-.messages__entries { flex: 1; overflow: auto; padding: 0.25rem 0.5rem 0.75rem; }
-.messages__entry { width: 100%; display: grid; gap: 0.2rem; padding: 0.65rem 0.75rem; text-align: start; border-radius: 0.6rem; }
+.messages__entries { flex: 1; overflow: auto; padding: 0.35rem 0.5rem 0.75rem; }
+.messages__entry { width: 100%; display: grid; gap: 0.2rem; padding: 0.72rem 0.75rem; text-align: start; border-radius: 0.6rem; }
 .messages__entry:hover, .messages__tab:hover { background: var(--ui-subtle); }
+.messages__entry-line { display: flex; min-width: 0; align-items: center; gap: 10px; }
+.messages__avatar, .messages__sender { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--ui-accent-soft); color: var(--ui-accent); font-size: .72rem; font-weight: 700; }
+.messages__avatar { width: 34px; height: 34px; flex: 0 0 auto; }
+.messages__sender { width: 20px; height: 20px; flex: 0 0 auto; font-size: .62rem; }
 .messages__dot { width: 0.48rem; height: 0.48rem; border-radius: 100%; flex: none; background: var(--ui-accent); }
 .messages__muted { color: var(--ui-muted); flex: none; font-size: 0.7rem; white-space: nowrap; }
 .messages__count { color: var(--ui-accent); margin-inline-start: 0.3rem; font-size: 0.75rem; }
 .messages__content { min-height: 0; padding: 1rem; display: grid; gap: 0.75rem; align-content: start; overflow: auto; }
+.messages__subheader { display: flex; align-items: center; gap: 10px; border-block-end: 1px solid var(--ui-border); padding-block-end: .75rem; }
 .messages__empty { align-self: center; text-align: center; padding: 1rem; font-size: 0.875rem; cursor: default; user-select: none; }
+.messages__empty h2 { color: var(--ui-ink); font-size: 1.1rem; font-weight: 650; }
+.messages__empty p { max-width: 34ch; margin: 6px auto 0; }
+.messages__empty-icon { display: inline-flex; width: 48px; height: 48px; align-items: center; justify-content: center; margin-bottom: 12px; border-radius: 14px; background: var(--ui-accent-soft); color: var(--ui-accent); }
+.messages__empty-icon svg { width: 26px; height: 26px; }
+.messages__empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
 .messages__history { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: clamp(0.75rem, 1.5vw, 1.1rem); padding: clamp(1rem, 2vw, 1.5rem); }
 .messages__management { overflow: auto; max-height: 48%; padding: 0.75rem 1rem; border-block-end: 1px solid var(--ui-border); }
 .messages__mute-menu { display: grid; gap: 0.45rem; padding: 0.65rem 1rem; border-block-end: 1px solid var(--ui-border); }
 .messages__bubble { align-self: flex-start; max-width: min(86%, 72ch); }
 .messages__bubble--mine { align-self: flex-end; }
+.messages__bubble-meta { align-items: center; }
 .messages__text {
   border: 1px solid var(--ui-border); border-radius: 0.75rem; padding: 0.55rem 0.75rem; margin-top: 0.25rem;
   white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.9rem;
@@ -966,5 +987,13 @@ onUnmounted(() => {
   .messages--open .messages__list, .messages__empty { display: none; }
   .messages__list { border: 0; }
   .messages__back { display: inline-flex; }
+}
+@media (min-width: 768px) { .messages__back { display: none; } }
+@media (max-width: 480px) {
+  .messages__top, .messages__header { padding-inline: .75rem; }
+  .messages__history { padding-inline: .75rem; }
+  .messages__composer { padding-inline: .75rem; }
+  .messages__composer form { align-items: stretch; flex-direction: column; }
+  .messages__composer form .ui-button-primary { width: 100%; }
 }
 </style>

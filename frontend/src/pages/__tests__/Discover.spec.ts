@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   router: { push: vi.fn(), replace: vi.fn() },
 }))
 
+vi.mock('@/components/DiscoverContext.vue', () => ({ default: { template: '<aside />' } }))
 vi.mock('@/api/threads', () => ({ listThreads: mocks.listThreads }))
 vi.mock('@/api/users', () => ({ getUserProfile: mocks.getUserProfile }))
 vi.mock('@/utils/image', () => ({

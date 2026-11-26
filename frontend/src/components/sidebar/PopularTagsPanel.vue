@@ -100,7 +100,8 @@ import { getSingleQueryValue } from '@/utils/router'
 import type { Id, Section, TagStats } from '@/types'
 
 const props = defineProps<{
-  sections: Section[]
+  sections?: Section[]
+  sectionName?: string
 }>()
 
 const route = useRoute()
@@ -126,7 +127,7 @@ const currentTagSectionId = computed<Id | null>(() => {
 
 const currentTagSectionName = computed(() => {
   if (!currentTagSectionId.value) return ''
-  return props.sections.find((section) => String(section.id) === String(currentTagSectionId.value))?.name || ''
+  return props.sectionName || props.sections?.find((section) => String(section.id) === String(currentTagSectionId.value))?.name || ''
 })
 
 const tagPanelTitle = computed(() => currentTagSectionId.value ? '分区热门标签' : '热门标签')

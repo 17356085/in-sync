@@ -407,17 +407,23 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="ui-page mx-auto max-w-3xl px-4 py-8 sm:py-10">
-    <div class="ui-panel space-y-8 p-5 sm:p-6">
-      <header class="space-y-2">
+  <section class="ui-page settings-focused-page security-page">
+    <div class="ui-panel settings-focused-panel">
+      <header class="settings-route-heading">
+        <div>
+          <p class="settings-route-kicker">账户设置</p>
         <h1 class="ui-title">账号安全</h1>
         <p class="ui-description">管理登录会话和安全联系方式。联系方式确认后，现有登录会话会全部失效。</p>
+        </div>
       </header>
 
-      <section aria-labelledby="settings-security-contacts-title" class="space-y-4">
-        <div>
-          <h2 id="settings-security-contacts-title" class="text-base font-semibold">安全联系方式</h2>
-          <p class="ui-muted mt-1 text-sm">先验证当前身份，再确认新的邮箱或手机号。</p>
+      <section aria-labelledby="settings-security-contacts-title" class="settings-route-section">
+        <div class="settings-section-heading">
+          <div>
+            <h2 id="settings-security-contacts-title">安全联系方式</h2>
+            <p>先验证当前身份，再确认新的邮箱或手机号。</p>
+          </div>
+          <span class="settings-sensitive-badge">敏感操作</span>
         </div>
 
         <div v-if="contactsLoading" class="ui-muted text-sm" role="status" aria-live="polite">正在加载联系方式…</div>
@@ -426,59 +432,59 @@ onBeforeUnmount(() => {
           <button type="button" class="ui-button px-3 py-1.5 text-xs" @click="loadContacts">重试</button>
         </div>
         <div v-else-if="contacts" class="space-y-3">
-          <div class="grid gap-3 sm:grid-cols-2">
-            <article class="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
-              <div class="flex items-start justify-between gap-3">
+          <div class="settings-contact-grid">
+            <article class="settings-contact-card">
+              <div class="settings-contact-card-head">
                 <div class="min-w-0">
-                  <h3 class="font-medium">电子邮箱</h3>
-                  <p class="mt-1 break-all text-sm">{{ contacts.email || '未设置' }}</p>
+                  <h3>电子邮箱</h3>
+                  <p>{{ contacts.email || '未设置' }}</p>
                 </div>
-                <span :class="contacts.emailVerified ? 'text-emerald-700 dark:text-emerald-300' : 'ui-muted'" class="shrink-0 text-xs">
+                <span :class="contacts.emailVerified ? 'contact-verified' : 'ui-muted'" class="contact-status">
                   {{ contacts.emailVerified ? '已验证' : '未验证' }}
                 </span>
               </div>
-              <button id="settings-security-email-change" type="button" class="ui-button mt-4 w-full sm:w-auto" :disabled="contactSubmitting" @click="openContactEditor('email')">
+              <button id="settings-security-email-change" type="button" class="ui-button contact-edit-button" :disabled="contactSubmitting" @click="openContactEditor('email')">
                 {{ contacts.email ? '更换邮箱' : '添加邮箱' }}
               </button>
             </article>
 
-            <article class="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
-              <div class="flex items-start justify-between gap-3">
+            <article class="settings-contact-card">
+              <div class="settings-contact-card-head">
                 <div class="min-w-0">
-                  <h3 class="font-medium">手机号</h3>
-                  <p class="mt-1 break-all text-sm">{{ contacts.phone || '未设置' }}</p>
+                  <h3>手机号</h3>
+                  <p>{{ contacts.phone || '未设置' }}</p>
                 </div>
-                <span :class="contacts.phoneVerified ? 'text-emerald-700 dark:text-emerald-300' : 'ui-muted'" class="shrink-0 text-xs">
+                <span :class="contacts.phoneVerified ? 'contact-verified' : 'ui-muted'" class="contact-status">
                   {{ contacts.phoneVerified ? '已验证' : '未验证' }}
                 </span>
               </div>
-              <button id="settings-security-phone-change" type="button" class="ui-button mt-4 w-full sm:w-auto" :disabled="contactSubmitting" @click="openContactEditor('phone')">
+              <button id="settings-security-phone-change" type="button" class="ui-button contact-edit-button" :disabled="contactSubmitting" @click="openContactEditor('phone')">
                 {{ contacts.phone ? '更换手机号' : '添加手机号' }}
               </button>
             </article>
           </div>
-          <div class="flex flex-wrap gap-x-4 gap-y-2">
-            <router-link to="/settings/recovery-email" class="ui-link inline-block text-sm">验证找回邮箱</router-link>
-            <router-link id="settings-security-account-data" to="/settings/data" class="ui-link inline-block text-sm">导出账户数据</router-link>
+          <div class="security-secondary-links">
+            <router-link to="/settings/recovery-email" class="ui-link">验证找回邮箱</router-link>
+            <router-link id="settings-security-account-data" to="/settings/data" class="ui-link">导出账户数据</router-link>
           </div>
 
-          <form v-if="activeChannel" class="rounded-lg border border-[var(--ui-accent)]/40 bg-[var(--ui-subtle)] p-4" @submit.prevent="codeSent ? confirmCode() : requestCode()">
-            <div class="flex items-start justify-between gap-3">
+          <form v-if="activeChannel" class="security-contact-editor" @submit.prevent="codeSent ? confirmCode() : requestCode()">
+            <div class="security-editor-heading">
               <div>
-                <h3 class="font-medium">{{ codeSent ? `确认新的${contactLabel}` : `设置新的${contactLabel}` }}</h3>
-                <p class="ui-muted mt-1 text-sm">{{ codeSent ? contactCodeHint : `验证码会发送到新的${contactLabel}。` }}</p>
+                <h3>{{ codeSent ? `确认新的${contactLabel}` : `设置新的${contactLabel}` }}</h3>
+                <p>{{ codeSent ? contactCodeHint : `验证码会发送到新的${contactLabel}。` }}</p>
               </div>
               <button type="button" class="rounded p-1 text-lg leading-none hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:bg-gray-700" aria-label="关闭" :disabled="contactSubmitting" @click="closeContactEditor">×</button>
             </div>
 
-            <div class="mt-4 space-y-3">
-              <div>
-                <label for="settings-security-contact-value" class="mb-1 block text-sm font-medium">新的{{ contactLabel }}</label>
+            <div class="security-editor-body">
+              <div class="settings-field">
+                <label for="settings-security-contact-value">新的{{ contactLabel }}</label>
                 <input id="settings-security-contact-value" v-model.trim="form.value" :type="activeChannel === 'email' ? 'email' : 'tel'" :inputmode="activeChannel === 'email' ? undefined : 'tel'" :readonly="codeSent" autocomplete="off" required class="ui-field text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]" />
               </div>
               <div v-if="!codeSent" class="space-y-3">
-                <div v-if="verifiedEmail || verifiedPhone">
-                  <label for="settings-security-identity-method" class="mb-1 block text-sm font-medium">身份验证方式</label>
+                <div v-if="verifiedEmail || verifiedPhone" class="settings-field">
+                  <label for="settings-security-identity-method">身份验证方式</label>
                   <select id="settings-security-identity-method" v-model="identityMethod" :disabled="contactSubmitting"
                     class="ui-field text-sm" @change="onIdentityMethodChanged">
                     <option value="password">当前密码</option>
@@ -486,8 +492,8 @@ onBeforeUnmount(() => {
                     <option v-if="verifiedPhone" value="phone">已验证手机号</option>
                   </select>
                 </div>
-                <div v-if="identityMethod === 'password'">
-                  <label for="settings-security-current-password" class="mb-1 block text-sm font-medium">当前密码</label>
+                <div v-if="identityMethod === 'password'" class="settings-field">
+                  <label for="settings-security-current-password">当前密码</label>
                   <input id="settings-security-current-password" v-model="form.currentPassword" type="password" autocomplete="current-password" required class="ui-field text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]" />
                 </div>
                 <template v-else>
@@ -497,15 +503,15 @@ onBeforeUnmount(() => {
                       {{ identityCodeSent ? '重新获取身份验证码' : '获取身份验证码' }}
                     </button>
                   </div>
-                  <div v-if="identityCodeSent">
-                    <label for="settings-security-identity-code" class="mb-1 block text-sm font-medium">身份验证码</label>
+                  <div v-if="identityCodeSent" class="settings-field">
+                    <label for="settings-security-identity-code">身份验证码</label>
                     <input id="settings-security-identity-code" v-model.trim="identityCode" type="text" inputmode="numeric"
                       autocomplete="one-time-code" :maxlength="identityMethod === 'email' ? 8 : 10" required class="ui-field text-sm" />
                   </div>
                 </template>
               </div>
-              <div v-else>
-                <label for="settings-security-contact-code" class="mb-1 block text-sm font-medium">验证码</label>
+              <div v-else class="settings-field">
+                <label for="settings-security-contact-code">验证码</label>
                 <div class="flex items-end gap-2">
                   <input id="settings-security-contact-code" v-model.trim="form.code" type="text" inputmode="numeric" autocomplete="one-time-code" :maxlength="activeChannel === 'email' ? 8 : 10" required class="ui-field min-w-0 flex-1 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]" />
                   <button id="settings-security-contact-resend" type="button" class="ui-button shrink-0 px-3 py-2 text-xs disabled:cursor-not-allowed" :disabled="contactSubmitting || cooldown > 0" @click="openContactEditor(activeChannel, form.value)">
@@ -516,7 +522,7 @@ onBeforeUnmount(() => {
               <p v-if="contactError" role="alert" aria-live="assertive" class="text-sm text-red-600 dark:text-red-400">{{ contactError }}</p>
               <p v-if="codeError" role="alert" aria-live="assertive" class="text-sm text-red-600 dark:text-red-400">{{ codeError }}</p>
               <p v-if="contactMessage" role="status" aria-live="polite" class="text-sm text-emerald-700 dark:text-emerald-300">{{ contactMessage }}</p>
-              <div class="flex flex-wrap justify-end gap-2 pt-1">
+              <div class="settings-form-actions">
                 <button type="button" class="ui-button" :disabled="contactSubmitting" @click="closeContactEditor">取消</button>
                 <button id="settings-security-contact-submit" type="submit" class="ui-button-primary" :disabled="contactSubmitting || (!codeSent && (cooldown > 0 || (identityMethod !== 'password' && !identityCodeSent)))">
                   {{ contactSubmitting ? (codeSent ? '确认中…' : '发送中…') : (codeSent ? '确认更换' : cooldown > 0 ? `${cooldown} 秒后可重试` : '发送新联系方式验证码') }}
@@ -527,10 +533,12 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <section aria-labelledby="settings-security-sessions-title" class="space-y-4 border-t border-gray-200 pt-8 dark:border-gray-700">
-        <div>
-          <h2 id="settings-security-sessions-title" class="text-base font-semibold">登录会话</h2>
-          <p class="ui-muted mt-1 text-sm">按最近登录时间显示此账号的会话历史。</p>
+      <section aria-labelledby="settings-security-sessions-title" class="settings-route-section settings-route-section-separated">
+        <div class="settings-section-heading">
+          <div>
+            <h2 id="settings-security-sessions-title">登录会话</h2>
+            <p>按最近登录时间显示此账号的会话历史。</p>
+          </div>
         </div>
 
         <div v-if="sessionsLoading" class="ui-muted text-sm" role="status" aria-live="polite">正在加载登录会话…</div>
@@ -543,18 +551,18 @@ onBeforeUnmount(() => {
             当前登录会话尚未被安全中心追踪，因此无法从这里撤销。重新登录后，新会话会显示在这里。
           </div>
           <p v-if="sessionMessage" :class="sessionMessageError ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-300'" :role="sessionMessageError ? 'alert' : 'status'" aria-live="polite">{{ sessionMessage }}</p>
-          <div v-if="orderedSessions.length" class="space-y-3">
-            <article v-for="session in orderedSessions" :key="session.id" class="flex flex-col gap-3 rounded-lg border border-gray-200 p-4 sm:flex-row sm:items-start sm:justify-between dark:border-gray-700">
-              <div class="min-w-0 space-y-1 text-sm">
-                <div class="flex flex-wrap items-center gap-2">
-                  <h3 class="font-medium">{{ session.device }}</h3>
-                  <span class="rounded-full bg-gray-100 px-2 py-0.5 text-xs dark:bg-gray-800">{{ statusLabel(session.status) }}</span>
-                  <span v-if="session.current" class="text-xs text-[var(--ui-accent)]">本设备</span>
+          <div v-if="orderedSessions.length" class="security-session-list">
+            <article v-for="session in orderedSessions" :key="session.id" class="security-session-row">
+              <div class="security-session-copy">
+                <div class="security-session-title">
+                  <h3>{{ session.device }}</h3>
+                  <span class="ui-tag">{{ statusLabel(session.status) }}</span>
+                  <span v-if="session.current" class="session-current">本设备</span>
                 </div>
                 <p class="ui-muted"><span class="sr-only">创建时间：</span><time :datetime="session.createdAt">{{ formatTimestamp(session.createdAt) }}</time></p>
                 <p class="ui-muted"><span class="sr-only">失效时间：</span>失效于 <time :datetime="session.expiresAt">{{ formatTimestamp(session.expiresAt) }}</time></p>
               </div>
-              <button v-if="session.status === 'active'" :id="`settings-security-session-revoke-${session.id}`" type="button" class="ui-button shrink-0 self-start text-sm" :disabled="revokingId !== null" @click="revokeSession(session)">
+              <button v-if="session.status === 'active'" :id="`settings-security-session-revoke-${session.id}`" type="button" class="ui-button security-session-action" :disabled="revokingId !== null" @click="revokeSession(session)">
                 {{ revokingId === session.id ? '撤销中…' : (session.current ? '退出此设备' : '撤销会话') }}
               </button>
             </article>
@@ -563,9 +571,63 @@ onBeforeUnmount(() => {
         </template>
       </section>
 
-      <div>
+      <div class="settings-footer-action">
         <router-link to="/settings?tab=account" class="ui-button">返回账户信息</router-link>
       </div>
     </div>
   </section>
 </template>
+
+<style scoped>
+.settings-focused-page { max-width: 1260px; margin-inline: 0 auto; }
+.settings-focused-panel { display: grid; gap: 28px; padding: 24px 28px; }
+.settings-route-heading { display: flex; align-items: flex-start; gap: 16px; }
+.settings-route-kicker { margin-bottom: 7px; color: var(--ui-accent); font-size: .75rem; font-weight: 700; }
+.settings-route-section { display: grid; gap: 16px; }
+.settings-route-section-separated { padding-top: 24px; border-top: 1px solid var(--ui-border); }
+.settings-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.settings-section-heading h2 { color: var(--ui-ink); font-size: 1rem; font-weight: 700; }
+.settings-section-heading p { margin-top: 4px; color: var(--ui-muted); font-size: .8125rem; line-height: 1.55; }
+.settings-sensitive-badge { flex: none; border: 1px solid color-mix(in srgb, #a16207 34%, var(--ui-border)); border-radius: 999px; padding: 4px 8px; color: #854d0e; background: #fefce8; font-size: .7rem; font-weight: 650; }
+.dark .settings-sensitive-badge { color: #fde68a; background: #422006; border-color: #854d0e; }
+.settings-contact-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.settings-contact-card { display: grid; gap: 16px; min-width: 0; padding: 14px; border: 1px solid var(--ui-border); border-radius: 8px; background: color-mix(in srgb, var(--ui-subtle) 32%, var(--ui-surface)); }
+.settings-contact-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.settings-contact-card h3 { color: var(--ui-ink); font-size: .875rem; font-weight: 650; }
+.settings-contact-card p { margin-top: 5px; overflow-wrap: anywhere; color: var(--ui-ink); font-size: .8125rem; }
+.contact-status { flex: none; font-size: .7rem; }
+.contact-verified { color: #047857; font-weight: 650; }
+.dark .contact-verified { color: #6ee7b7; }
+.contact-edit-button { width: max-content; min-height: 36px; padding-inline: 10px; font-size: .75rem; }
+.security-secondary-links { display: flex; flex-wrap: wrap; gap: 16px; font-size: .8125rem; }
+.security-secondary-links .ui-link { color: var(--ui-accent); text-decoration: underline; text-underline-offset: 3px; }
+.security-contact-editor { display: grid; gap: 16px; padding: 16px; border: 1px solid color-mix(in srgb, var(--ui-accent) 45%, var(--ui-border)); border-radius: 8px; background: color-mix(in srgb, var(--ui-subtle) 52%, var(--ui-surface)); }
+.security-editor-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.security-editor-heading h3 { color: var(--ui-ink); font-size: .875rem; font-weight: 700; }
+.security-editor-heading p { margin-top: 4px; color: var(--ui-muted); font-size: .75rem; }
+.security-editor-heading > button { flex: none; padding: 2px 6px; border-radius: 6px; color: var(--ui-muted); font-size: 1.15rem; line-height: 1; }
+.security-editor-heading > button:hover { background: var(--ui-subtle); color: var(--ui-ink); }
+.security-editor-body { display: grid; gap: 12px; }
+.settings-field { display: grid; gap: 6px; }
+.settings-field > label { color: var(--ui-ink); font-size: .8125rem; font-weight: 650; }
+.settings-form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding-top: 2px; }
+.security-session-list { border-top: 1px solid var(--ui-border); }
+.security-session-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--ui-border); }
+.security-session-copy { min-width: 0; display: grid; gap: 4px; font-size: .75rem; line-height: 1.5; }
+.security-session-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.security-session-title h3 { color: var(--ui-ink); font-size: .875rem; font-weight: 650; }
+.session-current { color: var(--ui-accent); font-size: .7rem; font-weight: 650; }
+.security-session-action { flex: none; min-height: 36px; padding-inline: 10px; font-size: .75rem; }
+.settings-footer-action { padding-top: 2px; }
+@media (max-width: 680px) {
+  .settings-focused-panel { padding: 20px 16px; }
+  .settings-section-heading { display: block; }
+  .settings-sensitive-badge { display: inline-flex; margin-top: 10px; }
+  .settings-contact-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 500px) {
+  .security-session-row { flex-direction: column; }
+  .security-session-action { width: 100%; }
+  .settings-form-actions > .ui-button, .settings-form-actions > .ui-button-primary { flex: 1 1 auto; }
+}
+</style>
