@@ -23,12 +23,13 @@ class ChatStorageMigrationTest {
         new ResourceDatabasePopulator(
                 new ClassPathResource("db/migration/mysql/V20261120_1__create_chat.sql"),
                 new ClassPathResource("db/migration/mysql/V20261120_2__add_chat_history_revision.sql"),
-                new ClassPathResource("db/migration/mysql/V20261124_1__chat_message_recall.sql"))
+                new ClassPathResource("db/migration/mysql/V20261124_1__chat_message_recall.sql"),
+                new ClassPathResource("db/migration/mysql/V20261126_7__chat_member_mute.sql"))
                 .execute(sharedDatabase);
         var targetDatabase = database();
         var flyway = Flyway.configure().dataSource(targetDatabase)
                 .locations("classpath:db/chat/mysql").table("chat_flyway_schema_history").load();
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(4);
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(5);
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         var source = new JdbcTemplate(sharedDatabase);
         var target = new JdbcTemplate(targetDatabase);

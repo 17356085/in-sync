@@ -6,6 +6,8 @@ import com.example.demo.chat.dto.ChatModels.GroupMembership;
 import com.example.demo.chat.dto.ChatModels.History;
 import com.example.demo.chat.dto.ChatModels.Member;
 import com.example.demo.chat.dto.ChatModels.Message;
+import com.example.demo.chat.dto.ChatModels.Mute;
+import com.example.demo.chat.dto.ChatModels.MuteRequest;
 import com.example.demo.chat.dto.ChatModels.Person;
 import com.example.demo.chat.dto.ChatModels.Preview;
 import com.example.demo.chat.dto.ChatModels.Quota;
@@ -16,6 +18,7 @@ import com.example.demo.chat.repo.ChatRepository.InboxRow;
 import com.example.demo.chat.repo.ChatRepository.MemberRow;
 import com.example.demo.chat.repo.ChatRepository.Membership;
 import com.example.demo.chat.repo.ChatRepository.MessageRow;
+import com.example.demo.chat.repo.ChatRepository.MuteState;
 import com.example.demo.chat.repo.ChatRepository.Room;
 import com.example.demo.chat.service.ChatDirectory.Decision;
 import com.example.demo.chat.service.ChatDirectory.Purpose;
@@ -77,9 +80,14 @@ public class ChatService {
         var rows = repository.inbox(user, requests, PageRequest.of(Math.max(1, page) - 1, Math.clamp(size, 1, 50)),
                 invitationCutoff(Instant.now()));
         var people = optionalDisplayNames(rows.stream().map(InboxRow::peerId).filter(Objects::nonNull).distinct().toList());
-        return rows.map(row -> new Preview(row.id(), row.peerId(),
-                row.peerId() == null ? row.title() : displayName(people.get(row.peerId())),
-                row.state(), row.ownerId(), row.requesterId(), row.membership(), row.preview(), row.unread(), row.updatedAt()));
+        Instant now = Instant.now();
+        return rows.map(row -> {
+            Mute mute = muteState(row.muteUntilEpochSeconds(), now);
+            return new Preview(row.id(), row.peerId(),
+                    row.peerId() == null ? row.title() : displayName(people.get(row.peerId())),
+                    row.state(), row.ownerId(), row.requesterId(), row.membership(), row.preview(), row.unread(),
+                    row.updatedAt(), mute.muted(), mute.mutedUntil());
+        });
     }
 
     @Transactional(readOnly = true)
@@ -172,6 +180,36 @@ public class ChatService {
         Room room = room(id, true);
         Membership membership = joined(user, room);
         if (seq >= membership.visibleFromSeq() && seq <= room.lastSeq()) repository.read(id, user, seq);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public Mute getMute(long user, long id) {
+        activeRoom(user, id, false);
+        MuteState state = repository.mute(id, user).orElseThrow(ChatService::missing);
+        return muteState(state.muteUntilEpochSeconds(), Instant.now());
+    }
+
+    public Mute setMute(long user, long id, MuteRequest request) {
+        directory.lockAccounts(List.of(user));
+        activeRoom(user, id, true);
+        if (request == null || request.duration() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请选择免打扰时长");
+        }
+        Instant now = Instant.now();
+        Long muteUntil = switch (request.duration()) {
+            case HOUR -> now.plus(1, ChronoUnit.HOURS).getEpochSecond();
+            case EIGHT_HOURS -> now.plus(8, ChronoUnit.HOURS).getEpochSecond();
+            case DAY -> now.plus(1, ChronoUnit.DAYS).getEpochSecond();
+            case FOREVER -> 0L;
+        };
+        repository.setMute(id, user, muteUntil);
+        return muteState(muteUntil, now);
+    }
+
+    public void clearMute(long user, long id) {
+        directory.lockAccounts(List.of(user));
+        activeRoom(user, id, true);
+        repository.setMute(id, user, null);
     }
 
     public void recall(long user, long id, long messageId) {
@@ -279,6 +317,7 @@ public class ChatService {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "请先转让群主，再退出群聊");
             }
             repository.updateState(id, "CLOSED");
+            repository.clearMutes(id);
         }
         repository.leave(id, target);
         realtime.changed(() -> List.of(user, target));
@@ -287,6 +326,7 @@ public class ChatService {
     public void close(long user, long id) {
         ownedGroup(user, id, true);
         repository.updateState(id, "CLOSED");
+        repository.clearMutes(id);
         realtime.changed(() -> repository.members(id, invitationCutoff(Instant.now())).stream()
                 .map(MemberRow::userId).toList());
     }
@@ -330,6 +370,13 @@ public class ChatService {
         return room;
     }
 
+    private Room activeRoom(long user, long id, boolean lock) {
+        Room room = room(id, lock);
+        if (!room.state().equals("ACTIVE")) throw missing();
+        joined(user, room);
+        return room;
+    }
+
     private Room room(long id, boolean lock) {
         return repository.room(id, lock).orElseThrow(ChatService::missing);
     }
@@ -366,6 +413,14 @@ public class ChatService {
 
     private static String displayName(String name) {
         return name == null ? "用户" : name;
+    }
+
+    private static Mute muteState(Long muteUntilEpochSeconds, Instant now) {
+        if (muteUntilEpochSeconds == null || (muteUntilEpochSeconds != 0 &&
+                muteUntilEpochSeconds <= now.getEpochSecond())) {
+            return new Mute(false, null);
+        }
+        return new Mute(true, muteUntilEpochSeconds == 0 ? null : Instant.ofEpochSecond(muteUntilEpochSeconds));
     }
 
     private Decision decision(long user, long peer, Purpose purpose, UUID operationId) {

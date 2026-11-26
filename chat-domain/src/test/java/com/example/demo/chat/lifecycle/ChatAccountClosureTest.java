@@ -28,7 +28,7 @@ class ChatAccountClosureTest {
         jdbc.execute("CREATE TABLE chat_conversations (id BIGINT PRIMARY KEY, direct_low_id BIGINT,"
                 + " direct_high_id BIGINT, owner_id BIGINT, state VARCHAR(12), updated_at TIMESTAMP)");
         jdbc.execute("CREATE TABLE chat_members (conversation_id BIGINT, user_id BIGINT, state VARCHAR(12),"
-                + " invited_at TIMESTAMP, visible_from_seq BIGINT, last_read_seq BIGINT)");
+                + " invited_at TIMESTAMP, visible_from_seq BIGINT, last_read_seq BIGINT, mute_until BIGINT)");
         jdbc.execute("CREATE TABLE chat_messages (conversation_id BIGINT, id BIGINT, body VARCHAR(1000))");
         jdbc.execute("CREATE TABLE chat_preferences (user_id BIGINT PRIMARY KEY, allow_requests BOOLEAN)");
         jdbc.execute("CREATE TABLE chat_daily_usage (user_id BIGINT, quota_date DATE, used_count INT)");
@@ -44,11 +44,11 @@ class ChatAccountClosureTest {
                 + " (3, NULL, NULL, 7, 'ACTIVE', CURRENT_TIMESTAMP),"
                 + " (4, NULL, NULL, 99, 'ACTIVE', CURRENT_TIMESTAMP)");
         jdbc.update("INSERT INTO chat_members VALUES"
-                + " (1, 7, 'JOINED', NULL, 1, 2), (1, 9, 'JOINED', NULL, 1, 1),"
-                + " (2, 7, 'JOINED', NULL, 1, 2), (2, 4, 'JOINED', NULL, 1, 1),"
-                + " (2, 11, 'JOINED', NULL, 1, 1),"
-                + " (3, 7, 'JOINED', NULL, 1, 1),"
-                + " (4, 99, 'JOINED', NULL, 1, 1)");
+                + " (1, 7, 'JOINED', NULL, 1, 2, 0), (1, 9, 'JOINED', NULL, 1, 1, NULL),"
+                + " (2, 7, 'JOINED', NULL, 1, 2, 123), (2, 4, 'JOINED', NULL, 1, 1, NULL),"
+                + " (2, 11, 'JOINED', NULL, 1, 1, NULL),"
+                + " (3, 7, 'JOINED', NULL, 1, 1, 0),"
+                + " (4, 99, 'JOINED', NULL, 1, 1, NULL)");
         jdbc.update("INSERT INTO chat_preferences VALUES (7, TRUE), (99, FALSE)");
         jdbc.update("INSERT INTO chat_daily_usage VALUES (7, CURRENT_DATE, 4), (99, CURRENT_DATE, 2)");
         jdbc.update("INSERT INTO chat_messages VALUES (1, 101, 'direct history'), (2, 102, 'group history'),"
@@ -69,6 +69,8 @@ class ChatAccountClosureTest {
                 .isEqualTo("direct history");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM chat_members WHERE user_id = 7 AND state = 'LEFT'",
                 Integer.class)).isEqualTo(3);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM chat_members WHERE user_id = 7 AND mute_until IS NULL",
+                Integer.class)).isEqualTo(3);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM chat_preferences WHERE user_id = 7", Integer.class))
                 .isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM chat_daily_usage WHERE user_id = 7", Integer.class))
@@ -82,7 +84,7 @@ class ChatAccountClosureTest {
     void retry_is_idempotent_and_does_not_transfer_a_group_again() {
         jdbc.update("INSERT INTO chat_conversations VALUES (5, NULL, NULL, 7, 'ACTIVE', CURRENT_TIMESTAMP)");
         jdbc.update("INSERT INTO chat_members VALUES"
-                + " (5, 7, 'JOINED', NULL, 1, 0), (5, 8, 'JOINED', NULL, 1, 0)");
+                + " (5, 7, 'JOINED', NULL, 1, 0, NULL), (5, 8, 'JOINED', NULL, 1, 0, NULL)");
         jdbc.update("INSERT INTO chat_preferences VALUES (7, TRUE)");
         jdbc.update("INSERT INTO chat_daily_usage VALUES (7, CURRENT_DATE, 1)");
 

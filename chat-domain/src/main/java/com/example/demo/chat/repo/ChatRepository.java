@@ -93,7 +93,7 @@ public class ChatRepository {
                      AND inbox.membership = 'JOINED' AND msg.seq > inbox.last_read_seq AND msg.seq >= inbox.visible_from_seq
                      AND msg.sender_id <> inbox.user_id AND msg.hidden = FALSE AND msg.recalled_at IS NULL) AS unread
                 FROM (SELECT c.*, cm.user_id, cm.state AS membership, cm.visible_from_seq,
-                             cm.last_read_seq, COALESCE(
+                             cm.last_read_seq, cm.mute_until, COALESCE(
                                CASE WHEN cm.state = 'INVITED' THEN cm.invited_at END, c.updated_at
                              ) AS activity
                 """ + " " + source + """
@@ -109,7 +109,7 @@ public class ChatRepository {
             return new InboxRow(rs.getLong("id"), peer, rs.getString("title"),
                     rs.getString("state"), nullableId(rs, "owner_id"), nullableId(rs, "requester_id"),
                     rs.getString("membership"), rs.getString("preview"), rs.getBoolean("unread"),
-                    rs.getTimestamp("activity").toInstant());
+                    rs.getTimestamp("activity").toInstant(), nullableId(rs, "mute_until"));
         }, args);
         return new PageImpl<>(items, page, total == null ? 0 : total);
     }
@@ -158,7 +158,23 @@ public class ChatRepository {
     }
 
     public void leave(long id, long user) {
-        jdbc.update("UPDATE chat_members SET state = 'LEFT' WHERE conversation_id = ? AND user_id = ?", id, user);
+        jdbc.update("UPDATE chat_members SET state = 'LEFT', mute_until = NULL WHERE conversation_id = ? AND user_id = ?",
+                id, user);
+    }
+
+    public Optional<MuteState> mute(long id, long user) {
+        return jdbc.query("""
+                SELECT mute_until FROM chat_members WHERE conversation_id = ? AND user_id = ?
+                """, (rs, row) -> new MuteState(nullableId(rs, "mute_until")), id, user).stream().findFirst();
+    }
+
+    public void setMute(long id, long user, Long muteUntil) {
+        jdbc.update("UPDATE chat_members SET mute_until = ? WHERE conversation_id = ? AND user_id = ?",
+                muteUntil, id, user);
+    }
+
+    public void clearMutes(long id) {
+        jdbc.update("UPDATE chat_members SET mute_until = NULL WHERE conversation_id = ?", id);
     }
 
     public void read(long id, long user, long seq) {
@@ -290,7 +306,10 @@ public class ChatRepository {
     }
 
     public record InboxRow(long id, Long peerId, String title, String state, Long ownerId, Long requesterId,
-                           String membership, String preview, boolean unread, Instant updatedAt) {}
+                           String membership, String preview, boolean unread, Instant updatedAt,
+                           Long muteUntilEpochSeconds) {}
+
+    public record MuteState(Long muteUntilEpochSeconds) {}
 
     public record MemberRow(long userId, String state) {}
 

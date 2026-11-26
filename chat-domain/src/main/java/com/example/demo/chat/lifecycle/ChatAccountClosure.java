@@ -57,6 +57,7 @@ public class ChatAccountClosure {
                         SET state = 'CLOSED', updated_at = CURRENT_TIMESTAMP(6)
                         WHERE id = ? AND state <> 'CLOSED'
                         """, conversationId);
+                jdbc.update("UPDATE chat_members SET mute_until = NULL WHERE conversation_id = ?", conversationId);
             } else {
                 jdbc.update("""
                         UPDATE chat_conversations
@@ -67,8 +68,8 @@ public class ChatAccountClosure {
         }
         jdbc.update("""
                 UPDATE chat_members
-                SET state = 'LEFT', invited_at = NULL, visible_from_seq = 0, last_read_seq = 0
-                WHERE user_id = ? AND state <> 'LEFT'
+                SET state = 'LEFT', invited_at = NULL, visible_from_seq = 0, last_read_seq = 0, mute_until = NULL
+                WHERE user_id = ?
                 """, ownerId);
         jdbc.update("DELETE FROM chat_preferences WHERE user_id = ?", ownerId);
         jdbc.update("DELETE FROM chat_daily_usage WHERE user_id = ?", ownerId);

@@ -43,6 +43,9 @@ const owner = computed(() => group.value?.ownerId === userId.value)
 const invited = computed(() => group.value?.membership === 'INVITED')
 const messages = ref<chat.Message[]>([])
 const now = ref(Date.now())
+const muteState = ref<chat.ConversationMute | null>(null)
+const muteReady = ref(false)
+const muteMenuOpen = ref(false)
 const hasOlder = ref(false)
 const roomLoading = ref(false)
 const loadingOlder = ref(false)
@@ -76,6 +79,29 @@ let realtimeReady = false
 let realtimeDirty = false
 let realtimeTimer: number | undefined
 let retry: chat.Send | null = null
+
+function isMuteActive(value: Pick<chat.ConversationMute, 'muted' | 'mutedUntil'> | null | undefined) {
+  if (!value?.muted) return false
+  if (value.mutedUntil === null) return true
+  const expiry = Date.parse(value.mutedUntil)
+  return Number.isFinite(expiry) && expiry > now.value
+}
+
+const activeJoined = computed(() => {
+  const id = roomId.value
+  if (!id || roomError.value || invited.value) return false
+  if (group.value) return group.value.membership === 'JOINED' && group.value.state === 'ACTIVE'
+  return direct.value?.id === id && direct.value.state === 'ACTIVE'
+})
+const muteActive = computed(() => isMuteActive(muteState.value))
+const canMute = computed(() => activeJoined.value && muteReady.value)
+const muteDescription = computed(() => {
+  if (!muteActive.value || !muteState.value) return ''
+  if (muteState.value.mutedUntil === null) return '已开启免打扰（永久）'
+  const timestamp = Date.parse(muteState.value.mutedUntil)
+  if (!Number.isFinite(timestamp)) return '已开启免打扰'
+  return `已开启免打扰至 ${new Date(timestamp).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`
+})
 
 function sameAccount(token: string) {
   return mounted && !!token && auth.token === token && getStoredAccessToken() === token
@@ -171,6 +197,7 @@ function select(value: Target | null) {
   selection++
   target.value = value
   direct.value = null
+  resetMuteState()
   creating.value = false
   clearHistory()
   roomLoading.value = false
@@ -184,6 +211,12 @@ function select(value: Target | null) {
   actionError.value = ''
   roomError.value = ''
   if (value) void loadRoom()
+}
+
+function resetMuteState() {
+  muteState.value = null
+  muteReady.value = false
+  muteMenuOpen.value = false
 }
 
 function clearHistory() {
@@ -227,6 +260,13 @@ async function loadLatestHistory(id: number, current: () => boolean) {
   if (result.items.length) await jumpToLatest()
 }
 
+async function loadMute(id: number, current: () => boolean) {
+  const result = await chat.getMute(id)
+  if (!current()) return
+  muteState.value = result
+  muteReady.value = true
+}
+
 function sameHistoryVersion(history: chat.History) {
   return historyVersion?.revision === history.revision && historyVersion?.visibleFromSeq === history.visibleFromSeq
 }
@@ -234,6 +274,7 @@ function sameHistoryVersion(history: chat.History) {
 function markRoomUnavailable() {
   const wasUnavailable = roomError.value === '该会话已不可访问'
   clearHistory()
+  resetMuteState()
   managerOpen.value = false
   members.value = []
   roomError.value = '该会话已不可访问'
@@ -250,7 +291,12 @@ async function loadRoom() {
   roomError.value = ''
   try {
     await refreshAccess(active, current)
-    if (current() && roomId.value && !invited.value) await loadLatestHistory(roomId.value, current)
+    if (!current()) return
+    const id = roomId.value
+    if (id && activeJoined.value) {
+      void loadMute(id, current).catch(() => { if (current()) resetMuteState() })
+    } else resetMuteState()
+    if (current() && id && !invited.value) await loadLatestHistory(id, current)
   } catch (error) {
     if (current() && isAxiosError(error) && error.response?.status === 404) {
       markRoomUnavailable()
@@ -463,7 +509,8 @@ function create() {
   if (!title || !invitees.value.length) return
   void act(() => chat.createGroup(title, invitees.value), id => {
     tab.value = 'messages'
-    openPreview({ id, title, peerId: null, ownerId: userId.value, state: 'ACTIVE', membership: 'JOINED', preview: null, unread: false })
+    openPreview({ id, title, peerId: null, ownerId: userId.value, state: 'ACTIVE', membership: 'JOINED', preview: null, unread: false,
+      muted: false, mutedUntil: null })
   })
 }
 
@@ -509,6 +556,39 @@ function closeGroup() {
   if (id && window.confirm('解散后，成员将无法继续访问这个群聊。确认解散？')) {
     void act(() => chat.closeGroup(id), () => select(null))
   }
+}
+
+function applyMuteState(state: chat.ConversationMute) {
+  muteState.value = state
+  muteReady.value = true
+  const id = roomId.value
+  if (id && group.value?.id === id) {
+    group.value.muted = state.muted
+    group.value.mutedUntil = state.mutedUntil
+  }
+  if (id) {
+    previews.value = previews.value.map(item => item.id === id
+      ? { ...item, muted: state.muted, mutedUntil: state.mutedUntil }
+      : item)
+  }
+}
+
+function changeMute(duration: chat.MuteDuration) {
+  const id = roomId.value
+  if (!id || !canMute.value) return
+  void act(() => chat.setMute(id, duration), result => {
+    applyMuteState(result)
+    muteMenuOpen.value = false
+  }, '免打扰设置失败，请重试')
+}
+
+function clearMute() {
+  const id = roomId.value
+  if (!id || !canMute.value || !muteActive.value) return
+  void act(() => chat.unmute(id), () => {
+    applyMuteState({ muted: false, mutedUntil: null })
+    muteMenuOpen.value = false
+  }, '解除免打扰失败，请重试')
 }
 
 function setBlocked(peer: number, blocked: boolean) {
@@ -701,7 +781,11 @@ onUnmounted(() => {
             :aria-pressed="roomId === item.id" @click="openPreview(item)"
           >
             <span class="flex items-center justify-between gap-2"><strong class="truncate">{{ item.title }}</strong>
-              <span v-if="item.unread" class="messages__dot" aria-label="有未读消息"></span></span>
+              <span v-if="isMuteActive(item)" class="messages__muted"
+                :aria-label="item.unread ? '会话已开启免打扰，仍有未读消息' : '会话已开启免打扰'">
+                免打扰<span v-if="item.unread"> · 未读</span>
+              </span>
+              <span v-else-if="item.unread" class="messages__dot" aria-label="有未读消息"></span></span>
             <span class="ui-muted truncate text-xs">{{ item.membership === 'INVITED' ? '群聊邀请' :
               item.state === 'PENDING' ? (tab === 'requests' ? '消息请求' : '等待对方接受') :
               item.preview || (item.peerId ? '私信' : '群聊') }}</span>
@@ -733,11 +817,26 @@ onUnmounted(() => {
       <header class="messages__header">
         <button type="button" class="ui-button messages__back" @click="back">返回</button>
         <h2 class="messages__title min-w-0 flex-1 truncate font-semibold" :title="title">{{ title }}</h2>
+        <button v-if="canMute" type="button" class="ui-button" :disabled="busy"
+          aria-controls="conversation-mute-menu" :aria-expanded="muteMenuOpen" @click="muteMenuOpen = !muteMenuOpen">
+          免打扰
+        </button>
         <button v-if="group && !invited && !roomError" type="button" class="ui-button" :aria-expanded="managerOpen" @click="manage">成员</button>
         <button v-if="direct" type="button" class="ui-button" :disabled="busy" @click="setBlocked(direct.peer.id, !direct.blockedByMe)">
           {{ direct.blockedByMe ? '解除拉黑' : '拉黑' }}
         </button>
       </header>
+
+      <div v-if="muteMenuOpen && canMute" id="conversation-mute-menu" class="messages__mute-menu" role="group" aria-label="会话免打扰设置">
+        <p v-if="muteActive" class="ui-muted text-xs" role="status">{{ muteDescription }}</p>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="ui-button" :disabled="busy" @click="changeMute('HOUR')">1 小时</button>
+          <button type="button" class="ui-button" :disabled="busy" @click="changeMute('EIGHT_HOURS')">8 小时</button>
+          <button type="button" class="ui-button" :disabled="busy" @click="changeMute('DAY')">24 小时</button>
+          <button type="button" class="ui-button" :disabled="busy" @click="changeMute('FOREVER')">永久</button>
+          <button v-if="muteActive" type="button" class="ui-button" :disabled="busy" @click="clearMute">解除免打扰</button>
+        </div>
+      </div>
 
       <div v-if="managerOpen && group" class="messages__management ui-scroll-on-interaction space-y-3">
         <div v-for="member in members" :key="member.user.id" class="flex flex-wrap items-center gap-2 text-sm">
@@ -832,7 +931,7 @@ onUnmounted(() => {
 .messages__main { overflow: hidden; }
 .messages__list { border-inline-end: 1px solid var(--ui-border); }
 .messages__top, .messages__header {
-  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem;
   padding: 0.85rem 1rem; border-block-end: 1px solid var(--ui-border);
   user-select: none;
 }
@@ -846,11 +945,13 @@ onUnmounted(() => {
 .messages__entry { width: 100%; display: grid; gap: 0.2rem; padding: 0.65rem 0.75rem; text-align: start; border-radius: 0.6rem; }
 .messages__entry:hover, .messages__tab:hover { background: var(--ui-subtle); }
 .messages__dot { width: 0.48rem; height: 0.48rem; border-radius: 100%; flex: none; background: var(--ui-accent); }
+.messages__muted { color: var(--ui-muted); flex: none; font-size: 0.7rem; white-space: nowrap; }
 .messages__count { color: var(--ui-accent); margin-inline-start: 0.3rem; font-size: 0.75rem; }
 .messages__content { min-height: 0; padding: 1rem; display: grid; gap: 0.75rem; align-content: start; overflow: auto; }
 .messages__empty { align-self: center; text-align: center; padding: 1rem; font-size: 0.875rem; cursor: default; user-select: none; }
 .messages__history { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: clamp(0.75rem, 1.5vw, 1.1rem); padding: clamp(1rem, 2vw, 1.5rem); }
 .messages__management { overflow: auto; max-height: 48%; padding: 0.75rem 1rem; border-block-end: 1px solid var(--ui-border); }
+.messages__mute-menu { display: grid; gap: 0.45rem; padding: 0.65rem 1rem; border-block-end: 1px solid var(--ui-border); }
 .messages__bubble { align-self: flex-start; max-width: min(86%, 72ch); }
 .messages__bubble--mine { align-self: flex-end; }
 .messages__text {

@@ -16,6 +16,9 @@ vi.mock('@/api/chat', () => ({
   conversationList: vi.fn(),
   direct: vi.fn(),
   history: vi.fn(),
+  getMute: vi.fn().mockResolvedValue({ muted: false, mutedUntil: null }),
+  setMute: vi.fn(),
+  unmute: vi.fn().mockResolvedValue(undefined),
   groupMembership: vi.fn(),
   read: vi.fn().mockResolvedValue(undefined),
   sendDirect: vi.fn(),
@@ -52,8 +55,85 @@ describe('消息中心', () => {
     vi.clearAllMocks()
     session.route.query = {}
     vi.mocked(api.conversationList).mockResolvedValue(page())
+    vi.mocked(api.getMute).mockReset().mockResolvedValue({ muted: false, mutedUntil: null })
+    vi.mocked(api.setMute).mockReset()
+    vi.mocked(api.unmute).mockReset().mockResolvedValue(undefined)
     vi.mocked(api.groupMembership).mockResolvedValue({ state: 'JOINED', ownerId: 42 })
     vi.mocked(api.history).mockReset().mockResolvedValue({ items: [], hasMore: false, visibleFromSeq: 1, revision: 0 })
+  })
+
+  it('keeps muted unread conversations visible without a prominent unread dot', async () => {
+    const muted: Preview = { id: 4, peerId: 42, title: '已静音联系人', state: 'ACTIVE', ownerId: null,
+      membership: 'JOINED', preview: '静音中的消息', unread: true, muted: true,
+      mutedUntil: new Date(Date.now() + 60 * 60 * 1000).toISOString() }
+    const unmuted: Preview = { ...muted, id: 5, title: '未静音联系人', muted: false, mutedUntil: null }
+    vi.mocked(api.conversationList).mockResolvedValue(page([muted, unmuted]))
+    const wrapper = render()
+    try {
+      await flushPromises()
+      const entries = wrapper.findAll('.messages__entry')
+      expect(entries).toHaveLength(2)
+      expect(entries[0]!.find('.messages__muted').text()).toContain('未读')
+      expect(entries[0]!.find('.messages__muted').attributes('aria-label')).toContain('未读')
+      expect(entries[0]!.find('.messages__dot').exists()).toBe(false)
+      expect(entries[1]!.find('.messages__dot').exists()).toBe(true)
+    } finally { wrapper.unmount() }
+  })
+
+  it('persists the server mute state for an active joined group', async () => {
+    const group: Preview = { id: 4, peerId: null, title: '静音群聊', state: 'ACTIVE', ownerId: 42,
+      membership: 'JOINED', preview: null, unread: false, muted: true,
+      mutedUntil: new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString() }
+    vi.mocked(api.conversationList).mockResolvedValue(page([group]))
+    vi.mocked(api.getMute).mockResolvedValue(group)
+    const wrapper = render()
+    try {
+      await flushPromises()
+      await wrapper.get('.messages__entry').trigger('click')
+      await flushPromises()
+      expect(api.getMute).toHaveBeenCalledWith(4)
+      expect(wrapper.findAll('button').some(button => button.text() === '免打扰')).toBe(true)
+      expect(wrapper.find('.messages__history').exists()).toBe(true)
+    } finally { wrapper.unmount() }
+  })
+
+  it('sends duration and delete actions without changing the conversation history', async () => {
+    session.route.query = { peer: '42' }
+    vi.mocked(api.direct).mockResolvedValue({ ...newDirect, id: 4, state: 'ACTIVE' })
+    const mutedUntil = new Date(Date.now() + 60 * 60 * 1000).toISOString()
+    vi.mocked(api.setMute).mockResolvedValue({ muted: true, mutedUntil })
+    const wrapper = render()
+    try {
+      await flushPromises()
+      const muteButton = wrapper.findAll('button').find(button => button.text() === '免打扰')!
+      await muteButton.trigger('click')
+      await wrapper.findAll('.messages__mute-menu button').find(button => button.text() === '1 小时')!.trigger('click')
+      await flushPromises()
+      expect(api.setMute).toHaveBeenCalledWith(4, 'HOUR')
+      expect(wrapper.find('.messages__history').exists()).toBe(true)
+      expect(wrapper.findAll('button').some(button => button.text() === '免打扰')).toBe(true)
+
+      await wrapper.findAll('button').find(button => button.text() === '免打扰')!.trigger('click')
+      await wrapper.findAll('.messages__mute-menu button').find(button => button.text() === '解除免打扰')!.trigger('click')
+      await flushPromises()
+      expect(api.unmute).toHaveBeenCalledWith(4)
+      expect(wrapper.findAll('button').some(button => button.text() === '免打扰')).toBe(true)
+    } finally { wrapper.unmount() }
+  })
+
+  it('keeps an active room usable when mute status is temporarily unavailable', async () => {
+    session.route.query = { peer: '42' }
+    vi.mocked(api.direct).mockResolvedValue({ ...newDirect, id: 4, state: 'ACTIVE' })
+    vi.mocked(api.getMute).mockRejectedValue(new Error('mute endpoint unavailable'))
+    vi.mocked(api.history).mockResolvedValue({ items: [message], hasMore: false, visibleFromSeq: 1, revision: 0 })
+    const wrapper = render()
+    try {
+      await flushPromises()
+      expect(api.history).toHaveBeenCalledWith(4)
+      expect(wrapper.find('textarea').exists()).toBe(true)
+      expect(wrapper.findAll('button').some(button => button.text() === '免打扰')).toBe(false)
+      expect(wrapper.text()).toContain(message.content)
+    } finally { wrapper.unmount() }
   })
 
   it('reuses the send identifier after a lost response', async () => {
@@ -83,7 +163,7 @@ describe('消息中心', () => {
 
   it('opens group history only after an invitation is accepted', async () => {
     const invite: Preview = { id: 4, peerId: null, title: '摄影', state: 'ACTIVE', ownerId: 42,
-      membership: 'INVITED', preview: null, unread: false }
+      membership: 'INVITED', preview: null, unread: false, muted: false, mutedUntil: null }
     vi.mocked(api.conversationList).mockImplementation(async bucket => page(bucket === 'requests' ? [invite] : []))
     vi.mocked(api.groupMembership).mockResolvedValueOnce({ state: 'INVITED', ownerId: 42 })
     const wrapper = render()
@@ -144,7 +224,7 @@ describe('消息中心', () => {
 
   it('replaces cached history after a member rejoins elsewhere', async () => {
     const group: Preview = { id: 4, peerId: null, title: 'Group', state: 'ACTIVE', ownerId: 42,
-      membership: 'JOINED', preview: null, unread: false }
+      membership: 'JOINED', preview: null, unread: false, muted: false, mutedUntil: null }
     vi.mocked(api.conversationList).mockResolvedValue(page([group]))
     const currentMessage = { ...message, id: 12, seq: 4, content: 'After rejoin' }
     vi.mocked(api.history)
@@ -276,7 +356,7 @@ describe('消息中心', () => {
 
   it('removes the accept action when the open group invitation is revoked', async () => {
     const invite: Preview = { id: 4, peerId: null, title: 'Group invitation', state: 'ACTIVE', ownerId: 42,
-      membership: 'INVITED', preview: null, unread: false }
+      membership: 'INVITED', preview: null, unread: false, muted: false, mutedUntil: null }
     vi.mocked(api.conversationList).mockImplementation(async bucket => page(bucket === 'requests' ? [invite] : []))
     const missing = Object.assign(new Error('Not found'), { isAxiosError: true, response: { status: 404 } })
     vi.mocked(api.groupMembership).mockResolvedValueOnce({ state: 'INVITED', ownerId: 42 }).mockRejectedValue(missing)
@@ -306,7 +386,7 @@ describe('消息中心', () => {
 
   it('refreshes both the inbox and the badge once after multiple realtime signals during a fetch', async () => {
     const incoming: Preview = { id: 4, peerId: 42, title: 'New contact', state: 'ACTIVE', ownerId: null,
-      membership: 'JOINED', preview: null, unread: true }
+      membership: 'JOINED', preview: null, unread: true, muted: false, mutedUntil: null }
     const requested: Preview = { ...incoming, id: 5, state: 'PENDING' }
     const releases = new Map<string, (result: ReturnType<typeof page>) => void>()
     const list = vi.mocked(api.conversationList)
@@ -341,7 +421,7 @@ describe('消息中心', () => {
 
   it('does not overwrite a fresh request count with a response held across tab changes', async () => {
     const pending: Preview = { id: 4, peerId: 42, title: 'Pending request', state: 'PENDING', ownerId: null,
-      membership: 'JOINED', preview: null, unread: true }
+      membership: 'JOINED', preview: null, unread: true, muted: false, mutedUntil: null }
     let releaseCount: ((result: ReturnType<typeof page>) => void) | undefined
     vi.mocked(api.conversationList).mockImplementation(bucket => {
       if (bucket === 'messages') return Promise.resolve(page())
@@ -365,7 +445,7 @@ describe('消息中心', () => {
 
   it('refreshes the inbox and request count during a realtime outage', async () => {
     const incoming: Preview = { id: 4, peerId: 42, title: 'New contact', state: 'ACTIVE', ownerId: null,
-      membership: 'JOINED', preview: 'Incoming message', unread: true }
+      membership: 'JOINED', preview: 'Incoming message', unread: true, muted: false, mutedUntil: null }
     let setReady: (ready: boolean) => void = () => { throw new Error('Realtime connector did not start') }
     vi.mocked(connectChatRealtime).mockImplementationOnce((_token, _current, onReady) => {
       setReady = onReady

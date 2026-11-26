@@ -15,7 +15,8 @@ public final class ChatModels {
 
     public record Person(long id, String name) {}
     public record Preview(long id, Long peerId, String title, String state, Long ownerId, Long requesterId,
-                          String membership, String preview, boolean unread, Instant updatedAt) {}
+                          String membership, String preview, boolean unread, Instant updatedAt,
+                          boolean muted, Instant mutedUntil) {}
     public record Detail(Long id, Person peer, String state, boolean mutual, boolean canSend,
                          boolean canDecide, boolean blockedByMe, Quota quota, boolean friend) {}
     public record Quota(int remaining, int limit, Instant resetAt) {}
@@ -29,6 +30,9 @@ public final class ChatModels {
     public record Decide(@NotNull Boolean accept) {}
     public record Preferences(@NotNull Boolean allowRequests) {}
     public record Read(@Positive long seq) {}
+    public record Mute(boolean muted, Instant mutedUntil) {}
+    public record MuteRequest(@NotNull MuteDuration duration) {}
+    public enum MuteDuration { HOUR, EIGHT_HOURS, DAY, FOREVER }
     public record Group(@NotBlank @Size(max = 80) String title,
                         @NotEmpty @Size(max = 49) List<@NotNull @Positive Long> inviteeIds) {}
     public record SelectUser(@Positive long userId) {}

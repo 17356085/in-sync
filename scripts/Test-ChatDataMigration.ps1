@@ -175,7 +175,7 @@ $tableDefinitions = [ordered]@{
         AutoIncrement = $true
     }
     chat_members = [ordered]@{
-        Json = 'JSON_ARRAY(conversation_id,user_id,state,invited_at,visible_from_seq,last_read_seq)'
+        Json = 'JSON_ARRAY(conversation_id,user_id,state,invited_at,visible_from_seq,last_read_seq,mute_until)'
         Order = 'conversation_id,user_id'
         PrimaryColumns = @('conversation_id', 'user_id')
         AutoIncrement = $false
@@ -318,11 +318,14 @@ try {
     $chatMigration1Path = Join-Path $repositoryRoot 'backend/src/main/resources/db/migration/mysql/V20261120_1__create_chat.sql'
     $chatMigration2Path = Join-Path $repositoryRoot 'backend/src/main/resources/db/migration/mysql/V20261120_2__add_chat_history_revision.sql'
     $sourceRecallMigrationPath = Join-Path $repositoryRoot 'backend/src/main/resources/db/migration/mysql/V20261124_1__chat_message_recall.sql'
+    $sourceMuteMigrationPath = Join-Path $repositoryRoot 'backend/src/main/resources/db/migration/mysql/V20261126_7__chat_member_mute.sql'
     $targetStorageMigrationPath = Join-Path $repositoryRoot 'chat-service/src/main/resources/db/chat/mysql/V1__create_chat_storage.sql'
     $targetRecallMigrationPath = Join-Path $repositoryRoot 'chat-service/src/main/resources/db/chat/mysql/V4__chat_message_recall.sql'
+    $targetMuteMigrationPath = Join-Path $repositoryRoot 'chat-service/src/main/resources/db/chat/mysql/V5__chat_member_mute.sql'
     $usersMigrationPath = Join-Path $repositoryRoot 'backend/src/main/resources/db/migration/mysql/V2__create_users.sql'
     $followsMigrationPath = Join-Path $repositoryRoot 'backend/src/main/resources/db/migration/mysql/V20__create_user_follows.sql'
-    foreach ($migrationPath in @($chatMigration1Path, $chatMigration2Path, $sourceRecallMigrationPath, $targetStorageMigrationPath, $targetRecallMigrationPath, $usersMigrationPath, $followsMigrationPath)) {
+    foreach ($migrationPath in @($chatMigration1Path, $chatMigration2Path, $sourceRecallMigrationPath, $sourceMuteMigrationPath,
+            $targetStorageMigrationPath, $targetRecallMigrationPath, $targetMuteMigrationPath, $usersMigrationPath, $followsMigrationPath)) {
         if (-not (Test-Path -LiteralPath $migrationPath -PathType Leaf)) {
             throw 'Required current migration file is missing.'
         }
@@ -330,21 +333,27 @@ try {
     $chatMigration1 = [IO.File]::ReadAllText($chatMigration1Path)
     $chatMigration2 = [IO.File]::ReadAllText($chatMigration2Path)
     $sourceRecallMigration = [IO.File]::ReadAllText($sourceRecallMigrationPath)
+    $sourceMuteMigration = [IO.File]::ReadAllText($sourceMuteMigrationPath)
     $targetStorageMigration = [IO.File]::ReadAllText($targetStorageMigrationPath)
     $targetRecallMigration = [IO.File]::ReadAllText($targetRecallMigrationPath)
+    $targetMuteMigration = [IO.File]::ReadAllText($targetMuteMigrationPath)
     $usersMigration = [IO.File]::ReadAllText($usersMigrationPath)
     $followsMigration = [IO.File]::ReadAllText($followsMigrationPath)
     if ($chatMigration1 -notmatch '(?i)CREATE\s+TABLE\s+chat_conversations' -or
         $chatMigration1 -notmatch '(?i)CREATE\s+TABLE\s+chat_blocks' -or
-        $chatMigration2 -notmatch '(?i)history_revision') {
+        $chatMigration2 -notmatch '(?i)history_revision' -or
+        $sourceMuteMigration -notmatch '(?i)mute_until' -or
+        $targetMuteMigration -notmatch '(?i)mute_until') {
         throw 'Current chat migrations do not contain the expected schema.'
     }
     $summary.MigrationFiles = @(
         [ordered]@{ Name = [IO.Path]::GetFileName($chatMigration1Path); Sha256 = (Get-FileHash -LiteralPath $chatMigration1Path -Algorithm SHA256).Hash.ToLowerInvariant() }
         [ordered]@{ Name = [IO.Path]::GetFileName($chatMigration2Path); Sha256 = (Get-FileHash -LiteralPath $chatMigration2Path -Algorithm SHA256).Hash.ToLowerInvariant() }
         [ordered]@{ Name = [IO.Path]::GetFileName($sourceRecallMigrationPath); Sha256 = (Get-FileHash -LiteralPath $sourceRecallMigrationPath -Algorithm SHA256).Hash.ToLowerInvariant() }
+        [ordered]@{ Name = [IO.Path]::GetFileName($sourceMuteMigrationPath); Sha256 = (Get-FileHash -LiteralPath $sourceMuteMigrationPath -Algorithm SHA256).Hash.ToLowerInvariant() }
         [ordered]@{ Name = [IO.Path]::GetFileName($targetStorageMigrationPath); Sha256 = (Get-FileHash -LiteralPath $targetStorageMigrationPath -Algorithm SHA256).Hash.ToLowerInvariant() }
         [ordered]@{ Name = [IO.Path]::GetFileName($targetRecallMigrationPath); Sha256 = (Get-FileHash -LiteralPath $targetRecallMigrationPath -Algorithm SHA256).Hash.ToLowerInvariant() }
+        [ordered]@{ Name = [IO.Path]::GetFileName($targetMuteMigrationPath); Sha256 = (Get-FileHash -LiteralPath $targetMuteMigrationPath -Algorithm SHA256).Hash.ToLowerInvariant() }
     )
 
     if ($targetStorageMigration -match '(?i)chat_blocks|user_follows' -or
@@ -400,8 +409,10 @@ CREATE DATABASE IF NOT EXISTS $targetDatabase CHARACTER SET utf8mb4 COLLATE utf8
     Invoke-Sql -Account root -Database $sourceDatabase -Sql $chatMigration1 | Out-Null
     Invoke-Sql -Account root -Database $sourceDatabase -Sql $chatMigration2 | Out-Null
     Invoke-Sql -Account root -Database $sourceDatabase -Sql $sourceRecallMigration | Out-Null
+    Invoke-Sql -Account root -Database $sourceDatabase -Sql $sourceMuteMigration | Out-Null
     Invoke-Sql -Account root -Database $targetDatabase -Sql $targetStorageMigration | Out-Null
     Invoke-Sql -Account root -Database $targetDatabase -Sql $targetRecallMigration | Out-Null
+    Invoke-Sql -Account root -Database $targetDatabase -Sql $targetMuteMigration | Out-Null
 
     $targetTables = @(Get-TableNames -Database $targetDatabase)
     $summary.TargetTables = $targetTables
@@ -430,12 +441,12 @@ VALUES
     (700001,100001,100002,100001,100002,'fixture direct','ACTIVE',3,'2026-01-02 00:00:00.000000',0),
     (700002,NULL,NULL,100003,100001,'fixture group','ACTIVE',1,'2026-01-02 00:00:01.000000',0);
 INSERT INTO chat_members
-    (conversation_id,user_id,state,invited_at,visible_from_seq,last_read_seq)
+    (conversation_id,user_id,state,invited_at,visible_from_seq,last_read_seq,mute_until)
 VALUES
-    (700001,100001,'ACTIVE','2026-01-02 00:00:00.000000',1,2),
-    (700001,100002,'ACTIVE','2026-01-02 00:00:00.000000',1,2),
-    (700002,100001,'ACTIVE','2026-01-02 00:00:01.000000',1,1),
-    (700002,100003,'INVITED','2026-01-02 00:00:01.000000',1,0);
+    (700001,100001,'ACTIVE','2026-01-02 00:00:00.000000',1,2,1893456000),
+    (700001,100002,'ACTIVE','2026-01-02 00:00:00.000000',1,2,0),
+    (700002,100001,'ACTIVE','2026-01-02 00:00:01.000000',1,1,NULL),
+    (700002,100003,'INVITED','2026-01-02 00:00:01.000000',1,0,NULL);
 INSERT INTO chat_messages
     (id,conversation_id,seq,sender_id,client_message_id,body,hidden,created_at)
 VALUES
@@ -474,8 +485,8 @@ INSERT INTO $targetDatabase.chat_conversations
 SELECT id,direct_low_id,direct_high_id,requester_id,owner_id,title,state,last_seq,updated_at,history_revision
 FROM $sourceDatabase.chat_conversations ORDER BY id;
 INSERT INTO $targetDatabase.chat_members
-    (conversation_id,user_id,state,invited_at,visible_from_seq,last_read_seq)
-SELECT conversation_id,user_id,state,invited_at,visible_from_seq,last_read_seq
+    (conversation_id,user_id,state,invited_at,visible_from_seq,last_read_seq,mute_until)
+SELECT conversation_id,user_id,state,invited_at,visible_from_seq,last_read_seq,mute_until
 FROM $sourceDatabase.chat_members ORDER BY conversation_id,user_id;
 INSERT INTO $targetDatabase.chat_messages
     (id,conversation_id,seq,sender_id,client_message_id,body,hidden,created_at,recalled_at)
@@ -506,10 +517,10 @@ INSERT INTO chat_conversations
 VALUES
     (700010,100001,100005,100005,100001,'target-only fixture','PENDING',0,'2026-01-03 00:00:00.000000',0);
 INSERT INTO chat_members
-    (conversation_id,user_id,state,invited_at,visible_from_seq,last_read_seq)
+    (conversation_id,user_id,state,invited_at,visible_from_seq,last_read_seq,mute_until)
 VALUES
-    (700010,100001,'ACTIVE','2026-01-03 00:00:00.000000',1,0),
-    (700010,100005,'INVITED','2026-01-03 00:00:00.000000',1,0);
+    (700010,100001,'ACTIVE','2026-01-03 00:00:00.000000',1,0,NULL),
+    (700010,100005,'INVITED','2026-01-03 00:00:00.000000',1,0,NULL);
 INSERT INTO chat_messages
     (id,conversation_id,seq,sender_id,client_message_id,body,hidden,created_at)
 VALUES
@@ -518,10 +529,10 @@ UPDATE chat_conversations
 SET last_seq=4, updated_at='2026-01-03 00:00:01.000000', history_revision=1
 WHERE id=700001;
 UPDATE chat_members
-SET state='LEFT', visible_from_seq=4, last_read_seq=3
+SET state='LEFT', visible_from_seq=4, last_read_seq=3, mute_until=NULL
 WHERE conversation_id=700001 AND user_id=100002;
 UPDATE chat_members
-SET last_read_seq=3
+SET last_read_seq=3, mute_until=0
 WHERE conversation_id=700001 AND user_id=100001;
 UPDATE chat_daily_usage
 SET used_count=used_count+1
@@ -540,6 +551,7 @@ VALUES
     Add-Check -Name 'Target client request replay leaves one message row' -Passed ((Invoke-Sql -Account target -Database $targetDatabase -Sql "SELECT COUNT(*) FROM chat_messages WHERE client_message_id='00000000-0000-4000-8000-000000000010';") -eq '1')
     Add-Check -Name 'Target writes create the new conversation with its supplied ID' -Passed ((Invoke-Sql -Account target -Database $targetDatabase -Sql 'SELECT COUNT(*) FROM chat_conversations WHERE id=700010;') -eq '1')
     Add-Check -Name 'Target writes preserve the member leave state and visible sequence' -Passed ((Invoke-Sql -Account target -Database $targetDatabase -Sql 'SELECT state,visible_from_seq,last_read_seq FROM chat_members WHERE conversation_id=700001 AND user_id=100002;') -eq "LEFT`t4`t3")
+    Add-Check -Name 'Target writes preserve the per-member mute state' -Passed ((Invoke-Sql -Account target -Database $targetDatabase -Sql 'SELECT mute_until FROM chat_members WHERE conversation_id=700001 AND user_id=100001;') -eq '0')
     Add-Check -Name 'Target writes advance the read cursor' -Passed ((Invoke-Sql -Account target -Database $targetDatabase -Sql 'SELECT last_read_seq FROM chat_members WHERE conversation_id=700001 AND user_id=100001;') -eq '3')
     Add-Check -Name 'Target writes increment the Asia/Shanghai daily quota' -Passed ((Invoke-Sql -Account target -Database $targetDatabase -Sql "SELECT used_count FROM chat_daily_usage WHERE user_id=100001 AND quota_date='$quotaDate';") -eq '3')
     Add-Check -Name 'Target writes hide a message and advance history revision' -Passed ((Invoke-Sql -Account target -Database $targetDatabase -Sql 'SELECT hidden FROM chat_messages WHERE id=800002;') -eq '1' -and (Invoke-Sql -Account target -Database $targetDatabase -Sql 'SELECT history_revision FROM chat_conversations WHERE id=700001;') -eq '1')
@@ -563,12 +575,12 @@ ON DUPLICATE KEY UPDATE
     owner_id=VALUES(owner_id), title=VALUES(title), state=VALUES(state), last_seq=VALUES(last_seq),
     updated_at=VALUES(updated_at), history_revision=VALUES(history_revision);
 INSERT INTO $sourceDatabase.chat_members
-    (conversation_id,user_id,state,invited_at,visible_from_seq,last_read_seq)
-SELECT conversation_id,user_id,state,invited_at,visible_from_seq,last_read_seq
+    (conversation_id,user_id,state,invited_at,visible_from_seq,last_read_seq,mute_until)
+SELECT conversation_id,user_id,state,invited_at,visible_from_seq,last_read_seq,mute_until
 FROM $targetDatabase.chat_members
 ON DUPLICATE KEY UPDATE
     state=VALUES(state), invited_at=VALUES(invited_at), visible_from_seq=VALUES(visible_from_seq),
-    last_read_seq=VALUES(last_read_seq);
+    last_read_seq=VALUES(last_read_seq), mute_until=VALUES(mute_until);
 INSERT INTO $sourceDatabase.chat_messages
     (id,conversation_id,seq,sender_id,client_message_id,body,hidden,created_at,recalled_at)
 SELECT id,conversation_id,seq,sender_id,client_message_id,body,hidden,created_at,recalled_at
@@ -600,6 +612,7 @@ ALTER TABLE $sourceDatabase.chat_messages AUTO_INCREMENT=$sourceMessageNext;
     $summary.FinalSnapshots.Target = $targetFinal
     Add-Check -Name 'Reverse reconciliation matches all target rows by count and stable full-row SHA-256' -Passed (Test-SnapshotEqual -Left $sourceFinal -Right $targetFinal)
     Add-Check -Name 'Reverse reconciliation preserves the recalled timestamp' -Passed ((Invoke-Sql -Account source -Database $sourceDatabase -Sql 'SELECT recalled_at IS NOT NULL FROM chat_messages WHERE id=800010;') -eq '1')
+    Add-Check -Name 'Reverse reconciliation preserves the per-member mute state' -Passed ((Invoke-Sql -Account source -Database $sourceDatabase -Sql 'SELECT mute_until FROM chat_members WHERE conversation_id=700001 AND user_id=100001;') -eq '0')
     Add-Check -Name 'Reverse reconciliation preserves primary ID watermarks and auto-increment watermarks' -Passed (Test-PrimaryWatermarksEqual -Left $sourceFinal -Right $targetFinal)
     $finalOrphansSource = Get-OrphanCounts -Database $sourceDatabase
     $finalOrphansTarget = Get-OrphanCounts -Database $targetDatabase

@@ -42,14 +42,14 @@ public class ChatAccountExport {
                 SELECT allow_requests FROM chat_preferences WHERE user_id = ?
                 """, (rs, row) -> rs.getBoolean(1), ownerId).stream().findFirst().orElse(requestDefault);
         List<Membership> memberships = jdbc.query("""
-                SELECT conversation_id, state, invited_at, visible_from_seq, last_read_seq
+                SELECT conversation_id, state, invited_at, visible_from_seq, last_read_seq, mute_until
                 FROM chat_members
                 WHERE user_id = ?
                 ORDER BY conversation_id
                 LIMIT ?
                 """, (rs, row) -> new Membership(rs.getLong("conversation_id"), rs.getString("state"),
                 instant(rs.getTimestamp("invited_at")), rs.getLong("visible_from_seq"),
-                rs.getLong("last_read_seq")), ownerId, PROBE_ROWS);
+                rs.getLong("last_read_seq"), nullableLong(rs, "mute_until")), ownerId, PROBE_ROWS);
         List<SentMessage> sentMessages = jdbc.query("""
                 SELECT msg.conversation_id, msg.id, msg.seq,
                        CASE WHEN msg.hidden OR msg.recalled_at IS NOT NULL THEN NULL ELSE msg.body END AS body,
@@ -80,12 +80,17 @@ public class ChatAccountExport {
         return value == null ? null : value.toInstant();
     }
 
+    private static Long nullableLong(java.sql.ResultSet result, String column) throws java.sql.SQLException {
+        long value = result.getLong(column);
+        return result.wasNull() ? null : value;
+    }
+
     public record Snapshot(boolean allowRequests, List<Membership> memberships,
             List<SentMessage> sentMessages) {}
 
     /** Membership state and cursors owned by the account; no peer identity is included. */
     public record Membership(long conversationId, String state, Instant invitedAt,
-            long visibleFromSeq, long lastReadSeq) {}
+            long visibleFromSeq, long lastReadSeq, Long muteUntil) {}
 
     /** A message authored by the account while its membership was joined. */
     public record SentMessage(long conversationId, long id, long seq, String content,
