@@ -2,6 +2,7 @@ package com.example.demo.user.controller;
 
 import com.example.demo.auth.service.recovery.AccountCredentialProof;
 import com.example.demo.auth.service.recovery.EmailRecoveryService;
+import com.example.demo.auth.service.recovery.SmsRecoveryService;
 import com.example.demo.common.DistributedRateLimiter;
 import com.example.demo.user.service.CoreAccountClosure;
 import jakarta.validation.Valid;
@@ -23,13 +24,15 @@ public class AccountClosureController extends AbstractUserControllerSupport {
     private final CoreAccountClosure closure;
     private final AccountCredentialProof accountProof;
     private final EmailRecoveryService emailRecovery;
+    private final SmsRecoveryService smsRecovery;
     private final DistributedRateLimiter rateLimiter;
 
     public AccountClosureController(CoreAccountClosure closure, AccountCredentialProof accountProof,
-            EmailRecoveryService emailRecovery, DistributedRateLimiter rateLimiter) {
+            EmailRecoveryService emailRecovery, SmsRecoveryService smsRecovery, DistributedRateLimiter rateLimiter) {
         this.closure = closure;
         this.accountProof = accountProof;
         this.emailRecovery = emailRecovery;
+        this.smsRecovery = smsRecovery;
         this.rateLimiter = rateLimiter;
     }
 
@@ -41,6 +44,14 @@ public class AccountClosureController extends AbstractUserControllerSupport {
         return accepted();
     }
 
+    @PostMapping("/phone-code")
+    public ResponseEntity<Void> requestPhoneCode() {
+        Long owner = getUserId();
+        rateLimiter.enforce("account-closure-phone", owner.toString(), 600, 3);
+        smsRecovery.requestClosureVerification(owner);
+        return accepted();
+    }
+
     @PostMapping
     public ResponseEntity<Void> submit(@Valid @RequestBody Confirmation request) {
         Long owner = getUserId();
@@ -49,12 +60,19 @@ public class AccountClosureController extends AbstractUserControllerSupport {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请输入注销账号以确认");
         }
         boolean password = request.currentPassword() != null && !request.currentPassword().isEmpty();
-        boolean code = request.emailCode() != null;
-        if (password == code) {
+        boolean email = request.emailCode() != null;
+        boolean phone = request.phoneCode() != null;
+        if ((password ? 1 : 0) + (email ? 1 : 0) + (phone ? 1 : 0) != 1) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请选择一种身份验证方式");
         }
-        long version = password ? accountProof.verifyCurrentPassword(owner, request.currentPassword())
-                : emailRecovery.verifyClosureCode(owner, request.emailCode());
+        long version;
+        if (password) {
+            version = accountProof.verifyCurrentPassword(owner, request.currentPassword());
+        } else if (email) {
+            version = emailRecovery.verifyClosureCode(owner, request.emailCode());
+        } else {
+            version = smsRecovery.verifyClosureCode(owner, request.phoneCode());
+        }
         closure.close(owner, version);
         return accepted();
     }
@@ -64,5 +82,6 @@ public class AccountClosureController extends AbstractUserControllerSupport {
     }
 
     public record Confirmation(@NotBlank @Size(max = 8) String confirmation, @Size(max = 72) String currentPassword,
-            @Pattern(regexp = "[0-9]{8}") String emailCode) {}
+            @Pattern(regexp = "[0-9]{8}") String emailCode,
+            @Pattern(regexp = "[0-9]{4,10}") String phoneCode) {}
 }

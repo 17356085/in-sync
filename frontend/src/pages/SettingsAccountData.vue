@@ -1,19 +1,21 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import {
   getChatAccountExport,
   getNotificationsAccountExport,
-  getVerifiedAccountEmail,
-  requestAccountExportEmailCode,
+  getVerifiedAccountContacts,
+  requestAccountExportCode,
   submitAccountExport,
+  type AccountCodeChannel,
+  type AccountExportProof,
 } from '@/api/accountData'
 import SettingsAccountClosure from '@/pages/settings/SettingsAccountClosure.vue'
 import { useAuthStore, type AuthOperationContext } from '@/stores/auth'
 import type { ApiError } from '@/types'
 import { getStoredAccessToken, hasRealToken } from '@/utils/authStorage'
 
-type ProofMethod = 'password' | 'email'
+type ProofMethod = 'password' | AccountCodeChannel
 type ExportStage = 'identity' | 'services'
 
 interface AuthBoundOperation {
@@ -25,11 +27,14 @@ interface AuthBoundOperation {
 const authStore = useAuthStore()
 const method = ref<ProofMethod>('password')
 const currentPassword = ref('')
-const emailCode = ref('')
+const verificationCode = ref('')
 const verifiedEmail = ref<string | null>(null)
-const emailLoading = ref(true)
-const emailLoadError = ref('')
-const emailCodeSent = ref(false)
+const verifiedPhone = ref<string | null>(null)
+const destination = computed(() => method.value === 'email' ? verifiedEmail.value : verifiedPhone.value)
+const codeLabel = computed(() => method.value === 'email' ? '邮箱验证码' : '短信验证码')
+const contactsLoading = ref(true)
+const contactsLoadError = ref('')
+const codeSent = ref(false)
 const cooldown = ref(0)
 const submitting = ref(false)
 const error = ref('')
@@ -193,43 +198,43 @@ function triggerDownload(content: string, operation: AuthBoundOperation): boolea
   }
 }
 
-async function loadVerifiedEmail(): Promise<void> {
+async function loadVerifiedContacts(): Promise<void> {
   const operation = beginOperation()
   if (!operation) {
-    emailLoading.value = false
-    emailLoadError.value = '登录状态已变化，请刷新页面后重试'
+    contactsLoading.value = false
+    contactsLoadError.value = '登录状态已变化，请刷新页面后重试'
     return
   }
 
-  emailLoading.value = true
-  emailLoadError.value = ''
+  contactsLoading.value = true
+  contactsLoadError.value = ''
   try {
-    const email = await getVerifiedAccountEmail(operation.token)
+    const { email, phone } = await getVerifiedAccountContacts(operation.token)
     if (!isCurrent(operation)) return
     verifiedEmail.value = email
-    if (!email && method.value === 'email') method.value = 'password'
+    verifiedPhone.value = phone ? `尾号 ${phone.slice(-4)} 的手机号` : null
+    if (method.value !== 'password' && !destination.value) method.value = 'password'
   } catch (loadError: unknown) {
     if (!isCurrent(operation)) return
-    emailLoadError.value = apiMessage(loadError) || '已验证邮箱状态加载失败，请重试'
+    contactsLoadError.value = apiMessage(loadError) || '已验证联系方式加载失败，请重试'
   } finally {
-    if (isCurrent(operation)) emailLoading.value = false
+    if (isCurrent(operation)) contactsLoading.value = false
   }
 }
 
 function onMethodChanged(): void {
   error.value = ''
   setFeedback('')
-  if (method.value === 'password') {
-    emailCode.value = ''
-    emailCodeSent.value = false
-    clearCooldown()
-  } else {
-    currentPassword.value = ''
-  }
+  verificationCode.value = ''
+  codeSent.value = false
+  currentPassword.value = ''
+  clearCooldown()
 }
 
-async function requestEmailCode(): Promise<void> {
-  if (submitting.value || emailLoading.value || cooldown.value > 0 || !verifiedEmail.value) return
+async function requestCode(): Promise<void> {
+  const channel = method.value
+  const recipient = destination.value
+  if (channel === 'password' || submitting.value || contactsLoading.value || cooldown.value > 0 || !recipient) return
 
   error.value = ''
   setFeedback('')
@@ -241,19 +246,19 @@ async function requestEmailCode(): Promise<void> {
 
   submitting.value = true
   try {
-    await requestAccountExportEmailCode(operation.token)
+    await requestAccountExportCode(operation.token, channel)
     if (!isCurrent(operation)) return
-    emailCodeSent.value = true
-    emailCode.value = ''
-    setFeedback(`验证码已发送至 ${verifiedEmail.value}，请在有效期内完成导出。`)
+    codeSent.value = true
+    verificationCode.value = ''
+    setFeedback(`验证码已发送至 ${recipient}，请在有效期内完成导出。`)
     startCooldown()
   } catch (requestError: unknown) {
     if (!isCurrent(operation)) return
     const status = statusOf(requestError)
     const fallback = status === 400
-      ? '当前没有可用的已验证邮箱，请先验证找回邮箱。'
+      ? '当前联系方式不可用于验证，请选择其他方式。'
       : status === 503
-        ? '邮箱验证服务暂不可用，请稍后再试。'
+        ? '验证码服务暂不可用，请稍后再试。'
         : '验证码发送失败，请稍后再试。'
     error.value = apiMessage(requestError) || fallback
   } finally {
@@ -266,7 +271,7 @@ async function submitExport(): Promise<void> {
 
   error.value = ''
   setFeedback('')
-  let proof: { currentPassword: string } | { emailCode: string }
+  let proof: AccountExportProof
   if (method.value === 'password') {
     if (!currentPassword.value) {
       error.value = '请输入当前密码'
@@ -274,20 +279,21 @@ async function submitExport(): Promise<void> {
     }
     proof = { currentPassword: currentPassword.value }
   } else {
-    if (!verifiedEmail.value) {
-      error.value = '当前没有可用的已验证邮箱，请先验证找回邮箱。'
+    if (!destination.value) {
+      error.value = '当前联系方式不可用于验证，请选择其他方式。'
       return
     }
-    if (!emailCodeSent.value) {
-      error.value = '请先发送邮箱验证码'
+    if (!codeSent.value) {
+      error.value = `请先发送${codeLabel.value}`
       return
     }
-    const code = emailCode.value.trim()
-    if (!/^\d{8}$/.test(code)) {
-      error.value = '请输入 8 位数字验证码'
+    const code = verificationCode.value.trim()
+    const email = method.value === 'email'
+    if (!(email ? /^\d{8}$/ : /^\d{4,10}$/).test(code)) {
+      error.value = email ? '请输入 8 位数字验证码' : '请输入短信中的数字验证码'
       return
     }
-    proof = { emailCode: code }
+    proof = email ? { emailCode: code } : { phoneCode: code }
   }
 
   const operation = beginOperation()
@@ -302,7 +308,7 @@ async function submitExport(): Promise<void> {
     const coreRequest = submitAccountExport(operation.token, proof)
     // Never keep a password or one-time code in reactive state after submit.
     currentPassword.value = ''
-    emailCode.value = ''
+    verificationCode.value = ''
     const core = await coreRequest
     if (!isCurrent(operation)) return
 
@@ -318,7 +324,7 @@ async function submitExport(): Promise<void> {
     if (!triggerDownload(content, operation)) return
     if (!isCurrent(operation)) return
 
-    emailCodeSent.value = false
+    codeSent.value = false
     clearCooldown()
     setFeedback('账户数据已开始下载。')
   } catch (exportError: unknown) {
@@ -326,7 +332,7 @@ async function submitExport(): Promise<void> {
     setFeedback(exportErrorMessage(exportError, stage), true)
   } finally {
     currentPassword.value = ''
-    emailCode.value = ''
+    verificationCode.value = ''
     if (isCurrent(operation)) submitting.value = false
   }
 }
@@ -342,15 +348,16 @@ function resetForAuthChange(): void {
   clearCooldown()
   method.value = 'password'
   currentPassword.value = ''
-  emailCode.value = ''
+  verificationCode.value = ''
   verifiedEmail.value = null
-  emailCodeSent.value = false
-  emailLoading.value = true
-  emailLoadError.value = ''
+  verifiedPhone.value = null
+  codeSent.value = false
+  contactsLoading.value = true
+  contactsLoadError.value = ''
   error.value = ''
   submitting.value = false
   setFeedback('')
-  if (!disposed) void loadVerifiedEmail()
+  if (!disposed) void loadVerifiedContacts()
 }
 
 function onBeforeUnload(): void {
@@ -359,7 +366,7 @@ function onBeforeUnload(): void {
 
 onMounted(() => {
   window.addEventListener('beforeunload', onBeforeUnload)
-  void loadVerifiedEmail()
+  void loadVerifiedContacts()
 })
 
 watch(() => String(authStore.token || ''), (nextToken, previousToken) => {
@@ -414,19 +421,26 @@ onBeforeUnmount(() => {
           </label>
 
           <label class="flex items-start gap-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700" :class="!verifiedEmail ? 'opacity-70' : ''">
-            <input v-model="method" type="radio" value="email" :disabled="emailLoading || !verifiedEmail" class="mt-1" @change="onMethodChanged" />
+            <input v-model="method" type="radio" value="email" :disabled="contactsLoading || !verifiedEmail" class="mt-1" @change="onMethodChanged" />
             <span>
               <span class="block text-sm font-medium">已验证邮箱</span>
-              <span v-if="emailLoading" class="ui-muted block text-xs">正在检查可用邮箱…</span>
+              <span v-if="contactsLoading" class="ui-muted block text-xs">正在检查可用邮箱…</span>
               <span v-else-if="verifiedEmail" class="ui-muted block break-all text-xs">验证码将发送至 {{ verifiedEmail }}</span>
               <span v-else class="ui-muted block text-xs">当前没有可用的已验证邮箱，请先验证找回邮箱。</span>
             </span>
           </label>
+          <label v-if="verifiedPhone" class="flex items-start gap-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+            <input v-model="method" type="radio" value="phone" :disabled="contactsLoading" class="mt-1" @change="onMethodChanged" />
+            <span>
+              <span class="block text-sm font-medium">已验证手机号</span>
+              <span class="ui-muted block text-xs">{{ verifiedPhone }}</span>
+            </span>
+          </label>
         </fieldset>
 
-        <div v-if="emailLoadError" class="ui-error flex flex-wrap items-center justify-between gap-3 text-sm" role="alert">
-          <span>{{ emailLoadError }}</span>
-          <button type="button" class="ui-button px-3 py-1.5 text-xs" :disabled="submitting" @click="loadVerifiedEmail">重试</button>
+        <div v-if="contactsLoadError" class="ui-error flex flex-wrap items-center justify-between gap-3 text-sm" role="alert">
+          <span>{{ contactsLoadError }}</span>
+          <button type="button" class="ui-button px-3 py-1.5 text-xs" :disabled="submitting" @click="loadVerifiedContacts">重试</button>
         </div>
 
         <form class="space-y-4" @submit.prevent="submitExport">
@@ -443,21 +457,20 @@ onBeforeUnmount(() => {
 
           <template v-else>
             <div class="flex flex-wrap items-center justify-between gap-3">
-              <p class="ui-muted text-sm">验证码会发送到当前已验证邮箱。</p>
-              <button id="settings-account-data-request-code" type="button" class="ui-button" :disabled="submitting || emailLoading || !verifiedEmail || cooldown > 0" @click="requestEmailCode">
-                {{ cooldown > 0 ? `${cooldown} 秒后可重试` : (emailCodeSent ? '重新发送验证码' : '发送验证码') }}
+              <button id="settings-account-data-request-code" type="button" class="ui-button" :disabled="submitting || contactsLoading || !destination || cooldown > 0" @click="requestCode">
+                {{ cooldown > 0 ? `${cooldown} 秒后可重试` : (codeSent ? '重新发送验证码' : '发送验证码') }}
               </button>
             </div>
-            <div v-if="emailCodeSent">
-              <label for="settings-account-data-email-code" class="mb-1 block text-sm font-medium">邮箱验证码</label>
+            <div v-if="codeSent">
+              <label :for="`settings-account-data-${method}-code`" class="mb-1 block text-sm font-medium">{{ codeLabel }}</label>
               <input
-                id="settings-account-data-email-code"
-                v-model.trim="emailCode"
+                :id="`settings-account-data-${method}-code`"
+                v-model.trim="verificationCode"
                 type="text"
                 inputmode="numeric"
                 autocomplete="one-time-code"
-                maxlength="8"
-                pattern="[0-9]{8}"
+                :maxlength="method === 'email' ? 8 : 10"
+                :pattern="method === 'email' ? '[0-9]{8}' : '[0-9]{4,10}'"
                 class="ui-field text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]"
               />
             </div>
@@ -468,14 +481,14 @@ onBeforeUnmount(() => {
 
           <div class="flex flex-wrap justify-end gap-2 pt-1">
             <router-link to="/settings/security" class="ui-button">返回账号安全</router-link>
-            <button id="settings-account-data-submit" type="submit" class="ui-button-primary" :disabled="submitting || (method === 'email' && !emailCodeSent)">
+            <button id="settings-account-data-submit" type="submit" class="ui-button-primary" :disabled="submitting || (method !== 'password' && !codeSent)">
               {{ submitting ? '验证并导出中…' : '验证并下载' }}
             </button>
           </div>
         </form>
       </section>
 
-      <SettingsAccountClosure :verified-email="verifiedEmail" :email-loading="emailLoading" />
+      <SettingsAccountClosure :verified-email="verifiedEmail" :verified-phone="verifiedPhone" :contacts-loading="contactsLoading" />
     </div>
   </section>
 </template>

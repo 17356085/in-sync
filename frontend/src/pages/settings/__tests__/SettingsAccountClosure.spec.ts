@@ -11,7 +11,7 @@ const auth = vi.hoisted(() => ({
 }))
 
 const apiMocks = vi.hoisted(() => ({
-  requestAccountClosureEmailCode: vi.fn(),
+  requestAccountClosureCode: vi.fn(),
   submitAccountClosure: vi.fn(),
 }))
 
@@ -30,7 +30,7 @@ import SettingsAccountClosure from '../SettingsAccountClosure.vue'
 
 let router: Router
 
-async function mountClosure() {
+async function mountClosure(verifiedPhone: string | null = null) {
   router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -41,7 +41,7 @@ async function mountClosure() {
   await router.push('/settings/data')
   await router.isReady()
   const wrapper = mount(SettingsAccountClosure, {
-    props: { verifiedEmail: 'verified@example.com', emailLoading: false },
+    props: { verifiedEmail: 'verified@example.com', verifiedPhone, contactsLoading: false },
     global: { plugins: [router] },
   })
   await flushPromises()
@@ -55,12 +55,30 @@ describe('account closure', () => {
     auth.captureAuthOperationContext.mockClear()
     auth.isAuthOperationContextCurrent.mockClear()
     auth.logout.mockReset()
-    apiMocks.requestAccountClosureEmailCode.mockReset().mockResolvedValue(undefined)
+    apiMocks.requestAccountClosureCode.mockReset().mockResolvedValue(undefined)
     apiMocks.submitAccountClosure.mockReset().mockResolvedValue(undefined)
   })
 
   afterEach(() => {
     vi.restoreAllMocks()
+  })
+
+  it('requests and submits a closure-specific SMS proof for the verified phone', async () => {
+    const wrapper = await mountClosure('尾号 1234 的手机号')
+    await wrapper.get('input[value="phone"]').setValue(true)
+    await wrapper.get('#settings-account-closure-confirmation').setValue('注销账号')
+    await wrapper.get('#settings-account-closure-request-code').trigger('click')
+    await flushPromises()
+    expect(apiMocks.requestAccountClosureCode).toHaveBeenCalledWith('token-a', 'phone')
+    await wrapper.get('#settings-account-closure-phone-code').setValue('123456')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(apiMocks.submitAccountClosure).toHaveBeenCalledWith('token-a', {
+      confirmation: '注销账号',
+      phoneCode: '123456',
+    })
+    expect(auth.logout).toHaveBeenCalledWith({ localOnly: true })
+    wrapper.unmount()
   })
 
   it('does not request closure until the exact confirmation text is entered', async () => {
@@ -105,7 +123,7 @@ describe('account closure', () => {
     await wrapper.get('#settings-account-closure-request-code').trigger('click')
     await flushPromises()
 
-    expect(apiMocks.requestAccountClosureEmailCode).toHaveBeenCalledWith('token-a')
+    expect(apiMocks.requestAccountClosureCode).toHaveBeenCalledWith('token-a', 'email')
     await wrapper.get('#settings-account-closure-email-code').setValue('12345678')
     await wrapper.get('form').trigger('submit')
     await flushPromises()

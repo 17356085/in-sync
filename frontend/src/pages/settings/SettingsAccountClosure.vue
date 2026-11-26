@@ -1,14 +1,19 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
-import { requestAccountClosureEmailCode, submitAccountClosure } from '@/api/accountData'
+import {
+  requestAccountClosureCode,
+  submitAccountClosure,
+  type AccountClosureProof,
+  type AccountCodeChannel,
+} from '@/api/accountData'
 import { useAuthStore, type AuthOperationContext } from '@/stores/auth'
 import type { ApiError } from '@/types'
 import { getStoredAccessToken, hasRealToken } from '@/utils/authStorage'
 
 const CLOSURE_CONFIRMATION = '注销账号'
 
-type ProofMethod = 'password' | 'email'
+type ProofMethod = 'password' | AccountCodeChannel
 type ClosureStage = 'code' | 'closure'
 
 interface AuthBoundOperation {
@@ -19,16 +24,19 @@ interface AuthBoundOperation {
 
 const props = defineProps<{
   verifiedEmail: string | null
-  emailLoading: boolean
+  verifiedPhone: string | null
+  contactsLoading: boolean
 }>()
 
 const router = useRouter()
 const authStore = useAuthStore()
 const method = ref<ProofMethod>('password')
+const destination = computed(() => method.value === 'email' ? props.verifiedEmail : props.verifiedPhone)
+const codeLabel = computed(() => method.value === 'email' ? '邮箱验证码' : '短信验证码')
 const confirmation = ref('')
 const currentPassword = ref('')
-const emailCode = ref('')
-const emailCodeSent = ref(false)
+const verificationCode = ref('')
+const codeSent = ref(false)
 const cooldown = ref(0)
 const submitting = ref(false)
 const error = ref('')
@@ -100,18 +108,18 @@ function closureErrorMessage(apiError: unknown, stage: ClosureStage): string {
   if (status === 409 && stage === 'closure') return '请先移交社区管理权限，再注销账号。'
   if (status === 400) {
     return stage === 'code'
-      ? '当前没有可用的已验证邮箱，请先验证找回邮箱。'
+      ? '当前联系方式不可用于验证，请选择其他方式。'
       : '验证信息无效或验证码已过期，请重新验证。'
   }
   if (status === 401 || status === 403) return '登录状态已变化，请刷新页面后重试。'
   if (status === 429) return '请求过于频繁，请稍后再试。'
-  if (status === 503 && stage === 'code') return '邮箱验证服务暂不可用，请稍后再试。'
+  if (status === 503 && stage === 'code') return '验证码服务暂不可用，请稍后再试。'
   return apiMessage(apiError) || (stage === 'code' ? '验证码发送失败，请稍后再试。' : '账号注销失败，请稍后重试。')
 }
 
 function clearSecrets(): void {
   currentPassword.value = ''
-  emailCode.value = ''
+  verificationCode.value = ''
 }
 
 function resetForAuthChange(): void {
@@ -120,7 +128,7 @@ function resetForAuthChange(): void {
   method.value = 'password'
   confirmation.value = ''
   clearSecrets()
-  emailCodeSent.value = false
+  codeSent.value = false
   error.value = ''
   setFeedback('')
   submitting.value = false
@@ -130,10 +138,8 @@ function onMethodChanged(): void {
   error.value = ''
   setFeedback('')
   clearSecrets()
-  if (method.value === 'password') {
-    emailCodeSent.value = false
-    clearCooldown()
-  }
+  codeSent.value = false
+  clearCooldown()
 }
 
 function validateConfirmation(): boolean {
@@ -144,8 +150,10 @@ function validateConfirmation(): boolean {
   return true
 }
 
-async function requestEmailCode(): Promise<void> {
-  if (submitting.value || props.emailLoading || cooldown.value > 0 || !props.verifiedEmail) return
+async function requestCode(): Promise<void> {
+  const channel = method.value
+  const recipient = destination.value
+  if (channel === 'password' || submitting.value || props.contactsLoading || cooldown.value > 0 || !recipient) return
   error.value = ''
   setFeedback('')
   if (!validateConfirmation()) return
@@ -158,11 +166,11 @@ async function requestEmailCode(): Promise<void> {
 
   submitting.value = true
   try {
-    await requestAccountClosureEmailCode(operation.token)
+    await requestAccountClosureCode(operation.token, channel)
     if (!isCurrent(operation)) return
-    emailCodeSent.value = true
-    emailCode.value = ''
-    setFeedback(`验证码已发送至 ${props.verifiedEmail}，请在有效期内完成注销。`)
+    codeSent.value = true
+    verificationCode.value = ''
+    setFeedback(`验证码已发送至 ${recipient}，请在有效期内完成注销。`)
     startCooldown()
   } catch (requestError: unknown) {
     if (!isCurrent(operation)) return
@@ -178,8 +186,7 @@ async function submitClosure(): Promise<void> {
   setFeedback('')
   if (!validateConfirmation()) return
 
-  let proof: { confirmation: '注销账号'; currentPassword: string; emailCode?: never }
-    | { confirmation: '注销账号'; emailCode: string; currentPassword?: never }
+  let proof: AccountClosureProof
   if (method.value === 'password') {
     if (!currentPassword.value) {
       error.value = '请输入当前密码'
@@ -187,20 +194,23 @@ async function submitClosure(): Promise<void> {
     }
     proof = { confirmation: CLOSURE_CONFIRMATION, currentPassword: currentPassword.value }
   } else {
-    if (!props.verifiedEmail) {
-      error.value = '当前没有可用的已验证邮箱，请先验证找回邮箱。'
+    if (!destination.value) {
+      error.value = '当前联系方式不可用于验证，请选择其他方式。'
       return
     }
-    if (!emailCodeSent.value) {
-      error.value = '请先发送邮箱验证码'
+    if (!codeSent.value) {
+      error.value = `请先发送${codeLabel.value}`
       return
     }
-    const code = emailCode.value.trim()
-    if (!/^\d{8}$/.test(code)) {
-      error.value = '请输入 8 位数字验证码'
+    const code = verificationCode.value.trim()
+    const email = method.value === 'email'
+    if (!(email ? /^\d{8}$/ : /^\d{4,10}$/).test(code)) {
+      error.value = email ? '请输入 8 位数字验证码' : '请输入短信中的数字验证码'
       return
     }
-    proof = { confirmation: CLOSURE_CONFIRMATION, emailCode: code }
+    proof = email
+      ? { confirmation: CLOSURE_CONFIRMATION, emailCode: code }
+      : { confirmation: CLOSURE_CONFIRMATION, phoneCode: code }
   }
 
   const operation = beginOperation()
@@ -260,10 +270,10 @@ watch(() => String(authStore.token || ''), (nextToken, previousToken) => {
   resetForAuthChange()
 })
 
-watch(() => props.verifiedEmail, (email) => {
-  if (email || method.value !== 'email') return
+watch(destination, (contact) => {
+  if (contact || method.value === 'password') return
   method.value = 'password'
-  emailCodeSent.value = false
+  codeSent.value = false
   clearCooldown()
   clearSecrets()
 })
@@ -301,12 +311,19 @@ onBeforeUnmount(() => {
         </span>
       </label>
       <label class="flex items-start gap-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700" :class="!props.verifiedEmail ? 'opacity-70' : ''">
-        <input v-model="method" type="radio" value="email" :disabled="props.emailLoading || !props.verifiedEmail" class="mt-1" @change="onMethodChanged" />
+        <input v-model="method" type="radio" value="email" :disabled="props.contactsLoading || !props.verifiedEmail" class="mt-1" @change="onMethodChanged" />
         <span>
           <span class="block text-sm font-medium">已验证邮箱</span>
-          <span v-if="props.emailLoading" class="ui-muted block text-xs">正在检查可用邮箱…</span>
+          <span v-if="props.contactsLoading" class="ui-muted block text-xs">正在检查可用邮箱…</span>
           <span v-else-if="props.verifiedEmail" class="ui-muted block break-all text-xs">验证码将发送至 {{ props.verifiedEmail }}</span>
           <span v-else class="ui-muted block text-xs">当前没有可用的已验证邮箱，请先验证找回邮箱。</span>
+        </span>
+      </label>
+      <label v-if="props.verifiedPhone" class="flex items-start gap-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+        <input v-model="method" type="radio" value="phone" :disabled="props.contactsLoading" class="mt-1" @change="onMethodChanged" />
+        <span>
+          <span class="block text-sm font-medium">已验证手机号</span>
+          <span class="ui-muted block text-xs">{{ props.verifiedPhone }}</span>
         </span>
       </label>
     </fieldset>
@@ -337,21 +354,20 @@ onBeforeUnmount(() => {
 
       <template v-else>
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <p class="ui-muted text-sm">验证码会发送到当前已验证邮箱。</p>
-          <button id="settings-account-closure-request-code" type="button" class="ui-button" :disabled="submitting || props.emailLoading || !props.verifiedEmail || cooldown > 0" @click="requestEmailCode">
-            {{ cooldown > 0 ? `${cooldown} 秒后可重试` : (emailCodeSent ? '重新发送验证码' : '发送验证码') }}
+          <button id="settings-account-closure-request-code" type="button" class="ui-button" :disabled="submitting || props.contactsLoading || !destination || cooldown > 0" @click="requestCode">
+            {{ cooldown > 0 ? `${cooldown} 秒后可重试` : (codeSent ? '重新发送验证码' : '发送验证码') }}
           </button>
         </div>
-        <div v-if="emailCodeSent">
-          <label for="settings-account-closure-email-code" class="mb-1 block text-sm font-medium">邮箱验证码</label>
+        <div v-if="codeSent">
+          <label :for="`settings-account-closure-${method}-code`" class="mb-1 block text-sm font-medium">{{ codeLabel }}</label>
           <input
-            id="settings-account-closure-email-code"
-            v-model.trim="emailCode"
+            :id="`settings-account-closure-${method}-code`"
+            v-model.trim="verificationCode"
             type="text"
             inputmode="numeric"
             autocomplete="one-time-code"
-            maxlength="8"
-            pattern="[0-9]{8}"
+            :maxlength="method === 'email' ? 8 : 10"
+            :pattern="method === 'email' ? '[0-9]{8}' : '[0-9]{4,10}'"
             class="ui-field text-sm focus:outline-none focus:ring-2 focus:ring-red-300"
           />
         </div>

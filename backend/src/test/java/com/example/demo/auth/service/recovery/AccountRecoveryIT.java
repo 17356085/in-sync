@@ -71,6 +71,7 @@ class AccountRecoveryIT {
     @Autowired JwtTokenProvider tokens;
     @Autowired JdbcTemplate jdbc;
     @Autowired EmailRecoveryService emailRecovery;
+    @Autowired SmsRecoveryService smsRecovery;
     @Autowired CoreAccountClosure closure;
     @Autowired UserSettingsService userSettings;
     @MockitoBean SmtpRecoveryMailer mailer;
@@ -79,6 +80,12 @@ class AccountRecoveryIT {
     @BeforeEach
     void configureMail() {
         when(mailer.isConfigured()).thenReturn(true);
+        jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS social_friend_requests (
+                    low_id BIGINT, high_id BIGINT, requester_id BIGINT, state VARCHAR(12),
+                    created_at TIMESTAMP, decided_at TIMESTAMP
+                )
+                """);
     }
 
     @Test
@@ -141,9 +148,78 @@ class AccountRecoveryIT {
     }
 
     @Test
+    void a_verified_phone_can_authorize_export_without_email_and_the_proof_is_purpose_scoped() throws Exception {
+        User account = user(false);
+        account.setEmail(null);
+        account.setPhone("13800019011");
+        account.setPhoneVerified(true);
+        User owner = users.saveAndFlush(account);
+        String token = tokens.generateToken(owner.getId(), owner.getUsername());
+        var proposed = new CognitoAuthFlowResponse();
+        proposed.setChallengeName("SMS_OTP");
+        proposed.setSession("export-phone-session");
+        when(otp.initiateUserAuth(owner.getPhone(), "SMS_OTP")).thenReturn(proposed);
+        when(otp.respondToChallenge("SMS_OTP", owner.getPhone(), Map.of("SMS_OTP_CODE", "123456"),
+                proposed.getSession())).thenReturn(authenticated("sms-proof"));
+
+        mvc.perform(post("/api/v1/users/me/data-export/phone-code")
+                        .header("Authorization", bearer(token)))
+                .andExpect(status().isAccepted());
+        assertThat(jdbc.queryForObject("SELECT purpose FROM account_phone_challenges WHERE user_id = ?",
+                String.class, owner.getId())).isEqualTo("EXPORT");
+        User other = user(false);
+        assertThatThrownBy(() -> smsRecovery.verifyExportCode(other.getId(), "123456"))
+                .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> smsRecovery.verifyClosureCode(owner.getId(), "123456"))
+                .isInstanceOf(ResponseStatusException.class);
+
+        mvc.perform(post("/api/v1/users/me/data-export")
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"phoneCode\":\"123456\"}"))
+                .andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM account_phone_challenges WHERE user_id = ?",
+                Integer.class, owner.getId())).isZero();
+        mvc.perform(post("/api/v1/users/me/data-export")
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"phoneCode\":\"123456\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void a_verified_phone_can_confirm_closure_without_email() throws Exception {
+        jdbc.execute("CREATE TABLE IF NOT EXISTS popular_search_terms (account_id BIGINT)");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS account_closure_jobs (user_id BIGINT PRIMARY KEY,"
+                + " requested_at TIMESTAMP NOT NULL, chat_completed_at TIMESTAMP, notification_completed_at TIMESTAMP)");
+        User account = user(false);
+        account.setEmail(null);
+        account.setPhone("13800019012");
+        account.setPhoneVerified(true);
+        User owner = users.saveAndFlush(account);
+        String token = tokens.generateToken(owner.getId(), owner.getUsername());
+        var proposed = new CognitoAuthFlowResponse();
+        proposed.setChallengeName("SMS_OTP");
+        proposed.setSession("closure-phone-session");
+        when(otp.initiateUserAuth(owner.getPhone(), "SMS_OTP")).thenReturn(proposed);
+        when(otp.respondToChallenge("SMS_OTP", owner.getPhone(), Map.of("SMS_OTP_CODE", "123456"),
+                proposed.getSession())).thenReturn(authenticated("sms-proof"));
+
+        mvc.perform(post("/api/v1/users/me/account-closure/phone-code")
+                        .header("Authorization", bearer(token)))
+                .andExpect(status().isAccepted());
+        mvc.perform(post("/api/v1/users/me/account-closure")
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"confirmation\":\"注销账号\",\"phoneCode\":\"123456\"}"))
+                .andExpect(status().isAccepted());
+        assertThat(users.findById(owner.getId()).orElseThrow().isClosed()).isTrue();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM account_phone_challenges WHERE user_id = ?",
+                Integer.class, owner.getId())).isZero();
+    }
+
+    @Test
     void closes_only_the_verified_owner_and_records_pending_owner_service_cleanup() throws Exception {
-        jdbc.execute("CREATE TABLE IF NOT EXISTS social_friend_requests (low_id BIGINT, high_id BIGINT)");
-        jdbc.execute("CREATE TABLE IF NOT EXISTS chat_blocks (blocker_id BIGINT, blocked_id BIGINT)");
         jdbc.execute("CREATE TABLE IF NOT EXISTS popular_search_terms (account_id BIGINT)");
         jdbc.execute("CREATE TABLE IF NOT EXISTS account_closure_jobs (user_id BIGINT PRIMARY KEY,"
                 + " requested_at TIMESTAMP NOT NULL, chat_completed_at TIMESTAMP, notification_completed_at TIMESTAMP)");
@@ -153,6 +229,10 @@ class AccountRecoveryIT {
         String peerToken = tokens.generateToken(peer.getId(), peer.getUsername());
         jdbc.update("INSERT INTO chat_blocks (blocker_id, blocked_id) VALUES (?, ?)", owner.getId(), peer.getId());
         jdbc.update("INSERT INTO popular_search_terms (account_id) VALUES (?), (?)", owner.getId(), peer.getId());
+        jdbc.update("INSERT INTO account_phone_challenges (challenge_key, user_id, purpose, operation_id,"
+                        + " contact_stamp, credential_stamp, provider_session, expires_at, remaining_attempts)"
+                        + " VALUES (?, ?, 'EXPORT', ?, 'contact', 'credential', 'session', 9999999999, 5)",
+                "EXPORT:" + owner.getId(), owner.getId(), UUID.randomUUID().toString());
 
         assertThatThrownBy(() -> closure.close(owner.getId(), owner.getAuthVersion() + 1))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
@@ -184,6 +264,8 @@ class AccountRecoveryIT {
                 Integer.class, owner.getId())).isEqualTo(1);
         assertThat(jdbc.queryForList("SELECT account_id FROM popular_search_terms", Long.class))
                 .containsExactly(peer.getId());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM account_phone_challenges WHERE user_id = ?",
+                Integer.class, owner.getId())).isZero();
         mvc.perform(get("/api/v1/users/" + owner.getId() + "/profile")).andExpect(status().isNotFound());
         mvc.perform(get(VERIFY).header("Authorization", bearer(ownerToken))).andExpect(status().isUnauthorized());
         mvc.perform(get(VERIFY).header("Authorization", bearer(peerToken))).andExpect(status().isOk());
@@ -337,6 +419,14 @@ class AccountRecoveryIT {
     private ResultActions login(String email, String password) throws Exception {
         return mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}"));
+    }
+
+    private static CognitoAuthFlowResponse authenticated(String accessToken) {
+        var response = new CognitoAuthFlowResponse();
+        var result = new CognitoAuthenticationResult();
+        result.setAccessToken(accessToken);
+        response.setAuthenticationResult(result);
+        return response;
     }
 
     private static String bearer(String token) {

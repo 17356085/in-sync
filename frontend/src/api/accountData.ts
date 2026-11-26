@@ -1,12 +1,12 @@
 import api from './client'
 
 export type AccountExportProof =
-  | { currentPassword: string; emailCode?: never }
-  | { emailCode: string; currentPassword?: never }
+  | { currentPassword: string; emailCode?: never; phoneCode?: never }
+  | { emailCode: string; currentPassword?: never; phoneCode?: never }
+  | { phoneCode: string; currentPassword?: never; emailCode?: never }
 
-export type AccountClosureProof =
-  | { confirmation: '注销账号'; currentPassword: string; emailCode?: never }
-  | { confirmation: '注销账号'; emailCode: string; currentPassword?: never }
+export type AccountClosureProof = AccountExportProof & { confirmation: '注销账号' }
+export type AccountCodeChannel = 'email' | 'phone'
 
 const AUTHENTICATION_ERROR = '登录状态已失效，请刷新页面后重试'
 
@@ -41,26 +41,26 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/**
- * Read the email contact without relying on the automatic client credential.
- * The export page needs the verified flag, not only the cached profile email.
- */
-export async function getVerifiedAccountEmail(authToken: string): Promise<string | null> {
+export async function getVerifiedAccountContacts(authToken: string): Promise<{ email: string | null; phone: string | null }> {
   const response = await api.get('/users/me/security/contacts', {
     headers: authHeaders(authToken),
   })
   const data: unknown = response.data
   if (!isRecord(data)
     || typeof data.emailVerified !== 'boolean'
-    || (data.email !== null && typeof data.email !== 'string')) {
+    || typeof data.phoneVerified !== 'boolean'
+    || (data.email !== null && typeof data.email !== 'string')
+    || (data.phone !== null && typeof data.phone !== 'string')) {
     throw new Error('安全联系方式响应格式错误，请稍后重试')
   }
-  if (!data.emailVerified || typeof data.email !== 'string' || !data.email.trim()) return null
-  return data.email.trim()
+  return {
+    email: data.emailVerified && typeof data.email === 'string' ? data.email.trim() || null : null,
+    phone: data.phoneVerified && typeof data.phone === 'string' ? data.phone.trim() || null : null,
+  }
 }
 
-export async function requestAccountExportEmailCode(authToken: string): Promise<void> {
-  const response = await api.post('/users/me/data-export/email-code', undefined, {
+export async function requestAccountExportCode(authToken: string, channel: AccountCodeChannel): Promise<void> {
+  const response = await api.post(`/users/me/data-export/${channel}-code`, undefined, {
     headers: authHeaders(authToken),
   })
   if (response.status !== 202) {
@@ -72,10 +72,7 @@ export async function submitAccountExport(
   authToken: string,
   proof: AccountExportProof,
 ): Promise<string> {
-  const payload = 'currentPassword' in proof
-    ? { currentPassword: proof.currentPassword }
-    : { emailCode: proof.emailCode }
-  const response = await api.post('/users/me/data-export', payload, rawJsonConfig(authToken))
+  const response = await api.post('/users/me/data-export', proof, rawJsonConfig(authToken))
   if (response.status !== 200) {
     throw new Error('账号数据服务导出响应格式错误，请稍后重试')
   }
@@ -98,8 +95,8 @@ export async function getNotificationsAccountExport(authToken: string): Promise<
   return requireRawJson(response.data, '通知服务账户导出')
 }
 
-export async function requestAccountClosureEmailCode(authToken: string): Promise<void> {
-  const response = await api.post('/users/me/account-closure/email-code', undefined, {
+export async function requestAccountClosureCode(authToken: string, channel: AccountCodeChannel): Promise<void> {
+  const response = await api.post(`/users/me/account-closure/${channel}-code`, undefined, {
     headers: authHeaders(authToken),
   })
   if (response.status !== 202) {
@@ -111,10 +108,7 @@ export async function submitAccountClosure(
   authToken: string,
   proof: AccountClosureProof,
 ): Promise<void> {
-  const payload = 'currentPassword' in proof
-    ? { confirmation: '注销账号' as const, currentPassword: proof.currentPassword }
-    : { confirmation: '注销账号' as const, emailCode: proof.emailCode }
-  const response = await api.post('/users/me/account-closure', payload, {
+  const response = await api.post('/users/me/account-closure', proof, {
     headers: authHeaders(authToken),
   })
   if (response.status !== 202) {

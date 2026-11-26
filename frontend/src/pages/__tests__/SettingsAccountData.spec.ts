@@ -10,12 +10,12 @@ const auth = vi.hoisted(() => ({
 }))
 
 const apiMocks = vi.hoisted(() => ({
-  getVerifiedAccountEmail: vi.fn(),
-  requestAccountExportEmailCode: vi.fn(),
+  getVerifiedAccountContacts: vi.fn(),
+  requestAccountExportCode: vi.fn(),
   submitAccountExport: vi.fn(),
   getChatAccountExport: vi.fn(),
   getNotificationsAccountExport: vi.fn(),
-  requestAccountClosureEmailCode: vi.fn(),
+  requestAccountClosureCode: vi.fn(),
   submitAccountClosure: vi.fn(),
 }))
 
@@ -71,12 +71,12 @@ describe('account data export page', () => {
     auth.contextCurrent = true
     auth.captureAuthOperationContext.mockClear()
     auth.isAuthOperationContextCurrent.mockClear()
-    apiMocks.getVerifiedAccountEmail.mockReset().mockResolvedValue('verified@example.com')
-    apiMocks.requestAccountExportEmailCode.mockReset().mockResolvedValue(undefined)
+    apiMocks.getVerifiedAccountContacts.mockReset().mockResolvedValue({ email: 'verified@example.com', phone: null })
+    apiMocks.requestAccountExportCode.mockReset().mockResolvedValue(undefined)
     apiMocks.submitAccountExport.mockReset().mockResolvedValue(coreJson)
     apiMocks.getChatAccountExport.mockReset().mockResolvedValue(chatJson)
     apiMocks.getNotificationsAccountExport.mockReset().mockResolvedValue(notificationsJson)
-    apiMocks.requestAccountClosureEmailCode.mockReset().mockResolvedValue(undefined)
+    apiMocks.requestAccountClosureCode.mockReset().mockResolvedValue(undefined)
     apiMocks.submitAccountClosure.mockReset().mockResolvedValue(undefined)
     objectUrlSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:account-export')
     revokeObjectUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
@@ -85,6 +85,23 @@ describe('account data export page', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+  })
+
+  it('offers SMS to a verified phone-only account and sends only the SMS code on submit', async () => {
+    apiMocks.getVerifiedAccountContacts.mockResolvedValueOnce({ email: null, phone: '13900001234' })
+    const wrapper = await mountPage()
+    expect(wrapper.text()).toContain('尾号 1234 的手机号')
+    expect(wrapper.text()).not.toContain('13900001234')
+    await wrapper.get('input[value="phone"]').setValue(true)
+    await wrapper.get('#settings-account-data-request-code').trigger('click')
+    await flushPromises()
+    expect(apiMocks.requestAccountExportCode).toHaveBeenCalledWith('token-a', 'phone')
+    await wrapper.get('#settings-account-data-phone-code').setValue('123456')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(apiMocks.submitAccountExport).toHaveBeenCalledWith('token-a', { phoneCode: '123456' })
+    expect(anchorClickSpy).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
   })
 
   it('submits one password field, reuses its bearer, and preserves raw IDs in the combined download', async () => {

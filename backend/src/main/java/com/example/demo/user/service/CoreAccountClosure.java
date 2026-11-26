@@ -53,6 +53,7 @@ public class CoreAccountClosure {
         jdbc.update("DELETE FROM user_connected_accounts WHERE user_id = ?", ownerId);
         jdbc.update("DELETE FROM auth_sessions WHERE user_id = ?", ownerId);
         jdbc.update("DELETE FROM account_phone_changes WHERE user_id = ?", ownerId);
+        jdbc.update("DELETE FROM account_phone_challenges WHERE user_id = ?", ownerId);
         jdbc.update("DELETE FROM account_email_challenges WHERE challenge_key IN (?, ?, ?, ?, ?)",
                 "RESET:" + ownerId, "VERIFY:" + ownerId, "REPLACE_EMAIL:" + ownerId,
                 "EXPORT:" + ownerId, "CLOSE:" + ownerId);
