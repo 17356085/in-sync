@@ -57,6 +57,16 @@ public class SmsRecoveryService {
         return verifySensitiveCode(userId, Purpose.CLOSE, code);
     }
 
+    /** Sends an identity proof to the account's already verified phone before a contact rebind. */
+    public void requestContactIdentity(Long userId, String target) {
+        requestSensitiveVerification(userId, contactPurpose(target));
+    }
+
+    /** Consumes the target-scoped identity proof and returns the credential proof it established. */
+    public AccountCredentialProof.CredentialProof verifyContactIdentityCode(Long userId, String target, String code) {
+        return verifySensitiveProof(userId, contactPurpose(target), code);
+    }
+
     private void requestSensitiveVerification(Long userId, Purpose purpose) {
         RequestContext context = transactions.execute(status -> {
             User account = lockUser(userId);
@@ -91,6 +101,10 @@ public class SmsRecoveryService {
     }
 
     private long verifySensitiveCode(Long userId, Purpose purpose, String code) {
+        return verifySensitiveProof(userId, purpose, code).authVersion();
+    }
+
+    private AccountCredentialProof.CredentialProof verifySensitiveProof(Long userId, Purpose purpose, String code) {
         String candidate = trimToEmpty(code);
         if (!candidate.matches("[0-9]{4,10}")) {
             throw invalidCode();
@@ -123,7 +137,7 @@ public class SmsRecoveryService {
             throw providerError;
         }
 
-        Long version = transactions.execute(status -> {
+        AccountCredentialProof.CredentialProof credential = transactions.execute(status -> {
             User account = lockUser(userId);
             AccountPhoneChallenge challenge = challenges.findById(challengeKey(userId, purpose)).orElse(null);
             if (!validFor(challenge, account, purpose)
@@ -131,12 +145,13 @@ public class SmsRecoveryService {
                 return null;
             }
             challenges.delete(challenge);
-            return account.getAuthVersion();
+            return new AccountCredentialProof.CredentialProof(account.getAuthVersion(),
+                    accountProof.credentialStamp(account));
         });
-        if (version == null) {
+        if (credential == null) {
             throw invalidCode();
         }
-        return version;
+        return credential;
     }
 
     private void removeIfExhausted(Long userId, Purpose purpose, String operationId) {
@@ -192,7 +207,15 @@ public class SmsRecoveryService {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, INVALID_CODE);
     }
 
-    private enum Purpose { EXPORT, CLOSE }
+    private static Purpose contactPurpose(String target) {
+        return switch (target == null ? "" : target.trim().toLowerCase(java.util.Locale.ROOT)) {
+            case "email" -> Purpose.CHANGE_EMAIL;
+            case "phone" -> Purpose.CHANGE_PHONE;
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "联系方式目标无效");
+        };
+    }
+
+    private enum Purpose { EXPORT, CLOSE, CHANGE_EMAIL, CHANGE_PHONE }
 
     private record RequestContext(String phone, String credentialStamp) {}
 

@@ -32,20 +32,29 @@ public class PhoneContactService {
     }
 
     public void requestChange(Long userId, String phone, String currentPassword) {
-        User account = accountProof.requirePassword(userId, currentPassword);
-        requireAvailable(userId, phone);
-        String authorizedCredential = accountProof.credentialStamp(account);
+        requestChange(userId, phone, accountProof.verifyCurrentPasswordProof(userId, currentPassword));
+    }
+
+    /** Stages a candidate phone after a password or contact identity proof. */
+    public void requestChange(Long userId, String phone, AccountCredentialProof.CredentialProof verifiedProof) {
+        transactions.executeWithoutResult(status -> {
+            User current = lockUser(userId);
+            if (!matches(current, verifiedProof)) throw outdated();
+            requireAvailable(userId, phone);
+        });
         var provider = verification.startPhoneOwnershipChallenge(phone);
-        String session = provider.getSession();
-        if (session == null || session.isBlank() || session.length() > 2048 || provider.getExpireSeconds() <= 0) {
+        String session = provider == null ? null : provider.getSession();
+        long providerExpiry = provider == null ? 0 : provider.getExpireSeconds();
+        if (session == null || session.isBlank() || session.length() > 2048 || providerExpiry <= 0) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "手机验证码服务暂不可用");
         }
         transactions.executeWithoutResult(status -> {
             User current = lockUser(userId);
-            if (!authorizedCredential.equals(accountProof.credentialStamp(current))) throw outdated();
+            if (!matches(current, verifiedProof)) throw outdated();
+            requireAvailable(userId, phone);
             changes.save(new AccountPhoneChange(userId, UUID.randomUUID().toString(),
-                    accountProof.contactStamp(phone), authorizedCredential, session,
-                    Instant.now().getEpochSecond() + Math.min(provider.getExpireSeconds(), 600), 5));
+                    accountProof.contactStamp(phone), accountProof.credentialStamp(current), session,
+                    Instant.now().getEpochSecond() + Math.min(providerExpiry, 600), 5));
         });
     }
 
@@ -98,6 +107,11 @@ public class PhoneContactService {
         return challenge != null && challenge.expiresAt > Instant.now().getEpochSecond()
                 && challenge.contactStamp.equals(accountProof.contactStamp(phone))
                 && challenge.credentialStamp.equals(accountProof.credentialStamp(account));
+    }
+
+    private boolean matches(User account, AccountCredentialProof.CredentialProof proof) {
+        return account.getAuthVersion() == proof.authVersion()
+                && proof.credentialStamp().equals(accountProof.credentialStamp(account));
     }
 
     private void requireAvailable(Long owner, String phone) {

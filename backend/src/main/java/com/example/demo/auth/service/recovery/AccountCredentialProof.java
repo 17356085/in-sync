@@ -41,6 +41,11 @@ public class AccountCredentialProof {
         return requirePassword(userId, currentPassword).getAuthVersion();
     }
 
+    public CredentialProof verifyCurrentPasswordProof(Long userId, String currentPassword) {
+        User user = requirePassword(userId, currentPassword);
+        return new CredentialProof(user.getAuthVersion(), credentialStamp(user));
+    }
+
     public void requireUnchangedCredentials(Long userId, long version) {
         if (users.findAuthVersionById(userId).filter(current -> current == version).isEmpty()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "账号验证已失效，请重新登录");
@@ -68,4 +73,6 @@ public class AccountCredentialProof {
             throw new IllegalStateException("无法生成恢复凭证", failure);
         }
     }
+
+    public record CredentialProof(long authVersion, String credentialStamp) {}
 }

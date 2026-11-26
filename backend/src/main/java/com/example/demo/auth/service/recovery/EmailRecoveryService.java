@@ -148,22 +148,41 @@ public class EmailRecoveryService {
         return verifySensitiveCode(userId, Purpose.CLOSE, code);
     }
 
+    /** Sends an identity proof to the account's already verified email before a contact rebind. */
+    public void requestContactIdentity(Long userId, String target) {
+        requestSensitiveVerification(userId, contactPurpose(target));
+    }
+
+    /** Consumes the target-scoped identity proof and returns the credential proof it established. */
+    public AccountCredentialProof.CredentialProof verifyContactIdentityCode(Long userId, String target, String code) {
+        return verifySensitiveProof(userId, contactPurpose(target), code);
+    }
+
     private long verifySensitiveCode(Long userId, Purpose purpose, String code) {
-        Long version = transactions.execute(status -> users.findByIdForAccountUpdate(userId)
+        return verifySensitiveProof(userId, purpose, code).authVersion();
+    }
+
+    private AccountCredentialProof.CredentialProof verifySensitiveProof(Long userId, Purpose purpose, String code) {
+        AccountCredentialProof.CredentialProof credential = transactions.execute(status -> users.findByIdForAccountUpdate(userId)
                 .filter(user -> user.isEmailVerified() && consume(user, purpose, code))
-                .map(User::getAuthVersion).orElse(null));
-        if (version == null) throw invalidCode();
-        return version;
+                .map(user -> new AccountCredentialProof.CredentialProof(user.getAuthVersion(),
+                        proof.credentialStamp(user))).orElse(null));
+        if (credential == null) throw invalidCode();
+        return credential;
     }
 
     public void requestEmailChange(Long userId, String candidate, String currentPassword) {
+        requestEmailChange(userId, candidate, proof.verifyCurrentPasswordProof(userId, currentPassword));
+    }
+
+    /** Stages a candidate email after a password or contact identity proof. */
+    public void requestEmailChange(Long userId, String candidate, AccountCredentialProof.CredentialProof verifiedProof) {
         requireMail();
-        User account = proof.requirePassword(userId, currentPassword);
         requireAvailableEmail(userId, candidate);
-        String authorizedCredential = proof.credentialStamp(account);
         submitMail(() -> {
             Delivery delivery = transactions.execute(status -> users.findByIdForAccountUpdate(userId)
-                    .filter(user -> authorizedCredential.equals(proof.credentialStamp(user)))
+                    .filter(user -> user.getAuthVersion() == verifiedProof.authVersion()
+                            && verifiedProof.credentialStamp().equals(proof.credentialStamp(user)))
                     .map(user -> issue(user, Purpose.REPLACE_EMAIL, candidate)).orElse(null));
             deliver(delivery, Purpose.REPLACE_EMAIL);
         });
@@ -265,6 +284,9 @@ public class EmailRecoveryService {
         if (delivery == null) return;
         if (purpose == Purpose.REPLACE_EMAIL) {
             mailer.sendContactChangeCode(delivery.email(), delivery.code());
+        } else if (purpose == Purpose.CHANGE_EMAIL || purpose == Purpose.CHANGE_PHONE) {
+            mailer.sendContactIdentityCode(delivery.email(), delivery.code(),
+                    purpose == Purpose.CHANGE_EMAIL ? "email" : "phone");
         } else if (purpose == Purpose.EXPORT) {
             mailer.sendExportCode(delivery.email(), delivery.code());
         } else if (purpose == Purpose.CLOSE) {
@@ -291,7 +313,15 @@ public class EmailRecoveryService {
         return email == null ? "" : email.toLowerCase(Locale.ROOT);
     }
 
-    private enum Purpose { RESET, VERIFY, REPLACE_EMAIL, EXPORT, CLOSE }
+    private static Purpose contactPurpose(String target) {
+        return switch (target == null ? "" : target.trim().toLowerCase(Locale.ROOT)) {
+            case "email" -> Purpose.CHANGE_EMAIL;
+            case "phone" -> Purpose.CHANGE_PHONE;
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "联系方式目标无效");
+        };
+    }
+
+    private enum Purpose { RESET, VERIFY, REPLACE_EMAIL, CHANGE_EMAIL, CHANGE_PHONE, EXPORT, CLOSE }
 
     private record Delivery(String email, String code) {}
 

@@ -6,8 +6,10 @@ import {
   getSecurityContacts,
   getSecuritySessions,
   requestSecurityContact,
+  requestSecurityContactIdentityCode,
   revokeCurrentSecuritySession,
   revokeSecuritySession,
+  type SecurityContactProof,
 } from '@/api/security'
 import { useAuthStore } from '@/stores/auth'
 import type { ApiError, SecurityContactChannel, SecurityContacts, SecuritySession } from '@/types'
@@ -42,6 +44,9 @@ const codeSent = ref(false)
 const contactSubmitting = ref(false)
 const contactError = ref('')
 const codeError = ref('')
+const identityMethod = ref<'password' | SecurityContactChannel>('password')
+const identityCode = ref('')
+const identityCodeSent = ref(false)
 const cooldown = ref(0)
 const revokingId = ref<string | null>(null)
 const form = reactive<ContactForm>({ value: '', currentPassword: '', code: '' })
@@ -61,6 +66,13 @@ const orderedSessions = computed(() => [...sessions.value].sort((left, right) =>
 
 const contactLabel = computed(() => activeChannel.value === 'phone' ? '手机号' : '邮箱')
 const contactCodeHint = computed(() => activeChannel.value === 'phone' ? '请输入 4-10 位数字验证码' : '请输入 8 位数字验证码')
+const verifiedEmail = computed(() => contacts.value?.emailVerified ? contacts.value.email : null)
+const verifiedPhone = computed(() => contacts.value?.phoneVerified ? contacts.value.phone : null)
+const identityDestination = computed(() => {
+  if (identityMethod.value === 'email') return verifiedEmail.value
+  if (identityMethod.value === 'phone' && verifiedPhone.value) return `尾号 ${verifiedPhone.value.slice(-4)} 的手机号`
+  return null
+})
 
 function errorMessage(error: unknown, fallback: string): string {
   const apiError = error as ApiError | null | undefined
@@ -161,7 +173,8 @@ function openContactEditor(channel: SecurityContactChannel, value = ''): void {
   operationSequence += 1
   activeChannel.value = channel
   form.value = value
-  form.currentPassword = ''
+  identityMethod.value = 'password'
+  clearIdentity()
   form.code = ''
   codeSent.value = false
   contactError.value = ''
@@ -174,11 +187,23 @@ function closeContactEditor(): void {
   operationSequence += 1
   activeChannel.value = null
   form.value = ''
-  form.currentPassword = ''
+  clearIdentity()
   form.code = ''
   codeSent.value = false
   contactError.value = ''
   codeError.value = ''
+}
+
+function clearIdentity(): void {
+  form.currentPassword = ''
+  identityCode.value = ''
+  identityCodeSent.value = false
+}
+
+function onIdentityMethodChanged(): void {
+  clearIdentity()
+  contactError.value = ''
+  contactMessage.value = ''
 }
 
 function validateContactValue(channel: SecurityContactChannel, value: string): boolean {
@@ -198,6 +223,51 @@ function validateContactValue(channel: SecurityContactChannel, value: string): b
   return true
 }
 
+async function requestIdentityCode(): Promise<void> {
+  const target = activeChannel.value
+  const channel = identityMethod.value
+  const destination = identityDestination.value
+  if (!target || channel === 'password' || !destination || codeSent.value || contactSubmitting.value) return
+  contactError.value = ''
+  contactMessage.value = ''
+  const owner = captureAuthOwner()
+  if (!owner) {
+    contactError.value = '登录状态已变化，请刷新页面后重试'
+    return
+  }
+  const sequence = ++operationSequence
+  contactSubmitting.value = true
+  try {
+    await requestSecurityContactIdentityCode(target, channel)
+    if (!isCurrent(sequence) || !ownsAuthSession(owner)) return
+    identityCode.value = ''
+    identityCodeSent.value = true
+    contactMessage.value = `身份验证码已发送至 ${destination}`
+  } catch (error: unknown) {
+    if (isCurrent(sequence) && ownsAuthSession(owner)) contactError.value = errorMessage(error, '身份验证码发送失败，请稍后再试')
+  } finally {
+    if (isCurrent(sequence)) contactSubmitting.value = false
+  }
+}
+
+function contactProof(): SecurityContactProof | null {
+  if (identityMethod.value === 'password') {
+    if (form.currentPassword) return { currentPassword: form.currentPassword }
+    contactError.value = '请输入当前密码'
+    return null
+  }
+  if (!identityDestination.value || !identityCodeSent.value) {
+    contactError.value = '请先获取身份验证码'
+    return null
+  }
+  const email = identityMethod.value === 'email'
+  if (!(email ? /^\d{8}$/ : /^\d{4,10}$/).test(identityCode.value)) {
+    contactError.value = '请输入身份验证码'
+    return null
+  }
+  return email ? { emailCode: identityCode.value } : { phoneCode: identityCode.value }
+}
+
 async function requestCode(): Promise<void> {
   const channel = activeChannel.value
   if (!channel || contactSubmitting.value || cooldown.value > 0) return
@@ -206,10 +276,8 @@ async function requestCode(): Promise<void> {
   contactMessage.value = ''
   const value = normalizeContactValue(channel)
   if (!validateContactValue(channel, value)) return
-  if (!form.currentPassword) {
-    contactError.value = '请输入当前密码'
-    return
-  }
+  const proof = contactProof()
+  if (!proof) return
 
   const owner = captureAuthOwner()
   if (!owner) {
@@ -219,10 +287,13 @@ async function requestCode(): Promise<void> {
   const sequence = ++operationSequence
   contactSubmitting.value = true
   try {
-    await requestSecurityContact(channel, value, form.currentPassword)
+    const requested = requestSecurityContact(channel, value, proof)
+    form.currentPassword = ''
+    identityCode.value = ''
+    await requested
     if (!isCurrent(sequence) || !ownsAuthSession(owner)) return
     form.value = value
-    form.currentPassword = ''
+    clearIdentity()
     form.code = ''
     codeSent.value = true
     startCooldown()
@@ -346,7 +417,7 @@ onBeforeUnmount(() => {
       <section aria-labelledby="settings-security-contacts-title" class="space-y-4">
         <div>
           <h2 id="settings-security-contacts-title" class="text-base font-semibold">安全联系方式</h2>
-          <p class="ui-muted mt-1 text-sm">更换邮箱或手机号需要当前密码，并完成发送到新联系方式的验证码确认。</p>
+          <p class="ui-muted mt-1 text-sm">先验证当前身份，再确认新的邮箱或手机号。</p>
         </div>
 
         <div v-if="contactsLoading" class="ui-muted text-sm" role="status" aria-live="polite">正在加载联系方式…</div>
@@ -405,10 +476,33 @@ onBeforeUnmount(() => {
                 <label for="settings-security-contact-value" class="mb-1 block text-sm font-medium">新的{{ contactLabel }}</label>
                 <input id="settings-security-contact-value" v-model.trim="form.value" :type="activeChannel === 'email' ? 'email' : 'tel'" :inputmode="activeChannel === 'email' ? undefined : 'tel'" :readonly="codeSent" autocomplete="off" required class="ui-field text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]" />
               </div>
-              <div v-if="!codeSent">
-                <label for="settings-security-current-password" class="mb-1 block text-sm font-medium">当前密码</label>
-                <input id="settings-security-current-password" v-model="form.currentPassword" type="password" autocomplete="current-password" required class="ui-field text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]" />
-                <p v-if="codeSent" class="ui-muted mt-1 text-xs">重新发送验证码时需要再次输入当前密码。</p>
+              <div v-if="!codeSent" class="space-y-3">
+                <div v-if="verifiedEmail || verifiedPhone">
+                  <label for="settings-security-identity-method" class="mb-1 block text-sm font-medium">身份验证方式</label>
+                  <select id="settings-security-identity-method" v-model="identityMethod" :disabled="contactSubmitting"
+                    class="ui-field text-sm" @change="onIdentityMethodChanged">
+                    <option value="password">当前密码</option>
+                    <option v-if="verifiedEmail" value="email">已验证邮箱</option>
+                    <option v-if="verifiedPhone" value="phone">已验证手机号</option>
+                  </select>
+                </div>
+                <div v-if="identityMethod === 'password'">
+                  <label for="settings-security-current-password" class="mb-1 block text-sm font-medium">当前密码</label>
+                  <input id="settings-security-current-password" v-model="form.currentPassword" type="password" autocomplete="current-password" required class="ui-field text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]" />
+                </div>
+                <template v-else>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="ui-muted break-all text-sm">{{ identityDestination }}</span>
+                    <button id="settings-security-identity-request" type="button" class="ui-button" :disabled="contactSubmitting || !identityDestination" @click="requestIdentityCode">
+                      {{ identityCodeSent ? '重新获取身份验证码' : '获取身份验证码' }}
+                    </button>
+                  </div>
+                  <div v-if="identityCodeSent">
+                    <label for="settings-security-identity-code" class="mb-1 block text-sm font-medium">身份验证码</label>
+                    <input id="settings-security-identity-code" v-model.trim="identityCode" type="text" inputmode="numeric"
+                      autocomplete="one-time-code" :maxlength="identityMethod === 'email' ? 8 : 10" required class="ui-field text-sm" />
+                  </div>
+                </template>
               </div>
               <div v-else>
                 <label for="settings-security-contact-code" class="mb-1 block text-sm font-medium">验证码</label>
@@ -424,8 +518,8 @@ onBeforeUnmount(() => {
               <p v-if="contactMessage" role="status" aria-live="polite" class="text-sm text-emerald-700 dark:text-emerald-300">{{ contactMessage }}</p>
               <div class="flex flex-wrap justify-end gap-2 pt-1">
                 <button type="button" class="ui-button" :disabled="contactSubmitting" @click="closeContactEditor">取消</button>
-                <button id="settings-security-contact-submit" type="submit" class="ui-button-primary" :disabled="contactSubmitting || (!codeSent && cooldown > 0)">
-                  {{ contactSubmitting ? (codeSent ? '确认中…' : '发送中…') : (codeSent ? '确认更换' : cooldown > 0 ? `${cooldown} 秒后可重试` : '发送验证码') }}
+                <button id="settings-security-contact-submit" type="submit" class="ui-button-primary" :disabled="contactSubmitting || (!codeSent && (cooldown > 0 || (identityMethod !== 'password' && !identityCodeSent)))">
+                  {{ contactSubmitting ? (codeSent ? '确认中…' : '发送中…') : (codeSent ? '确认更换' : cooldown > 0 ? `${cooldown} 秒后可重试` : '发送新联系方式验证码') }}
                 </button>
               </div>
             </div>

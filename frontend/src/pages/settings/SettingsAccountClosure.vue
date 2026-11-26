@@ -304,14 +304,14 @@ onBeforeUnmount(() => {
     <fieldset :disabled="submitting" class="space-y-3">
       <legend class="text-sm font-medium">验证方式</legend>
       <label class="flex items-start gap-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
-        <input v-model="method" type="radio" value="password" class="mt-1" @change="onMethodChanged" />
+        <input v-model="method" type="radio" name="account-closure-proof" value="password" class="mt-1" @change="onMethodChanged" />
         <span>
           <span class="block text-sm font-medium">当前密码</span>
           <span class="ui-muted block text-xs">使用当前密码确认注销。</span>
         </span>
       </label>
       <label class="flex items-start gap-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700" :class="!props.verifiedEmail ? 'opacity-70' : ''">
-        <input v-model="method" type="radio" value="email" :disabled="props.contactsLoading || !props.verifiedEmail" class="mt-1" @change="onMethodChanged" />
+        <input v-model="method" type="radio" name="account-closure-proof" value="email" :disabled="props.contactsLoading || !props.verifiedEmail" class="mt-1" @change="onMethodChanged" />
         <span>
           <span class="block text-sm font-medium">已验证邮箱</span>
           <span v-if="props.contactsLoading" class="ui-muted block text-xs">正在检查可用邮箱…</span>
@@ -320,7 +320,7 @@ onBeforeUnmount(() => {
         </span>
       </label>
       <label v-if="props.verifiedPhone" class="flex items-start gap-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
-        <input v-model="method" type="radio" value="phone" :disabled="props.contactsLoading" class="mt-1" @change="onMethodChanged" />
+        <input v-model="method" type="radio" name="account-closure-proof" value="phone" :disabled="props.contactsLoading" class="mt-1" @change="onMethodChanged" />
         <span>
           <span class="block text-sm font-medium">已验证手机号</span>
           <span class="ui-muted block text-xs">{{ props.verifiedPhone }}</span>

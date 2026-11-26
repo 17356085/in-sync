@@ -356,6 +356,85 @@ class AccountRecoveryIT {
     }
 
     @Test
+    void phone_only_account_can_use_old_sms_to_set_and_verify_new_email() throws Exception {
+        User account = user(false);
+        account.setEmail(null);
+        account.setPhone("13800019013");
+        account.setPhoneVerified(true);
+        User owner = users.saveAndFlush(account);
+        String token = tokens.generateToken(owner.getId(), owner.getUsername());
+        var identity = new CognitoAuthFlowResponse();
+        identity.setChallengeName("SMS_OTP");
+        identity.setSession("identity-phone-session");
+        when(otp.initiateUserAuth(owner.getPhone(), "SMS_OTP")).thenReturn(identity);
+        when(otp.respondToChallenge("SMS_OTP", owner.getPhone(), Map.of("SMS_OTP_CODE", "12345678"),
+                identity.getSession())).thenReturn(authenticated("identity-proof"));
+
+        mvc.perform(post(CONTACTS + "/email/identity-code").header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"channel\":\"phone\"}"))
+                .andExpect(status().isAccepted());
+        assertThat(jdbc.queryForObject("SELECT purpose FROM account_phone_challenges WHERE user_id = ?",
+                String.class, owner.getId())).isEqualTo("CHANGE_EMAIL");
+
+        String candidate = UUID.randomUUID() + "@example.test";
+        requestContactProof("email", token, candidate, "\"phoneCode\":\"12345678\"")
+                .andExpect(status().isAccepted());
+        String candidateCode = emailChangeCode(candidate);
+        confirmContact("email", token, candidate, "12345678").andExpect(status().isBadRequest());
+        confirmContact("email", token, candidate, candidateCode).andExpect(status().isNoContent());
+
+        User replaced = users.findById(owner.getId()).orElseThrow();
+        assertThat(replaced.getEmail()).isEqualTo(candidate);
+        assertThat(replaced.isEmailVerified()).isTrue();
+        assertThat(replaced.getPhone()).isEqualTo(owner.getPhone());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM account_phone_challenges WHERE user_id = ?",
+                Integer.class, owner.getId())).isZero();
+    }
+
+    @Test
+    void verified_email_can_use_old_email_to_set_and_verify_new_phone() throws Exception {
+        User account = user(true);
+        User owner = users.saveAndFlush(account);
+        String token = tokens.generateToken(owner.getId(), owner.getUsername());
+        String identityCode = requestIdentityCode("phone", "email", token, owner.getEmail());
+        String candidate = "13800019014";
+        var proposed = new CognitoAuthFlowResponse();
+        proposed.setChallengeName("SMS_OTP");
+        proposed.setSession("replacement-phone-session");
+        when(otp.initiateUserAuth(candidate, "SMS_OTP")).thenReturn(proposed);
+        when(otp.respondToChallenge("SMS_OTP", candidate, Map.of("SMS_OTP_CODE", "123456"),
+                proposed.getSession())).thenReturn(authenticated("replacement-proof"));
+
+        requestContactProof("phone", token, candidate, "\"emailCode\":\"" + identityCode + "\"")
+                .andExpect(status().isAccepted());
+        confirmContact("phone", token, candidate, "123456").andExpect(status().isNoContent());
+
+        User replaced = users.findById(owner.getId()).orElseThrow();
+        assertThat(replaced.getPhone()).isEqualTo(candidate);
+        assertThat(replaced.isPhoneVerified()).isTrue();
+        assertThat(replaced.getEmail()).isEqualTo(owner.getEmail());
+    }
+
+    @Test
+    void identity_proof_is_target_scoped_and_cannot_replace_the_next_candidate_code() throws Exception {
+        User account = user(true);
+        User owner = users.saveAndFlush(account);
+        String token = tokens.generateToken(owner.getId(), owner.getUsername());
+        String identityCode = requestIdentityCode("email", "email", token, owner.getEmail());
+
+        requestContactProof("phone", token, "13800019015", "\"emailCode\":\"" + identityCode + "\"")
+                .andExpect(status().isBadRequest());
+        assertThat(users.findById(owner.getId()).orElseThrow().getPhone()).isNull();
+
+        String candidate = UUID.randomUUID() + "@example.test";
+        requestContactProof("email", token, candidate, "\"emailCode\":\"" + identityCode + "\"")
+                .andExpect(status().isAccepted());
+        String candidateCode = emailChangeCode(candidate);
+        confirmContact("email", token, candidate, identityCode).andExpect(status().isBadRequest());
+        confirmContact("email", token, candidate, candidateCode).andExpect(status().isNoContent());
+    }
+
+    @Test
     void only_one_concurrent_confirmation_can_change_credentials() throws Exception {
         User account = user(true);
         requestReset(account.getEmail()).andExpect(status().isAccepted());
@@ -394,10 +473,27 @@ class AccountRecoveryIT {
         return code.getValue();
     }
 
+    private String requestIdentityCode(String target, String channel, String token, String email) throws Exception {
+        mvc.perform(post(CONTACTS + "/" + target + "/identity-code")
+                        .header("Authorization", bearer(token)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"channel\":\"" + channel + "\"}"))
+                .andExpect(status().isAccepted());
+        var code = ArgumentCaptor.forClass(String.class);
+        verify(mailer, timeout(4000)).sendContactIdentityCode(eq(email), code.capture(), eq(target));
+        assertThat(code.getValue()).matches("[0-9]{8}");
+        return code.getValue();
+    }
+
     private ResultActions requestContact(String type, String token, String candidate) throws Exception {
         return mvc.perform(post(CONTACTS + "/" + type + "/request").header("Authorization", bearer(token))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"value\":\"" + candidate + "\",\"currentPassword\":\"" + OLD_PASSWORD + "\"}"));
+    }
+
+    private ResultActions requestContactProof(String type, String token, String candidate, String proof) throws Exception {
+        return mvc.perform(post(CONTACTS + "/" + type + "/request").header("Authorization", bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"value\":\"" + candidate + "\"," + proof + "}"));
     }
 
     private ResultActions confirmContact(String type, String token, String candidate, String code) throws Exception {

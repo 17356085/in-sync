@@ -100,14 +100,29 @@ export async function getSecurityContacts(): Promise<SecurityContacts> {
   return parseContacts(data)
 }
 
+export type SecurityContactProof =
+  | { currentPassword: string; emailCode?: never; phoneCode?: never }
+  | { emailCode: string; currentPassword?: never; phoneCode?: never }
+  | { phoneCode: string; currentPassword?: never; emailCode?: never }
+
+export async function requestSecurityContactIdentityCode(
+  target: SecurityContactChannel,
+  channel: SecurityContactChannel,
+): Promise<void> {
+  const response = await api.post(`/users/me/security/contacts/${target}/identity-code`, { channel })
+  if (response.status !== 202) {
+    throw new Error('身份验证码请求响应格式错误')
+  }
+}
+
 export async function requestSecurityContact(
   channel: SecurityContactChannel,
   value: string,
-  currentPassword: string,
+  proof: SecurityContactProof,
 ): Promise<void> {
   const response = await api.post(`/users/me/security/contacts/${channel}/request`, {
     value: value.trim(),
-    currentPassword,
+    ...proof,
   })
   if (response.status !== 202) {
     throw new Error('联系方式验证码请求响应格式错误')

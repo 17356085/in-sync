@@ -32,6 +32,10 @@ class SmtpRecoveryMailer {
         send(email, code, "绑定新邮箱");
     }
 
+    void sendContactIdentityCode(String email, String code, String target) {
+        send(email, code, "验证更换" + ("phone".equals(target) ? "手机号" : "邮箱"));
+    }
+
     void sendExportCode(String email, String code) {
         send(email, code, "导出个人数据");
     }
