@@ -1,6 +1,7 @@
 package com.example.demo.search.service;
 
 import com.example.demo.search.port.ContentSearchIndex;
+import com.example.demo.social.service.ContactPolicy;
 import com.example.demo.threads.dto.ThreadDto;
 import com.example.demo.threads.maintenance.service.ContentWriteGateService;
 import com.example.demo.threads.service.ThreadSearchProjectionService;
@@ -24,15 +25,26 @@ public class ThreadSearchService {
     private final ContentWriteGateService control;
     private final ObjectProvider<ContentSearchIndex> indexProvider;
     private final MeterRegistry metrics;
+    private final ContactPolicy contacts;
 
     public ThreadSearchService(ThreadService threads, ThreadSearchProjectionService projections,
                                ContentWriteGateService control, ObjectProvider<ContentSearchIndex> indexProvider,
-                               MeterRegistry metrics) {
+                               MeterRegistry metrics, ContactPolicy contacts) {
         this.threads = threads;
         this.projections = projections;
         this.control = control;
         this.indexProvider = indexProvider;
         this.metrics = metrics;
+        this.contacts = contacts;
+    }
+
+    public Page<ThreadDto> listForViewer(long viewerId, String q, String tag, Long sectionId, int page, int size) {
+        // The content index does not own block relationships. When a viewer has
+        // exclusions, the database applies them to both page rows and totals.
+        if (contacts.hasBlockRelationship(viewerId)) {
+            return threads.listForViewer(viewerId, q, tag, sectionId, page, size);
+        }
+        return list(q, tag, sectionId, page, size);
     }
 
     public Page<ThreadDto> list(String q, String tag, Long sectionId, int page, int size) {

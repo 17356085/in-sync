@@ -89,11 +89,18 @@ public class UserService {
     }
 
     public Page<UserSummaryDto> list(String q, int page, int size, String fields) {
+        return listForViewer(null, q, page, size, fields);
+    }
+
+    public Page<UserSummaryDto> listForViewer(Long viewerId, String q, int page, int size, String fields) {
         PageRequest pr = PageRequest.of(Math.max(page, 1) - 1, Math.min(Math.max(size, 1), 20));
         String keyword = (q == null || q.isBlank()) ? null : q.trim();
         Set<String> selectedFields = resolvePublicSearchFields(fields);
-        Page<User> p = userRepository.searchPublic(keyword, selectedFields.contains("username"),
-                selectedFields.contains("nickname"), pr);
+        boolean includeUsername = selectedFields.contains("username");
+        boolean includeNickname = selectedFields.contains("nickname");
+        Page<User> p = viewerId == null
+                ? userRepository.searchPublic(keyword, includeUsername, includeNickname, pr)
+                : userRepository.searchPublic(keyword, includeUsername, includeNickname, viewerId, pr);
         List<Long> userIds = p.getContent().stream()
                 .map(User::getId)
                 .filter(Objects::nonNull)

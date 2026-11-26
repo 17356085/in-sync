@@ -41,6 +41,13 @@ public class SocialRepository {
                 """, Long.class, user, user);
     }
 
+    public boolean hasBlockRelationship(long user) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM chat_blocks WHERE blocker_id = ?)
+                    OR EXISTS (SELECT 1 FROM chat_blocks WHERE blocked_id = ?)
+                """, Boolean.class, user, user));
+    }
+
     public List<Long> blockList(long user) {
         return jdbc.queryForList("""
                 SELECT blocked_id FROM chat_blocks

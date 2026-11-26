@@ -18,7 +18,7 @@ class HomeOverviewServiceTest {
     @Test
     void composes_existing_payloads_and_scopes_authorization_to_personal_calls() {
         RecordingClient client = new RecordingClient();
-        client.success(HomeOverviewResource.THREADS, payload("threads"));
+        client.success(HomeOverviewResource.VIEWER_THREADS, payload("threads"));
         client.success(HomeOverviewResource.SECTIONS, payload("sections"));
         client.success(HomeOverviewResource.PROFILE, payload("profile"));
         client.success(HomeOverviewResource.FOLLOWING, payload("following"));
@@ -34,7 +34,7 @@ class HomeOverviewServiceTest {
         assertThat(response.unreadNotifications()).isEqualTo(7L);
         assertThat(response.unavailable()).isEmpty();
         assertThat(client.calls()).containsExactlyInAnyOrder(
-                new Call(HomeOverviewResource.THREADS, null),
+                new Call(HomeOverviewResource.VIEWER_THREADS, "Bearer user-a"),
                 new Call(HomeOverviewResource.SECTIONS, null),
                 new Call(HomeOverviewResource.PROFILE, "Bearer user-a"),
                 new Call(HomeOverviewResource.FOLLOWING, "Bearer user-a"),
@@ -62,7 +62,7 @@ class HomeOverviewServiceTest {
     @Test
     void propagates_authoritative_profile_unauthorized_without_personal_data() {
         RecordingClient client = new RecordingClient();
-        client.success(HomeOverviewResource.THREADS, payload("threads"));
+        client.success(HomeOverviewResource.VIEWER_THREADS, payload("threads"));
         client.success(HomeOverviewResource.SECTIONS, payload("sections"));
         client.response(HomeOverviewResource.PROFILE, new HomeOverviewUpstreamResponse(401, null));
         client.success(HomeOverviewResource.FOLLOWING, payload("following"));
@@ -78,7 +78,7 @@ class HomeOverviewServiceTest {
     @Test
     void keeps_successful_fields_when_transient_calls_fail() {
         RecordingClient client = new RecordingClient();
-        client.success(HomeOverviewResource.THREADS, payload("threads"));
+        client.success(HomeOverviewResource.VIEWER_THREADS, payload("threads"));
         client.response(HomeOverviewResource.SECTIONS, new HomeOverviewUpstreamResponse(503, null));
         client.success(HomeOverviewResource.PROFILE, payload("profile"));
         client.response(HomeOverviewResource.FOLLOWING, HomeOverviewUpstreamResponse.failure());
@@ -121,7 +121,9 @@ class HomeOverviewServiceTest {
         service.compose("Bearer user-a").block();
         service.compose("Bearer user-b").block();
 
-        assertThat(client.count(HomeOverviewResource.THREADS)).isEqualTo(1);
+        assertThat(client.count(HomeOverviewResource.THREADS)).isZero();
+        assertThat(client.authorizationValues(HomeOverviewResource.VIEWER_THREADS))
+                .containsExactlyInAnyOrder("Bearer user-a", "Bearer user-b");
         assertThat(client.count(HomeOverviewResource.SECTIONS)).isEqualTo(1);
         assertThat(client.count(HomeOverviewResource.PROFILE)).isEqualTo(2);
         assertThat(client.count(HomeOverviewResource.FOLLOWING)).isEqualTo(2);

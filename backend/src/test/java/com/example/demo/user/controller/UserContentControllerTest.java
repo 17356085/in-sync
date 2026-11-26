@@ -22,6 +22,7 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -73,13 +74,15 @@ class UserContentControllerTest {
 
     @Test
     void listThreadsByUser_should_report_page_number_from_page_metadata() throws Exception {
-        when(threadService.listByAuthor(eq(7L), eq(null), eq(null), eq("updatedAt"), eq(0), eq(20)))
+        when(threadService.listByAuthorForViewer(eq(7L), eq(42L), eq(null), eq(null), eq("updatedAt"), eq(0), eq(20)))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
 
         mockMvc.perform(get("/api/v1/users/7/threads")
                         .param("page", "0")
                         .param("size", "20"))
                 .andExpect(status().isOk())
+                .andExpect(header().string("Vary", "Authorization"))
+                .andExpect(header().string("Cache-Control", "no-store, private"))
                 .andExpect(jsonPath("$.page").value(1))
                 .andExpect(jsonPath("$.size").value(10))
                 .andExpect(jsonPath("$.total").value(0))

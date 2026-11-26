@@ -28,6 +28,11 @@ public class ThreadSectionPreviewService {
 
     @Transactional(readOnly = true)
     public List<SectionThreadPreviewDto> read(List<Long> sectionIds) {
+        return readForViewer(sectionIds, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<SectionThreadPreviewDto> readForViewer(List<Long> sectionIds, Long viewerId) {
         validate(sectionIds);
         LinkedHashSet<Long> uniqueIds = new LinkedHashSet<>(sectionIds);
         if (uniqueIds.isEmpty()) {
@@ -35,7 +40,9 @@ public class ThreadSectionPreviewService {
         }
 
         Map<String, List<ThreadSectionPreviewRepository.PreviewRow>> rowsBySection = new LinkedHashMap<>();
-        for (ThreadSectionPreviewRepository.PreviewRow row : repository.findLatestBySectionIds(uniqueIds)) {
+        var rows = viewerId == null ? repository.findLatestBySectionIds(uniqueIds)
+                : repository.findLatestBySectionIds(uniqueIds, viewerId);
+        for (ThreadSectionPreviewRepository.PreviewRow row : rows) {
             rowsBySection.computeIfAbsent(row.sectionId(), ignored -> new ArrayList<>()).add(row);
         }
 

@@ -1,4 +1,5 @@
 import api from './client'
+import { invalidateHomeOverview } from './homeOverview'
 import { decodePageResponse } from './pagination'
 import type { User } from '@/types'
 
@@ -116,6 +117,7 @@ export async function block(peer: number, value: boolean) {
   const path = base + '/blocks/' + peer
   if (value) await api.put(path)
   else await api.delete(path)
+  invalidateHomeOverview()
 }
 
 export async function createGroup(title: string, inviteeIds: number[]) {

@@ -13,6 +13,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -49,8 +51,11 @@ public class UserAccountController extends AbstractUserControllerSupport {
             @RequestParam(value = "size", defaultValue = "20") int size,
             @RequestParam(value = "fields", required = false) String fields
     ) {
-        Page<UserSummaryDto> pageData = userService.list(q, page, size, fields);
-        return ResponseEntity.ok(PageResponse.from(pageData));
+        Long viewer = getOptionalUserId();
+        var response = ResponseEntity.ok().varyBy(HttpHeaders.AUTHORIZATION);
+        if (viewer == null) return response.body(PageResponse.from(userService.list(q, page, size, fields)));
+        Page<UserSummaryDto> pageData = userService.listForViewer(viewer, q, page, size, fields);
+        return response.cacheControl(CacheControl.noStore().cachePrivate()).body(PageResponse.from(pageData));
     }
 
     @PostMapping("/register")

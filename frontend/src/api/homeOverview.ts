@@ -20,17 +20,24 @@ interface Request {
 }
 
 let recent: Request | undefined
+let visibilityRevision = 0
+
+export function invalidateHomeOverview(): void {
+  visibilityRevision += 1
+  recent = undefined
+}
 
 /** Coalesces initial page requests within the same browser session. */
 export function getHomeOverview(): Promise<HomeOverview | null> {
   const token = getStoredAccessToken()
   if (recent?.token === token && recent.expiresAt > Date.now()) return recent.response
+  const revision = visibilityRevision
 
   const request: Request = {
     token,
     expiresAt: Date.now() + 2_000,
     response: api.get<HomeOverview>('/home/overview').then(({ data }) => {
-      return getStoredAccessToken() === token ? data : null
+      return getStoredAccessToken() === token && revision === visibilityRevision ? data : null
     }).catch(() => null),
   }
   recent = request

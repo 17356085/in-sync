@@ -52,32 +52,43 @@ public interface ThreadRepository extends JpaRepository<com.example.demo.threads
             LEFT JOIN com.example.demo.user.entity.UserProfile up ON up.userId = t.authorId
             """;
 
+    String AUTHOR_VISIBLE_TO_VIEWER = """
+              AND (:viewerId IS NULL OR (
+                  NOT EXISTS (
+                      SELECT 1 FROM SocialBlock b WHERE b.blockerId = :viewerId AND b.blockedId = t.authorId
+                  )
+                  AND NOT EXISTS (
+                      SELECT 1 FROM SocialBlock b WHERE b.blockedId = :viewerId AND b.blockerId = t.authorId
+                  )
+              ))
+            """;
+
     String FOLLOWING_FEED_FILTER = """
             WHERE t.status = 'NORMAL'
               AND EXISTS (
                   SELECT uf.id FROM UserFollow uf
-                  WHERE uf.followerId = :userId AND uf.followingId = t.authorId
+                  WHERE uf.followerId = :viewerId AND uf.followingId = t.authorId
               )
-            """;
+            """ + AUTHOR_VISIBLE_TO_VIEWER;
 
     @Query(value = FOLLOWING_FEED_SELECT + FOLLOWING_FEED_FILTER + "ORDER BY t.createdAt DESC, t.id DESC",
             countQuery = "SELECT COUNT(t) FROM Thread t\n" + FOLLOWING_FEED_FILTER)
-    Page<ThreadFeedView> findFollowingFeed(Long userId, Pageable pageable);
+    Page<ThreadFeedView> findFollowingFeed(Long viewerId, Pageable pageable);
 
     @Query("SELECT COUNT(t) FROM Thread t\n" + FOLLOWING_FEED_FILTER)
-    long countFollowingFeed(Long userId);
+    long countFollowingFeed(Long viewerId);
 
     @Query(FOLLOWING_FEED_SELECT + FOLLOWING_FEED_FILTER + """
             AND (t.createdAt < :createdAt OR (t.createdAt = :createdAt AND t.id < :threadId))
             ORDER BY t.createdAt DESC, t.id DESC
             """)
-    List<ThreadFeedView> findFollowingFeedOlder(Long userId, Instant createdAt, Long threadId, Pageable pageable);
+    List<ThreadFeedView> findFollowingFeedOlder(Long viewerId, Instant createdAt, Long threadId, Pageable pageable);
 
     @Query(FOLLOWING_FEED_SELECT + FOLLOWING_FEED_FILTER + """
             AND (t.createdAt > :createdAt OR (t.createdAt = :createdAt AND t.id > :threadId))
             ORDER BY t.createdAt ASC, t.id ASC
             """)
-    List<ThreadFeedView> findFollowingFeedNewer(Long userId, Instant createdAt, Long threadId, Pageable pageable);
+    List<ThreadFeedView> findFollowingFeedNewer(Long viewerId, Instant createdAt, Long threadId, Pageable pageable);
 
     @Query(value = """
             SELECT
@@ -109,6 +120,7 @@ public interface ThreadRepository extends JpaRepository<com.example.demo.threads
               ))
               AND (:sectionId IS NULL OR t.sectionId = :sectionId)
               AND t.status = 'NORMAL'
+            """ + AUTHOR_VISIBLE_TO_VIEWER + """
             ORDER BY t.createdAt DESC, t.id DESC
             """,
             countQuery = """
@@ -125,8 +137,12 @@ public interface ThreadRepository extends JpaRepository<com.example.demo.threads
               ))
               AND (:sectionId IS NULL OR t.sectionId = :sectionId)
               AND t.status = 'NORMAL'
-            """)
-    Page<ThreadQueryView> searchNewestView(String q, String tag, Long sectionId, Pageable pageable);
+            """ + AUTHOR_VISIBLE_TO_VIEWER)
+    Page<ThreadQueryView> searchNewestView(String q, String tag, Long sectionId, Long viewerId, Pageable pageable);
+
+    default Page<ThreadQueryView> searchNewestView(String q, String tag, Long sectionId, Pageable pageable) {
+        return searchNewestView(q, tag, sectionId, null, pageable);
+    }
 
     default Page<ThreadQueryView> searchNewestView(String q, Long sectionId, Pageable pageable) {
         return searchNewestView(q, null, sectionId, pageable);
@@ -158,6 +174,7 @@ public interface ThreadRepository extends JpaRepository<com.example.demo.threads
             LEFT JOIN com.example.demo.user.entity.UserProfile up ON up.userId = t.authorId
             WHERE (:sectionId IS NULL OR t.sectionId = :sectionId)
               AND t.status = 'NORMAL'
+            """ + AUTHOR_VISIBLE_TO_VIEWER + """
             ORDER BY
                 (
                     (SELECT COUNT(p.id) FROM Post p WHERE p.threadId = t.id AND p.status = 'NORMAL') * 2
@@ -171,8 +188,12 @@ public interface ThreadRepository extends JpaRepository<com.example.demo.threads
             FROM Thread t
             WHERE (:sectionId IS NULL OR t.sectionId = :sectionId)
               AND t.status = 'NORMAL'
-            """)
-    Page<ThreadRankingView> rankingView(Long sectionId, Pageable pageable);
+            """ + AUTHOR_VISIBLE_TO_VIEWER)
+    Page<ThreadRankingView> rankingView(Long sectionId, Long viewerId, Pageable pageable);
+
+    default Page<ThreadRankingView> rankingView(Long sectionId, Pageable pageable) {
+        return rankingView(sectionId, null, pageable);
+    }
 
     @Query(value = """
             SELECT
@@ -247,6 +268,7 @@ public interface ThreadRepository extends JpaRepository<com.example.demo.threads
               AND t.status = 'NORMAL'
               AND (:q IS NULL OR LOWER(t.title) LIKE LOWER(CONCAT('%', :q, '%')) OR LOWER(t.contentMd) LIKE LOWER(CONCAT('%', :q, '%')))
               AND (:sectionId IS NULL OR t.sectionId = :sectionId)
+            """ + AUTHOR_VISIBLE_TO_VIEWER + """
             ORDER BY t.updatedAt DESC, t.id DESC
             """,
             countQuery = """
@@ -256,8 +278,12 @@ public interface ThreadRepository extends JpaRepository<com.example.demo.threads
               AND t.status = 'NORMAL'
               AND (:q IS NULL OR LOWER(t.title) LIKE LOWER(CONCAT('%', :q, '%')) OR LOWER(t.contentMd) LIKE LOWER(CONCAT('%', :q, '%')))
               AND (:sectionId IS NULL OR t.sectionId = :sectionId)
-            """)
-    Page<ThreadQueryView> searchByAuthorUpdatedDescView(Long authorId, String q, Long sectionId, Pageable pageable);
+            """ + AUTHOR_VISIBLE_TO_VIEWER)
+    Page<ThreadQueryView> searchByAuthorUpdatedDescView(Long authorId, Long viewerId, String q, Long sectionId, Pageable pageable);
+
+    default Page<ThreadQueryView> searchByAuthorUpdatedDescView(Long authorId, String q, Long sectionId, Pageable pageable) {
+        return searchByAuthorUpdatedDescView(authorId, null, q, sectionId, pageable);
+    }
 
     @Query(value = """
             SELECT
@@ -282,6 +308,7 @@ public interface ThreadRepository extends JpaRepository<com.example.demo.threads
               AND t.status = 'NORMAL'
               AND (:q IS NULL OR LOWER(t.title) LIKE LOWER(CONCAT('%', :q, '%')) OR LOWER(t.contentMd) LIKE LOWER(CONCAT('%', :q, '%')))
               AND (:sectionId IS NULL OR t.sectionId = :sectionId)
+            """ + AUTHOR_VISIBLE_TO_VIEWER + """
             ORDER BY t.createdAt DESC, t.id DESC
             """,
             countQuery = """
@@ -291,8 +318,12 @@ public interface ThreadRepository extends JpaRepository<com.example.demo.threads
               AND t.status = 'NORMAL'
               AND (:q IS NULL OR LOWER(t.title) LIKE LOWER(CONCAT('%', :q, '%')) OR LOWER(t.contentMd) LIKE LOWER(CONCAT('%', :q, '%')))
               AND (:sectionId IS NULL OR t.sectionId = :sectionId)
-            """)
-    Page<ThreadQueryView> searchByAuthorCreatedDescView(Long authorId, String q, Long sectionId, Pageable pageable);
+            """ + AUTHOR_VISIBLE_TO_VIEWER)
+    Page<ThreadQueryView> searchByAuthorCreatedDescView(Long authorId, Long viewerId, String q, Long sectionId, Pageable pageable);
+
+    default Page<ThreadQueryView> searchByAuthorCreatedDescView(Long authorId, String q, Long sectionId, Pageable pageable) {
+        return searchByAuthorCreatedDescView(authorId, null, q, sectionId, pageable);
+    }
 
     @Query("""
             SELECT

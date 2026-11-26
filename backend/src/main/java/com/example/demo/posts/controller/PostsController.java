@@ -9,6 +9,8 @@ import com.example.demo.posts.dto.UpdatePostRequest;
 import com.example.demo.posts.service.PostService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -44,8 +46,15 @@ public class PostsController {
             @RequestParam(value = "page", defaultValue = "1") int page,
             @RequestParam(value = "size", defaultValue = "20") int size
     ) {
-        Page<PostDto> p = postService.listByThread(threadId, getOptionalUserId(), sort, page, size);
-        return ResponseEntity.ok(PageResponse.from(p));
+        Long viewer = getOptionalUserId();
+        Page<PostDto> p = postService.listByThread(threadId, viewer, sort, page, size);
+        if (viewer == null) {
+            return ResponseEntity.ok().varyBy(HttpHeaders.AUTHORIZATION)
+                    .body(PageResponse.from(p));
+        }
+        return ResponseEntity.ok().varyBy(HttpHeaders.AUTHORIZATION)
+                .cacheControl(CacheControl.noStore().cachePrivate())
+                .body(PageResponse.from(p));
     }
 
     @GetMapping("/posts/{id}/like")

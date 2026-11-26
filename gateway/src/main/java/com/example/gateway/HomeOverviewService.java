@@ -13,7 +13,8 @@ import tools.jackson.databind.JsonNode;
 final class HomeOverviewService {
     private final HomeOverviewClient client;
     private final Duration publicCacheTtl;
-    private final AtomicReference<Mono<PublicSnapshot>> publicCache = new AtomicReference<>();
+    private final AtomicReference<Mono<HomeOverviewUpstreamResponse>> publicThreads = new AtomicReference<>();
+    private final AtomicReference<Mono<HomeOverviewUpstreamResponse>> publicSections = new AtomicReference<>();
 
     HomeOverviewService(HomeOverviewClient client, HomeBffProperties properties) {
         this.client = client;
@@ -25,6 +26,10 @@ final class HomeOverviewService {
 
     Mono<CompositionResult> compose(String authorization) {
         boolean authenticated = authorization != null && !authorization.isBlank();
+        Mono<HomeOverviewUpstreamResponse> threads = authenticated
+                ? safeFetch(HomeOverviewResource.VIEWER_THREADS, authorization)
+                : cachedPublic(HomeOverviewResource.THREADS, publicThreads);
+        Mono<HomeOverviewUpstreamResponse> sections = cachedPublic(HomeOverviewResource.SECTIONS, publicSections);
         Mono<HomeOverviewUpstreamResponse> profile = authenticated
                 ? safeFetch(HomeOverviewResource.PROFILE, authorization)
                 : Mono.just(HomeOverviewUpstreamResponse.failure());
@@ -35,25 +40,24 @@ final class HomeOverviewService {
                 ? safeFetch(HomeOverviewResource.UNREAD_NOTIFICATIONS, authorization)
                 : Mono.just(HomeOverviewUpstreamResponse.failure());
 
-        return Mono.zip(publicSnapshot(), profile, following, notifications)
-                .map(tuple -> compose(tuple.getT1(), tuple.getT2(), tuple.getT3(), tuple.getT4(), authenticated));
+        return Mono.zip(threads, sections, profile, following, notifications)
+                .map(tuple -> compose(tuple.getT1(), tuple.getT2(), tuple.getT3(), tuple.getT4(),
+                        tuple.getT5(), authenticated));
     }
 
-    private Mono<PublicSnapshot> publicSnapshot() {
-        Mono<PublicSnapshot> cached = publicCache.get();
+    private Mono<HomeOverviewUpstreamResponse> cachedPublic(HomeOverviewResource resource,
+            AtomicReference<Mono<HomeOverviewUpstreamResponse>> cache) {
+        Mono<HomeOverviewUpstreamResponse> cached = cache.get();
         if (cached != null) {
             return cached;
         }
-        Mono<PublicSnapshot> candidate = Mono.zip(
-                        safeFetch(HomeOverviewResource.THREADS, null),
-                        safeFetch(HomeOverviewResource.SECTIONS, null))
-                .map(tuple -> new PublicSnapshot(tuple.getT1(), tuple.getT2()));
+        Mono<HomeOverviewUpstreamResponse> candidate = safeFetch(resource, null);
         if (!publicCacheTtl.isZero()) {
             candidate = candidate.cache(publicCacheTtl);
-            if (publicCache.compareAndSet(null, candidate)) {
+            if (cache.compareAndSet(null, candidate)) {
                 return candidate;
             }
-            return publicCache.get();
+            return cache.get();
         }
         return candidate;
     }
@@ -64,7 +68,8 @@ final class HomeOverviewService {
     }
 
     private CompositionResult compose(
-            PublicSnapshot publicSnapshot,
+            HomeOverviewUpstreamResponse threadResponse,
+            HomeOverviewUpstreamResponse sectionResponse,
             HomeOverviewUpstreamResponse profile,
             HomeOverviewUpstreamResponse following,
             HomeOverviewUpstreamResponse notifications,
@@ -76,9 +81,9 @@ final class HomeOverviewService {
 
         Set<String> unavailable = new LinkedHashSet<>();
         JsonNode threads = payloadOrUnavailable(
-                HomeOverviewResource.THREADS, publicSnapshot.threads(), unavailable);
+                HomeOverviewResource.THREADS, threadResponse, unavailable);
         JsonNode sections = payloadOrUnavailable(
-                HomeOverviewResource.SECTIONS, publicSnapshot.sections(), unavailable);
+                HomeOverviewResource.SECTIONS, sectionResponse, unavailable);
         JsonNode profileBody = authenticated
                 ? payloadOrUnavailable(HomeOverviewResource.PROFILE, profile, unavailable)
                 : null;
@@ -123,12 +128,6 @@ final class HomeOverviewService {
         }
         unavailable.add(HomeOverviewResource.UNREAD_NOTIFICATIONS.fieldName());
         return null;
-    }
-
-    private record PublicSnapshot(
-            HomeOverviewUpstreamResponse threads,
-            HomeOverviewUpstreamResponse sections
-    ) {
     }
 
     record CompositionResult(HttpStatusCode status, HomeOverviewResponse body) {

@@ -59,6 +59,10 @@ public class ContactPolicy {
         return new Decision(mutual, contactAllowed, blockedByActor, friend);
     }
 
+    public boolean hasBlockRelationship(long userId) {
+        return repository.hasBlockRelationship(userId);
+    }
+
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public EvaluatedDecision evaluateForChat(long actor, long peer) {
         follows.lockForMessaging(actor, peer);

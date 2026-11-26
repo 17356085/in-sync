@@ -30,7 +30,7 @@ final class HomeOverviewController {
             httpResponse.getHeaders().set(HttpHeaders.CACHE_CONTROL, "private, no-store");
         }
         return service.compose(authorization).map(result -> {
-            ResponseEntity.BodyBuilder response = ResponseEntity.status(result.status());
+            ResponseEntity.BodyBuilder response = ResponseEntity.status(result.status()).varyBy(HttpHeaders.AUTHORIZATION);
             if (authenticated) {
                 response.header(HttpHeaders.CACHE_CONTROL, "private, no-store");
             }

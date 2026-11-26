@@ -51,13 +51,54 @@ public interface PostRepository extends JpaRepository<com.example.demo.posts.ent
             LEFT JOIN com.example.demo.user.entity.User u ON u.id = p.authorId
             LEFT JOIN com.example.demo.user.entity.UserProfile up ON up.userId = p.authorId
             LEFT JOIN Post parent ON parent.id = p.replyToPostId AND parent.status = 'NORMAL'
+                AND (:viewerId IS NULL OR (
+                    NOT EXISTS (
+                        SELECT 1 FROM com.example.demo.social.entity.SocialBlock parentBlock
+                        WHERE parentBlock.blockerId = :viewerId AND parentBlock.blockedId = parent.authorId
+                    )
+                    AND NOT EXISTS (
+                        SELECT 1 FROM com.example.demo.social.entity.SocialBlock parentBlock
+                        WHERE parentBlock.blockedId = :viewerId AND parentBlock.blockerId = parent.authorId
+                    )
+                ))
             LEFT JOIN com.example.demo.user.entity.User pu ON pu.id = parent.authorId
             LEFT JOIN com.example.demo.user.entity.UserProfile pup ON pup.userId = parent.authorId
             WHERE p.threadId = :threadId AND p.status = 'NORMAL' AND th.status = 'NORMAL'
+              AND (:viewerId IS NULL OR (
+                  NOT EXISTS (
+                      SELECT 1 FROM com.example.demo.social.entity.SocialBlock authorBlock
+                      WHERE authorBlock.blockerId = :viewerId AND authorBlock.blockedId = p.authorId
+                  )
+                  AND NOT EXISTS (
+                      SELECT 1 FROM com.example.demo.social.entity.SocialBlock authorBlock
+                      WHERE authorBlock.blockedId = :viewerId AND authorBlock.blockerId = p.authorId
+                  )
+              ))
             ORDER BY p.createdAt ASC
             """,
-            countQuery = "SELECT COUNT(p) FROM Post p, com.example.demo.threads.entity.Thread th WHERE p.threadId = :threadId AND p.status = 'NORMAL' AND th.id = p.threadId AND th.status = 'NORMAL'")
-    Page<PostQueryView> findByThreadAscView(Long threadId, Pageable pageable);
+            countQuery = """
+                    SELECT COUNT(p)
+                    FROM Post p, com.example.demo.threads.entity.Thread th
+                    WHERE p.threadId = :threadId AND p.status = 'NORMAL'
+                      AND th.id = p.threadId AND th.status = 'NORMAL'
+                      AND (:viewerId IS NULL OR (
+                          NOT EXISTS (
+                              SELECT 1 FROM com.example.demo.social.entity.SocialBlock authorBlock
+                              WHERE authorBlock.blockerId = :viewerId AND authorBlock.blockedId = p.authorId
+                          )
+                          AND NOT EXISTS (
+                              SELECT 1 FROM com.example.demo.social.entity.SocialBlock authorBlock
+                              WHERE authorBlock.blockedId = :viewerId AND authorBlock.blockerId = p.authorId
+                          )
+                      ))
+                    """)
+    Page<PostQueryView> findByThreadAscView(@Param("threadId") Long threadId,
+                                            @Param("viewerId") Long viewerId,
+                                            Pageable pageable);
+
+    default Page<PostQueryView> findByThreadAscView(Long threadId, Pageable pageable) {
+        return findByThreadAscView(threadId, null, pageable);
+    }
 
     @Query(value = """
             SELECT
@@ -80,13 +121,54 @@ public interface PostRepository extends JpaRepository<com.example.demo.posts.ent
             LEFT JOIN com.example.demo.user.entity.User u ON u.id = p.authorId
             LEFT JOIN com.example.demo.user.entity.UserProfile up ON up.userId = p.authorId
             LEFT JOIN Post parent ON parent.id = p.replyToPostId AND parent.status = 'NORMAL'
+                AND (:viewerId IS NULL OR (
+                    NOT EXISTS (
+                        SELECT 1 FROM com.example.demo.social.entity.SocialBlock parentBlock
+                        WHERE parentBlock.blockerId = :viewerId AND parentBlock.blockedId = parent.authorId
+                    )
+                    AND NOT EXISTS (
+                        SELECT 1 FROM com.example.demo.social.entity.SocialBlock parentBlock
+                        WHERE parentBlock.blockedId = :viewerId AND parentBlock.blockerId = parent.authorId
+                    )
+                ))
             LEFT JOIN com.example.demo.user.entity.User pu ON pu.id = parent.authorId
             LEFT JOIN com.example.demo.user.entity.UserProfile pup ON pup.userId = parent.authorId
             WHERE p.threadId = :threadId AND p.status = 'NORMAL' AND th.status = 'NORMAL'
+              AND (:viewerId IS NULL OR (
+                  NOT EXISTS (
+                      SELECT 1 FROM com.example.demo.social.entity.SocialBlock authorBlock
+                      WHERE authorBlock.blockerId = :viewerId AND authorBlock.blockedId = p.authorId
+                  )
+                  AND NOT EXISTS (
+                      SELECT 1 FROM com.example.demo.social.entity.SocialBlock authorBlock
+                      WHERE authorBlock.blockedId = :viewerId AND authorBlock.blockerId = p.authorId
+                  )
+              ))
             ORDER BY (SELECT COUNT(pl) FROM com.example.demo.posts.entity.PostLike pl WHERE pl.postId = p.id) DESC, p.createdAt ASC
             """,
-            countQuery = "SELECT COUNT(p) FROM Post p, com.example.demo.threads.entity.Thread th WHERE p.threadId = :threadId AND p.status = 'NORMAL' AND th.id = p.threadId AND th.status = 'NORMAL'")
-    Page<PostQueryView> findByThreadLikeCountDescView(Long threadId, Pageable pageable);
+            countQuery = """
+                    SELECT COUNT(p)
+                    FROM Post p, com.example.demo.threads.entity.Thread th
+                    WHERE p.threadId = :threadId AND p.status = 'NORMAL'
+                      AND th.id = p.threadId AND th.status = 'NORMAL'
+                      AND (:viewerId IS NULL OR (
+                          NOT EXISTS (
+                              SELECT 1 FROM com.example.demo.social.entity.SocialBlock authorBlock
+                              WHERE authorBlock.blockerId = :viewerId AND authorBlock.blockedId = p.authorId
+                          )
+                          AND NOT EXISTS (
+                              SELECT 1 FROM com.example.demo.social.entity.SocialBlock authorBlock
+                              WHERE authorBlock.blockedId = :viewerId AND authorBlock.blockerId = p.authorId
+                          )
+                      ))
+                    """)
+    Page<PostQueryView> findByThreadLikeCountDescView(@Param("threadId") Long threadId,
+                                                      @Param("viewerId") Long viewerId,
+                                                      Pageable pageable);
+
+    default Page<PostQueryView> findByThreadLikeCountDescView(Long threadId, Pageable pageable) {
+        return findByThreadLikeCountDescView(threadId, null, pageable);
+    }
 
     @Query(value = """
             SELECT

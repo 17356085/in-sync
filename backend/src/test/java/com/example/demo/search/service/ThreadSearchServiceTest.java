@@ -1,6 +1,7 @@
 package com.example.demo.search.service;
 
 import com.example.demo.search.port.ContentSearchIndex;
+import com.example.demo.social.service.ContactPolicy;
 import com.example.demo.threads.dto.ThreadDto;
 import com.example.demo.threads.maintenance.service.ContentWriteGateService;
 import com.example.demo.threads.service.ThreadSearchProjectionService;
@@ -27,7 +28,18 @@ class ThreadSearchServiceTest {
     @SuppressWarnings("unchecked")
     private final ObjectProvider<ContentSearchIndex> provider = mock(ObjectProvider.class);
     private final SimpleMeterRegistry metrics = new SimpleMeterRegistry();
-    private final ThreadSearchService service = new ThreadSearchService(threads, owner, control, provider, metrics);
+    private final ContactPolicy contacts = mock(ContactPolicy.class);
+    private final ThreadSearchService service = new ThreadSearchService(threads, owner, control, provider, metrics, contacts);
+
+    @Test
+    void viewer_exclusions_apply_at_database_owner_without_reading_public_search_cache() {
+        Page<ThreadDto> filtered = Page.empty();
+        when(contacts.hasBlockRelationship(42L)).thenReturn(true);
+        when(threads.listForViewer(42L, "needle", null, 3L, 2, 5)).thenReturn(filtered);
+
+        assertThat(service.listForViewer(42L, "needle", null, 3L, 2, 5)).isSameAs(filtered);
+        verifyNoInteractions(index, owner);
+    }
 
     @Test
     void unavailable_index_returns_authoritative_database_results() {

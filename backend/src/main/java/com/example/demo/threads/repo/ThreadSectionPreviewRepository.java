@@ -13,7 +13,7 @@ import java.util.List;
 /** Single-statement JDBC reader for bounded per-section thread previews. */
 @Repository
 public class ThreadSectionPreviewRepository {
-    static final String PREVIEW_SQL = """
+    private static final String PREVIEW_QUERY = """
             WITH ranked_threads AS (
                 SELECT
                     t.id,
@@ -27,6 +27,7 @@ public class ThreadSectionPreviewRepository {
                 FROM threads t
                 WHERE t.status = 'NORMAL'
                   AND t.section_id IN (:sectionIds)
+                  %s
             )
             SELECT
                 ranked.section_id AS section_id,
@@ -45,6 +46,15 @@ public class ThreadSectionPreviewRepository {
             WHERE ranked.preview_rank <= 4
             ORDER BY ranked.section_id, ranked.preview_rank
             """;
+    static final String PREVIEW_SQL = PREVIEW_QUERY.formatted("");
+    private static final String VIEWER_PREVIEW_SQL = PREVIEW_QUERY.formatted("""
+            AND NOT EXISTS (
+                SELECT 1 FROM chat_blocks b WHERE b.blocker_id = :viewerId AND b.blocked_id = t.author_id
+            )
+            AND NOT EXISTS (
+                SELECT 1 FROM chat_blocks b WHERE b.blocked_id = :viewerId AND b.blocker_id = t.author_id
+            )
+            """);
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -53,12 +63,18 @@ public class ThreadSectionPreviewRepository {
     }
 
     public List<PreviewRow> findLatestBySectionIds(Collection<Long> sectionIds) {
+        return findLatestBySectionIds(sectionIds, null);
+    }
+
+    public List<PreviewRow> findLatestBySectionIds(Collection<Long> sectionIds, Long viewerId) {
         if (sectionIds == null || sectionIds.isEmpty()) {
             return List.of();
         }
         MapSqlParameterSource parameters = new MapSqlParameterSource()
                 .addValue("sectionIds", sectionIds);
-        return jdbc.query(PREVIEW_SQL, parameters, (rs, rowNum) -> new PreviewRow(
+        if (viewerId != null) parameters.addValue("viewerId", viewerId);
+        String sql = viewerId == null ? PREVIEW_SQL : VIEWER_PREVIEW_SQL;
+        return jdbc.query(sql, parameters, (rs, rowNum) -> new PreviewRow(
                 rs.getString("section_id"),
                 rs.getLong("section_total"),
                 rs.getString("thread_id"),

@@ -44,7 +44,15 @@ public interface UserRepository extends JpaRepository<User, Long> {
                 OR (:includeNickname = true AND EXISTS (
                     SELECT 1 FROM com.example.demo.user.entity.UserProfile up
                     WHERE up.userId = u.id AND LOWER(up.nickname) LIKE LOWER(CONCAT('%', :q, '%')))))
+              AND (:viewerId IS NULL OR (
+                NOT EXISTS (SELECT 1 FROM SocialBlock b WHERE b.blockerId = :viewerId AND b.blockedId = u.id)
+                AND NOT EXISTS (SELECT 1 FROM SocialBlock b WHERE b.blockedId = :viewerId AND b.blockerId = u.id)
+              ))
             ORDER BY u.createdAt DESC
             """)
-    Page<User> searchPublic(String q, boolean includeUsername, boolean includeNickname, Pageable pageable);
+    Page<User> searchPublic(String q, boolean includeUsername, boolean includeNickname, Long viewerId, Pageable pageable);
+
+    default Page<User> searchPublic(String q, boolean includeUsername, boolean includeNickname, Pageable pageable) {
+        return searchPublic(q, includeUsername, includeNickname, null, pageable);
+    }
 }

@@ -5,10 +5,12 @@ import com.example.demo.sections.repo.SectionRepository;
 import com.example.demo.posts.entity.Post;
 import com.example.demo.threads.dto.ThreadQueryView;
 import com.example.demo.threads.dto.ThreadRankingView;
+import com.example.demo.threads.dto.ThreadFeedView;
 import com.example.demo.threads.entity.Thread;
 import com.example.demo.threads.entity.ThreadLike;
 import com.example.demo.user.entity.User;
 import com.example.demo.social.entity.UserFollow;
+import com.example.demo.social.repo.SocialRepository;
 import com.example.demo.user.entity.UserProfile;
 import com.example.demo.user.repo.UserRepository;
 import jakarta.persistence.EntityManager;
@@ -44,6 +46,8 @@ class ThreadRepositoryDataJpaTest {
     @Autowired SectionRepository sectionRepository;
     @Autowired UserRepository userRepository;
     @Autowired EntityManager entityManager;
+    @Autowired SocialRepository social;
+    @Autowired ThreadSectionPreviewRepository previews;
 
     @BeforeEach
     void cleanup() {
@@ -93,6 +97,58 @@ class ThreadRepositoryDataJpaTest {
         user.setPhone(String.format("139%08d", number));
         user.setPasswordHash("hash");
         return userRepository.save(user);
+    }
+
+    @Test
+    void discovery_ranking_and_following_exclude_both_block_directions_before_counting_and_paging() {
+        Section section = new Section();
+        section.setName("Visibility");
+        section.setSlug("visibility");
+        long sectionId = sectionRepository.save(section).getId();
+        long viewer = feedUser(0).getId();
+        long blockedByMe = feedUser(1).getId();
+        long blockedMe = feedUser(2).getId();
+        long allowed = feedUser(3).getId();
+        for (long author : List.of(blockedByMe, blockedMe, allowed)) {
+            UserFollow follow = new UserFollow();
+            follow.setFollowerId(viewer);
+            follow.setFollowingId(author);
+            entityManager.persist(follow);
+        }
+        threadRepository.save(thread(sectionId, blockedByMe, "block-probe outgoing", "x", "NORMAL", "2025-02-04T00:00:00Z"));
+        threadRepository.save(thread(sectionId, blockedMe, "block-probe incoming", "x", "NORMAL", "2025-02-03T00:00:00Z"));
+        Thread recent = threadRepository.save(thread(sectionId, allowed, "block-probe recent", "x", "NORMAL", "2025-02-02T00:00:00Z"));
+        Thread older = threadRepository.save(thread(sectionId, allowed, "block-probe older", "x", "NORMAL", "2025-02-01T00:00:00Z"));
+        entityManager.flush();
+        social.setBlocked(viewer, blockedByMe, true);
+        social.setBlocked(blockedMe, viewer, true);
+        var one = PageRequest.of(0, 1);
+
+        var search = threadRepository.searchNewestView("block-probe", null, sectionId, viewer, one);
+        assertThat(search.getTotalElements()).isEqualTo(2);
+        assertThat(search.getContent()).extracting(ThreadQueryView::getId).containsExactly(recent.getId());
+        assertThat(threadRepository.searchNewestView("block-probe", null, sectionId, one).getTotalElements()).isEqualTo(4);
+        var userSearch = userRepository.searchPublic("feed", true, false, viewer, PageRequest.of(0, 4));
+        assertThat(userSearch.getContent()).extracting(User::getId).containsExactlyInAnyOrder(viewer, allowed);
+        var ranking = threadRepository.rankingView(sectionId, viewer, one);
+        assertThat(ranking.getTotalElements()).isEqualTo(2);
+        assertThat(ranking.getContent()).extracting(ThreadRankingView::getId).containsExactly(recent.getId());
+        var sectionPreview = previews.findLatestBySectionIds(List.of(sectionId), viewer);
+        assertThat(sectionPreview).extracting(ThreadSectionPreviewRepository.PreviewRow::threadId)
+                .containsExactly(recent.getId().toString(), older.getId().toString());
+        assertThat(sectionPreview).extracting(ThreadSectionPreviewRepository.PreviewRow::total).containsOnly(2L);
+        var following = threadRepository.findFollowingFeed(viewer, one);
+        assertThat(following.getTotalElements()).isEqualTo(2);
+        assertThat(following.getContent()).extracting(ThreadFeedView::getId).containsExactly(recent.getId());
+        assertThat(threadRepository.findFollowingFeedOlder(viewer, recent.getCreatedAt(), recent.getId(), one))
+                .extracting(ThreadFeedView::getId).containsExactly(older.getId());
+        assertThat(threadRepository.findFollowingFeedNewer(viewer, older.getCreatedAt(), older.getId(), one))
+                .extracting(ThreadFeedView::getId).containsExactly(recent.getId());
+
+        social.setBlocked(viewer, blockedByMe, false);
+        assertThat(threadRepository.countFollowingFeed(viewer)).isEqualTo(3);
+        assertThat(threadRepository.findFollowingFeed(viewer, one).getContent()).extracting(ThreadFeedView::getAuthorId)
+                .containsExactly(blockedByMe);
     }
 
     @Test

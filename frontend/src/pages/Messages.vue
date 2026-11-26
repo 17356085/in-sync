@@ -512,7 +512,7 @@ function closeGroup() {
 }
 
 function setBlocked(peer: number, blocked: boolean) {
-  if (blocked && !window.confirm('拉黑后，双方将无法互发私信或互相邀请入群。确认拉黑？')) return
+  if (blocked && !window.confirm('拉黑后，双方将停止私信和群邀请，也会在已登录的发现、动态、搜索和评论中屏蔽彼此的内容。确认拉黑？')) return
   void act(async () => {
     await chat.block(peer, blocked)
     return direct.value?.peer.id === peer ? chat.direct(peer) : null

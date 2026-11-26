@@ -2,6 +2,7 @@ package com.example.gateway;
 
 enum HomeOverviewResource {
     THREADS("threads", "/api/v1/threads?page=1&size=10", false, false),
+    VIEWER_THREADS("threads", "/api/v1/threads?page=1&size=10", true, false),
     SECTIONS("sections", "/api/v1/sections?page=1&size=20", false, false),
     PROFILE("profile", "/api/v1/users/me", true, false),
     FOLLOWING("following", "/api/v1/threads/following?page=1&size=4", true, false),

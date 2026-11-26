@@ -24,22 +24,25 @@ class HomeOverviewHttpClientTest {
             HomeOverviewHttpClient client = new HomeOverviewHttpClient(WebClient.builder(), properties);
 
             HomeOverviewUpstreamResponse threads = client.fetch(HomeOverviewResource.THREADS, "Bearer user-a").block();
+            HomeOverviewUpstreamResponse viewerThreads = client.fetch(HomeOverviewResource.VIEWER_THREADS, "Bearer user-a").block();
             HomeOverviewUpstreamResponse profile = client.fetch(HomeOverviewResource.PROFILE, "Bearer user-a").block();
             HomeOverviewUpstreamResponse notificationsResponse = client.fetch(
                     HomeOverviewResource.UNREAD_NOTIFICATIONS, "Bearer user-a").block();
             assertThat(threads.hasPayload()).isTrue();
+            assertThat(viewerThreads.hasPayload()).isTrue();
             assertThat(profile.hasPayload()).isTrue();
             assertThat(notificationsResponse.hasPayload()).isTrue();
 
             assertThat(coreRequests).extracting(ObservedRequest::uri)
                     .containsExactlyInAnyOrder(
                             "/api/v1/threads?page=1&size=10",
+                            "/api/v1/threads?page=1&size=10",
                             "/api/v1/users/me");
             assertThat(notificationRequests).extracting(ObservedRequest::uri)
                     .containsExactly("/api/v1/notifications?page=1&size=1&unread=true");
             assertThat(coreRequests.stream()
                     .filter(request -> request.uri().equals("/api/v1/threads?page=1&size=10"))
-                    .findFirst().orElseThrow().authorization()).isNull();
+                    .map(ObservedRequest::authorization).toList()).containsExactly(null, "Bearer user-a");
             assertThat(coreRequests.stream()
                     .filter(request -> request.uri().equals("/api/v1/users/me"))
                     .findFirst().orElseThrow().authorization()).isEqualTo("Bearer user-a");
