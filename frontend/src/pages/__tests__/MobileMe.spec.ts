@@ -32,6 +32,7 @@ async function createWrapper(loggedIn: boolean, attachTo?: Element) {
       { path: '/my/threads', name: 'my-threads', component: page },
       { path: '/my/posts', name: 'my-posts', component: page },
       { path: '/my/bookmarks', name: 'my-bookmarks', component: page },
+      { path: '/my/reports', name: 'my-reports', component: page },
       { path: '/admin/reports', name: 'admin-reports', component: page },
       { path: '/admin/community', name: 'admin-community', component: page },
       { path: '/history', name: 'history', component: page },
@@ -96,6 +97,7 @@ describe('MobileMe', () => {
     expect(wrapper.find('a[href="/my/threads"]').exists()).toBe(true)
     expect(wrapper.find('a[href="/my/posts"]').exists()).toBe(true)
     expect(wrapper.find('a[href="/my/bookmarks"]').exists()).toBe(true)
+    expect(wrapper.find('a[href="/my/reports"]').text()).toContain('我的举报')
     await nextTick()
     expect(wrapper.find('a[href="/admin/reports"]').exists()).toBe(true)
     expect(wrapper.find('a[href="/admin/community"]').exists()).toBe(true)

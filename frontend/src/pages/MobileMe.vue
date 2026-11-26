@@ -157,6 +157,7 @@ onBeforeUnmount(() => {
         <router-link to="/my/threads" class="mobile-me__link">我的帖子<span aria-hidden="true">›</span></router-link>
         <router-link to="/my/posts" class="mobile-me__link">我的评论<span aria-hidden="true">›</span></router-link>
         <router-link to="/my/bookmarks" class="mobile-me__link">我的收藏<span aria-hidden="true">›</span></router-link>
+        <router-link to="/my/reports" class="mobile-me__link">我的举报<span aria-hidden="true">›</span></router-link>
         <router-link v-if="canReviewReports" to="/admin/reports" class="mobile-me__link">举报审核<span aria-hidden="true">›</span></router-link>
         <router-link v-if="isAdmin" to="/admin/community" class="mobile-me__link">社区管理<span aria-hidden="true">›</span></router-link>
       </div>

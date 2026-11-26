@@ -1,7 +1,10 @@
 import api from './client'
+import { decodePageResponse } from './pagination'
+import type { Id, PageResult } from '@/types'
 
 export type ReportTargetType = 'THREAD' | 'POST' | 'CHAT_MESSAGE'
 export type ReportReason = 'SPAM' | 'HARASSMENT' | 'OTHER'
+export type ReportStatus = 'PENDING' | 'DISMISSED' | 'HIDDEN' | 'RESTORED'
 
 export interface CreateReportPayload {
   targetType: ReportTargetType
@@ -18,6 +21,18 @@ export interface ReportResponse extends CreateReportPayload {
   resolvedAt?: string | null
   createdAt?: string
 }
+
+export interface MyReport {
+  id: Id
+  targetType: ReportTargetType
+  targetId: Id
+  reason: ReportReason
+  status: ReportStatus
+  createdAt: string
+  resolvedAt: string | null
+}
+
+export type MyReportsPage = PageResult<MyReport>
 
 export interface ReportAcknowledgement {
   id: number
@@ -80,6 +95,11 @@ function decodeReportAcknowledgement(
 export async function createReport(payload: CreateReportPayload): Promise<ReportAcknowledgement> {
   const { data } = await api.post<unknown>('/reports', payload)
   return decodeReportAcknowledgement(data, payload)
+}
+
+export async function listMyReports({ page = 1, size = 20 }: { page?: number; size?: number } = {}): Promise<MyReportsPage> {
+  const { data } = await api.get<MyReportsPage>('/reports/mine', { params: { page, size } })
+  return decodePageResponse<MyReport>(data, { page, size, endpoint: '/reports/mine' })
 }
 
 // Keep the action-oriented name available to callers that do not need to

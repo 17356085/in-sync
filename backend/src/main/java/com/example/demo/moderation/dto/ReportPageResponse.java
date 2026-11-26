@@ -2,9 +2,9 @@ package com.example.demo.moderation.dto;
 
 import java.util.List;
 
-public class ReportPageResponse {
+public class ReportPageResponse<T> {
 
-    private List<ReportResponse> items;
+    private List<T> items;
     private int page;
     private int size;
     private long total;
@@ -12,18 +12,18 @@ public class ReportPageResponse {
     public ReportPageResponse() {
     }
 
-    public ReportPageResponse(List<ReportResponse> items, int page, int size, long total) {
+    public ReportPageResponse(List<T> items, int page, int size, long total) {
         this.items = items;
         this.page = page;
         this.size = size;
         this.total = total;
     }
 
-    public List<ReportResponse> getItems() {
+    public List<T> getItems() {
         return items;
     }
 
-    public void setItems(List<ReportResponse> items) {
+    public void setItems(List<T> items) {
         this.items = items;
     }
 

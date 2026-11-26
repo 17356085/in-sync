@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createReport, ReportAcknowledgementError, submitReport } from '../reports'
+import { createReport, listMyReports, ReportAcknowledgementError, submitReport } from '../reports'
 
 const mockApi = vi.hoisted(() => ({
+  get: vi.fn(),
   post: vi.fn(),
 }))
 
@@ -22,7 +23,41 @@ function expectAckFailure(promise: Promise<unknown>): Promise<void> {
 }
 
 beforeEach(() => {
+  mockApi.get.mockReset()
   mockApi.post.mockReset()
+})
+
+describe('listMyReports pagination contract', () => {
+  it('requests the authenticated reporter history and decodes page metadata', async () => {
+    mockApi.get.mockResolvedValueOnce({
+      data: {
+        items: [{
+          id: 31,
+          targetType: 'THREAD',
+          targetId: 11,
+          reason: 'SPAM',
+          status: 'HIDDEN',
+          createdAt: '2026-10-25T00:00:00Z',
+          resolvedAt: '2026-10-25T01:00:00Z',
+        }],
+        page: 2,
+        size: 20,
+        total: 21,
+      },
+    })
+
+    const result = await listMyReports({ page: 2, size: 20 })
+
+    expect(mockApi.get).toHaveBeenCalledWith('/reports/mine', { params: { page: 2, size: 20 } })
+    expect(result.items[0]).toEqual(expect.objectContaining({ id: 31, status: 'HIDDEN', resolvedAt: '2026-10-25T01:00:00Z' }))
+    expect(result).toMatchObject({ page: 2, size: 20, total: 21 })
+  })
+
+  it('rejects malformed pagination metadata', async () => {
+    mockApi.get.mockResolvedValueOnce({ data: { items: [], page: 0, size: 20, total: 0 } })
+
+    await expect(listMyReports()).rejects.toThrow(/Invalid paginated response for \/reports\/mine/)
+  })
 })
 
 describe('createReport acknowledgement contract', () => {

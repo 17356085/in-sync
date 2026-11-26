@@ -1,6 +1,7 @@
 package com.example.demo.moderation.service;
 
 import com.example.demo.moderation.dto.CreateReportRequest;
+import com.example.demo.moderation.dto.ReportHistoryResponse;
 import com.example.demo.moderation.dto.ReportResponse;
 import com.example.demo.moderation.dto.ReportResolutionResponse;
 import com.example.demo.moderation.dto.ResolveReportRequest;
@@ -202,6 +203,49 @@ class ContentReportServiceTest {
         assertEquals(org.springframework.data.domain.Sort.Direction.DESC,
                 pageable.getSort().getOrderFor("id").getDirection());
         assertEquals(101, result.getTotalElements());
+    }
+
+    @Test
+    void listMine_scopes_to_reporter_maps_resolution_and_uses_stable_newest_first_sort() {
+        ContentReport newest = report(32L, 7L, ReportTargetType.POST, 22L, ReportStatus.HIDDEN);
+        newest.setCreatedAt(Instant.parse("2026-10-08T00:00:00Z"));
+        newest.setResolvedAt(Instant.parse("2026-10-08T01:00:00Z"));
+        ContentReport older = report(31L, 7L, ReportTargetType.THREAD, 11L, ReportStatus.PENDING);
+        Page<ContentReport> stored = new PageImpl<>(
+                List.of(newest, older),
+                org.springframework.data.domain.PageRequest.of(0, 20),
+                2
+        );
+        when(reportRepository.findByReporterId(eq(7L), any(Pageable.class))).thenReturn(stored);
+
+        Page<ReportHistoryResponse> result = service.listMine(7L, 1, 20);
+
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(reportRepository).findByReporterId(eq(7L), pageableCaptor.capture());
+        Pageable pageable = pageableCaptor.getValue();
+        assertEquals(0, pageable.getPageNumber());
+        assertEquals(20, pageable.getPageSize());
+        assertEquals(org.springframework.data.domain.Sort.Direction.DESC,
+                pageable.getSort().getOrderFor("createdAt").getDirection());
+        assertEquals(org.springframework.data.domain.Sort.Direction.DESC,
+                pageable.getSort().getOrderFor("id").getDirection());
+        assertEquals(List.of(32L, 31L), result.getContent().stream()
+                .map(ReportHistoryResponse::getId)
+                .toList());
+        assertEquals(ReportStatus.HIDDEN, result.getContent().get(0).getStatus());
+        assertEquals(newest.getResolvedAt(), result.getContent().get(0).getResolvedAt());
+        assertEquals(ReportStatus.PENDING, result.getContent().get(1).getStatus());
+    }
+
+    @Test
+    void listMine_requires_authentication() {
+        ResponseStatusException failure = assertThrows(
+                ResponseStatusException.class,
+                () -> service.listMine(null, 1, 20)
+        );
+
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), failure.getStatusCode().value());
+        verifyNoInteractions(reportRepository);
     }
 
     @Test

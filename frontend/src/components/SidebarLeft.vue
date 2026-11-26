@@ -143,6 +143,19 @@
         </li>
         <li>
           <router-link
+            to="/my/reports"
+            class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-200 hover:bg-gray-50 dark:hover:bg-gray-700/50"
+            :class="isMyReportsActive ? 'text-brandDay-600 bg-brandDay-50 dark:text-brandNight-400 dark:bg-brandNight-900/20' : 'text-gray-700 dark:text-gray-200'"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5 opacity-70 group-hover:opacity-100">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3.75 4.5 7.5v5.25c0 4.14 3.02 7.9 7.5 9 4.48-1.1 7.5-4.86 7.5-9V7.5L12 3.75Z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="m9.25 12 1.75 1.75 3.75-4" />
+            </svg>
+            <span>我的举报</span>
+          </router-link>
+        </li>
+        <li>
+          <router-link
             to="/settings"
             class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-200 hover:bg-gray-50 dark:hover:bg-gray-700/50"
             :class="isSettingsActive ? 'text-brandDay-600 bg-brandDay-50 dark:text-brandNight-400 dark:bg-brandNight-900/20' : 'text-gray-700 dark:text-gray-200'"
@@ -207,6 +220,7 @@ const isSettingsActive = computed(() => route.path.startsWith('/settings'))
 const isMyThreadsActive = computed(() => route.name === 'my-threads' || route.path === '/my/threads')
 const isMyPostsActive = computed(() => route.name === 'my-posts' || route.path === '/my/posts')
 const isMyBookmarksActive = computed(() => route.name === 'my-bookmarks' || route.path === '/my/bookmarks')
+const isMyReportsActive = computed(() => route.name === 'my-reports' || route.path === '/my/reports')
 const isAdminReportsActive = computed(() => route.name === 'admin-reports' || route.path === '/admin/reports')
 const isAdminCommunityActive = computed(() => route.name === 'admin-community' || route.path === '/admin/community')
 const governanceAccess = ref<GovernanceMe | null>(null)
