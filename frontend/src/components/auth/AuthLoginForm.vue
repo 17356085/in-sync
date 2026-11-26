@@ -1,11 +1,5 @@
 <template>
   <form class="space-y-4 p-4 sm:p-5" :aria-busy="submitting || sendingCode" @submit.prevent="onSubmitLogin">
-    <div class="ui-muted flex items-center gap-2.5 text-[10px] uppercase tracking-[0.18em]">
-      <span class="h-px flex-1 bg-gray-200 dark:bg-gray-700"></span>
-      <span>{{ modeLabel }}</span>
-      <span class="h-px flex-1 bg-gray-200 dark:bg-gray-700"></span>
-    </div>
-
     <AuthLoginIdentityField
       v-if="mode === 'phone-password'"
       v-model="form.phone"
@@ -277,13 +271,6 @@ let ownIssuedAuth: {
 function getAuthStore(): ReturnType<typeof useAuthStore> {
   return authStoreInstance || (authStoreInstance = useAuthStore())
 }
-
-const modeLabel = computed(() => {
-  if (mode.value === 'phone-password') return 'Phone Login'
-  if (mode.value === 'email-password') return 'Email Login'
-  if (mode.value === 'email-code') return 'Email Code Login'
-  return 'Phone Code Login'
-})
 
 const codeButtonLabel = computed(() => {
   if (sendingCode.value) return '发送中…'

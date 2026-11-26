@@ -37,8 +37,8 @@ const EMPTY_PROFILE: ProfileForm = {
 }
 
 const uiStore = useUIStore()
-const { dynamicBackgroundEnabled } = storeToRefs(uiStore)
-const { setDynamicBackgroundEnabled } = uiStore
+const { dynamicBackgroundEnabled, communityIllustrationsEnabled } = storeToRefs(uiStore)
+const { setDynamicBackgroundEnabled, setCommunityIllustrationsEnabled } = uiStore
 
 const profile = ref<ProfileForm>({ ...EMPTY_PROFILE })
 const profileBaseline = ref(profileSnapshot(profile.value))
@@ -118,6 +118,11 @@ function getErrorMessage(error: unknown, fallback: string): string {
 function onDynamicBackgroundChange(event: Event): void {
   const target = event.target as HTMLInputElement | null
   setDynamicBackgroundEnabled(!!target?.checked)
+}
+
+function onCommunityIllustrationsChange(event: Event): void {
+  const target = event.target as HTMLInputElement | null
+  setCommunityIllustrationsEnabled(!!target?.checked)
 }
 
 function normalizeId(value: unknown): Id | null {
@@ -616,6 +621,13 @@ onBeforeUnmount(() => {
           <span class="settings-toggle-help">在支持的设备上显示轻微的背景动效。</span>
         </span>
         <input id="settings-profile-dynamic-background" type="checkbox" :checked="dynamicBackgroundEnabled" @change="onDynamicBackgroundChange" />
+      </label>
+      <label for="settings-profile-community-illustrations" class="settings-toggle-row">
+        <span>
+          <span class="settings-toggle-title">社区背景插画</span>
+          <span class="settings-toggle-help">在宽屏的社区浏览页显示淡色插画。</span>
+        </span>
+        <input id="settings-profile-community-illustrations" type="checkbox" :checked="communityIllustrationsEnabled" @change="onCommunityIllustrationsChange" />
       </label>
     </section>
   </div>

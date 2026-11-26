@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiIcon from '@/components/UiIcon.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { listSections } from '@/api/sections'
@@ -403,11 +404,14 @@ onUnmounted(() => {
         <div class="ranking-pagination ui-pagination-controls">
           <button
             type="button"
-            class="ui-button"
+            class="ui-icon-button"
+            aria-label="上一页"
+            title="上一页"
             :disabled="loading || page <= 1"
             @click="setPage(page - 1)"
           >
-            上一页
+            <UiIcon name="previous" />
+            <span class="sr-only">上一页</span>
           </button>
           <span class="ui-page-position ui-muted text-sm md:hidden">{{ page }} / {{ totalPages }} 页</span>
           <label class="ui-page-position ui-muted hidden text-sm md:inline-flex">
@@ -424,11 +428,14 @@ onUnmounted(() => {
           </label>
           <button
             type="button"
-            class="ui-button"
+            class="ui-icon-button"
+            aria-label="下一页"
+            title="下一页"
             :disabled="loading || page >= totalPages"
             @click="setPage(page + 1)"
           >
-            下一页
+            <UiIcon name="next" />
+            <span class="sr-only">下一页</span>
           </button>
         </div>
       </div>

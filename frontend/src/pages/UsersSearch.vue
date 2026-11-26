@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiIcon from '@/components/UiIcon.vue'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { listUsers } from '@/api/users'
@@ -239,7 +240,7 @@ watch(page, (val) => {
               <span class="users-search__date">注册于 {{ formatAbsoluteDate(u.createdAt) || '未知日期' }}</span>
             </span>
             <span class="users-search__open" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="m9 5 7 7-7 7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              <UiIcon name="next" />
             </span>
           </router-link>
         </li>
@@ -248,12 +249,15 @@ watch(page, (val) => {
       <div v-if="showPagination" class="mt-6 flex flex-col gap-3 border-t border-[var(--ui-border)] pt-4 sm:flex-row sm:items-center sm:justify-between">
         <div class="text-xs text-[var(--ui-muted)]">共 {{ total }} 条 · 每页 {{ size }} 条</div>
         <div class="ui-pagination-controls">
-        <button 
-          class="ui-button"
+        <button
+          class="ui-icon-button"
+          aria-label="上一页"
+          title="上一页"
           :disabled="page<=1" 
           @click="prevPage"
         >
-          上一页
+          <UiIcon name="previous" />
+          <span class="sr-only">上一页</span>
         </button>
         <label class="ui-page-position ui-muted text-sm">
           <span>第</span>
@@ -267,12 +271,15 @@ watch(page, (val) => {
           />
           <span>/ {{ totalPages }} 页</span>
         </label>
-        <button 
-          class="ui-button"
+        <button
+          class="ui-icon-button"
+          aria-label="下一页"
+          title="下一页"
           :disabled="page >= totalPages"
           @click="nextPage"
         >
-          下一页
+          <UiIcon name="next" />
+          <span class="sr-only">下一页</span>
         </button>
         </div>
       </div>
@@ -315,7 +322,7 @@ watch(page, (val) => {
 
 .users-search__state {
   display: flex;
-  min-height: 16rem;
+  min-height: 12rem;
   align-items: center;
   justify-content: center;
   gap: 12px;

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiIcon from '@/components/UiIcon.vue'
 import { onMounted } from 'vue'
 import { listMyThreads, deleteThread } from '@/api/my'
 import { formatRelativeTime } from '@/composables/time'
@@ -83,10 +84,10 @@ function excerpt(item: Thread): string {
       <div class="ui-toolbar">
         <label class="owned-content__search">
           <span class="sr-only">搜索我的帖子</span>
-          <svg class="owned-content__search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="10.8" cy="10.8" r="5.8" stroke-width="1.7" /><path d="m15.2 15.2 4.2 4.2" stroke-width="1.7" stroke-linecap="round" /></svg>
+          <UiIcon name="search" class="owned-content__search-icon" />
           <input v-model="query.q" class="ui-field" placeholder="搜索我的帖子..." aria-label="搜索我的帖子" @keyup.enter="query.page=1; load()" />
         </label>
-        <button type="button" class="ui-button-primary" @click="query.page=1; load()"><svg class="owned-content__button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="10.8" cy="10.8" r="5.8" stroke-width="1.7" /><path d="m15.2 15.2 4.2 4.2" stroke-width="1.7" stroke-linecap="round" /></svg>搜索</button>
+        <button type="button" class="ui-button-primary" aria-label="搜索" title="搜索" @click="query.page=1; load()"><UiIcon name="search" class="owned-content__button-icon" /><span class="sr-only">搜索</span></button>
       </div>
 
       <div v-if="loading" class="ui-empty" role="status">正在加载...</div>
@@ -121,8 +122,8 @@ function excerpt(item: Thread): string {
           <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ui-border)] pt-3">
             <div class="text-xs text-[var(--ui-muted)]">ID: {{ item.id }}</div>
             <div class="flex flex-wrap items-center gap-2">
-              <router-link :to="'/threads/' + item.id" class="ui-button"><svg class="owned-content__button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 12s2.6-5 7-5 7 5 7 5-2.6 5-7 5-7-5-7-5Z" stroke-width="1.7" stroke-linejoin="round" /><circle cx="12" cy="12" r="1.8" stroke-width="1.7" /></svg>查看</router-link>
-              <router-link :to="'/threads/' + item.id + '/edit'" class="ui-button"><svg class="owned-content__button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m5 16.5-.7 3.2 3.2-.7L18 8.5 15.5 6 5 16.5Z" stroke-width="1.7" stroke-linejoin="round" /><path d="m14.5 7 2.5 2.5" stroke-width="1.7" stroke-linecap="round" /></svg>编辑</router-link>
+              <router-link :to="'/threads/' + item.id" class="ui-icon-button" aria-label="查看帖子" title="查看帖子"><UiIcon name="eye" /><span class="sr-only">查看</span></router-link>
+              <router-link :to="'/threads/' + item.id + '/edit'" class="ui-icon-button" aria-label="编辑帖子" title="编辑帖子"><UiIcon name="edit" /><span class="sr-only">编辑</span></router-link>
               <button type="button" class="ui-button border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900/60 dark:text-red-300 dark:hover:bg-red-950/30" @click="askRemove(item.id)">删除</button>
             </div>
           </div>
@@ -132,13 +133,19 @@ function excerpt(item: Thread): string {
       <footer class="flex flex-col gap-3 border-t border-[var(--ui-border)] px-4 py-4 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div class="text-xs text-[var(--ui-muted)]">共 {{ list.total || 0 }} 条 · 每页 {{ query.size }} 条</div>
         <div class="ui-pagination-controls">
-          <button type="button" class="ui-button" :disabled="loading || (query.page || 1) <= 1" @click="prevPage">上一页</button>
+          <button type="button" class="ui-icon-button" aria-label="上一页" title="上一页" :disabled="loading || (query.page || 1) <= 1" @click="prevPage">
+            <UiIcon name="previous" />
+            <span class="sr-only">上一页</span>
+          </button>
           <label class="ui-page-position ui-muted text-sm">
             <span>第</span>
             <input v-model="inputPage" aria-label="页码" class="ui-field text-center" inputmode="numeric" @keyup.enter="goToInputPage" @blur="goToInputPage" />
             <span>/ {{ totalPages }} 页</span>
           </label>
-          <button type="button" class="ui-button" :disabled="loading || (query.page || 1) >= totalPages" @click="nextPage">下一页</button>
+          <button type="button" class="ui-icon-button" aria-label="下一页" title="下一页" :disabled="loading || (query.page || 1) >= totalPages" @click="nextPage">
+            <UiIcon name="next" />
+            <span class="sr-only">下一页</span>
+          </button>
         </div>
       </footer>
     </section>

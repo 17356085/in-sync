@@ -87,7 +87,7 @@ watch(contentMarkdownHtml, async () => {
 </script>
 
 <template>
-  <section class="thread-content-section border-b border-[var(--ui-border)] px-5 py-7 sm:px-8 sm:py-9">
+  <section class="thread-content-section border-b border-[var(--ui-border)]">
     <div class="thread-content-layout" :class="{ 'thread-content-layout--with-toc': tableOfContents.length }">
       <div class="thread-content-main">
         <div
@@ -100,7 +100,7 @@ watch(contentMarkdownHtml, async () => {
         <p class="thread-toc-title">文章目录</p>
         <ol>
           <li v-for="entry in tableOfContents" :key="entry.id" :class="entry.level === 3 ? 'thread-toc-subitem' : ''">
-            <a :href="`#${entry.id}`">{{ entry.text }}</a>
+            <a :href="`#${entry.id}`" :title="entry.text">{{ entry.text }}</a>
           </li>
         </ol>
       </nav>
@@ -110,19 +110,17 @@ watch(contentMarkdownHtml, async () => {
 
 <style scoped>
 .thread-content-section {
+  padding: clamp(1rem, 2vw, 1.6rem) var(--thread-reading-inset);
   background: var(--ui-surface);
 }
 
 .thread-content-layout {
-  width: min(100%, 1280px);
-  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: .875rem;
 }
 
-.thread-content-main {
-  width: min(100%, 1000px);
-  min-width: 0;
-  margin-inline: auto;
-}
+.thread-content-main { width: min(100%, 52rem); min-width: 0; }
 
 .thread-content-main .prose {
   width: 100%;
@@ -147,26 +145,29 @@ watch(contentMarkdownHtml, async () => {
 }
 
 .thread-toc {
-  width: 100%;
-  margin: 0;
-  padding: 0.875rem 1rem;
-  border: 1px solid var(--ui-border);
-  border-radius: 0.75rem;
-  background: var(--ui-subtle);
-  position: sticky;
-  top: 6rem;
+  order: -1;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .25rem .75rem;
+  max-height: 7rem;
+  overflow-y: auto;
+  padding-block-end: .625rem;
+  border-bottom: 1px solid var(--ui-border);
 }
 
 .thread-toc-title {
-  margin: 0 0 0.5rem;
+  margin: 0;
   color: var(--ui-ink);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 650;
 }
 
 .thread-toc ol {
-  display: grid;
-  gap: 0.25rem;
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: .25rem .75rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -174,10 +175,7 @@ watch(contentMarkdownHtml, async () => {
 
 .thread-toc li {
   min-width: 0;
-}
-
-.thread-toc-subitem {
-  padding-left: 1rem;
+  max-width: 100%;
 }
 
 .thread-toc a {
@@ -192,6 +190,12 @@ watch(contentMarkdownHtml, async () => {
 .thread-toc a:hover {
   color: var(--ui-accent);
 }
+
+.prose :deep(h1) { font-size: clamp(1.25rem, 2.6vw, 1.65rem); margin-block: 1.25em .55em; }
+.prose :deep(h2) { font-size: clamp(1.125rem, 2.35vw, 1.375rem); margin-block: 1.2em .5em; }
+
+.prose > :deep(:first-child),
+.prose :deep(p:first-child > img:first-child) { margin-block-start: 0; }
 
 .prose :deep(h2),
 .prose :deep(h3) {
@@ -216,35 +220,27 @@ watch(contentMarkdownHtml, async () => {
   border-color: #374151;
 }
 
-@media (min-width: 1180px) {
+@container article (min-width: 54rem) {
   .thread-content-layout--with-toc {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(190px, 240px);
+    grid-template-columns: minmax(0, 1fr) minmax(135px, 10rem);
     align-items: start;
-    gap: clamp(2rem, 4vw, 4.5rem);
-  }
-
-  .thread-content-main {
-    width: 100%;
-  }
-}
-
-@media (max-width: 1179px) {
-  .thread-content-layout {
-    display: flex;
-    flex-direction: column;
+    gap: 1.5rem;
   }
 
   .thread-toc {
-    width: min(100%, 74ch);
-    margin: 0 auto 2rem;
-    position: static;
-    order: 1;
+    order: 0;
+    display: block;
+    position: sticky;
+    top: 6rem;
+    max-height: calc(100dvh - 8rem);
+    padding: 0 0 0 .875rem;
+    border-bottom: 0;
+    border-inline-start: 1px solid var(--ui-border);
   }
 
-  .thread-content-main {
-    width: min(100%, 1000px);
-    order: 2;
-  }
+  .thread-toc-title { margin-block-end: .375rem; }
+  .thread-toc ol { display: grid; }
+  .thread-toc-subitem { padding-inline-start: .65rem; }
 }
 </style>

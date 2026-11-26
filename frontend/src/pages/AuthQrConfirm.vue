@@ -2,11 +2,10 @@
   <section class="ui-page auth-focused-page qr-confirm-page">
     <div class="ui-panel auth-panel">
       <header class="auth-heading">
-        <div class="auth-heading-mark" aria-hidden="true">码</div>
         <div>
           <p class="auth-kicker">安全登录</p>
-        <h1 class="ui-title">移动端确认登录</h1>
-        <p class="ui-description">先扫码，再确认将当前账号用于桌面端登录。</p>
+          <h1 class="ui-title">移动端确认登录</h1>
+          <p class="ui-description">先扫码，再确认将当前账号用于桌面端登录。</p>
         </div>
       </header>
 
@@ -70,7 +69,6 @@
 .auth-focused-page { max-width: 560px; margin-inline: auto; }
 .auth-panel { display: grid; gap: 22px; padding: 26px 28px; }
 .auth-heading { display: flex; align-items: flex-start; gap: 12px; }
-.auth-heading-mark { display: grid; width: 34px; height: 34px; flex: none; place-items: center; border-radius: 8px; color: #fff; background: var(--ui-accent); font-size: .9rem; font-weight: 700; }
 .auth-kicker { margin-bottom: 7px; color: var(--ui-accent); font-size: .75rem; font-weight: 700; }
 .qr-session-summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 14px; border: 1px solid var(--ui-border); border-radius: 8px; background: color-mix(in srgb, var(--ui-subtle) 46%, var(--ui-surface)); font-size: .8125rem; }
 .qr-session-id { display: flex; min-width: 0; align-items: baseline; gap: 7px; }

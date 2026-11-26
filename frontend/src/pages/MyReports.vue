@@ -6,10 +6,7 @@
         <h1 class="ui-title">我的举报</h1>
         <p class="ui-description max-w-2xl">查看你提交的举报及处理结果。</p>
       </div>
-      <button type="button" class="ui-button shrink-0" :disabled="loading" @click="refreshReports">
-        <svg class="my-reports__button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M19 8a7 7 0 0 0-12.2-1.9L5 8M5 8V4m0 4h4M5 16a7 7 0 0 0 12.2 1.9L19 16m0 0v4m0-4h-4" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
-        刷新列表
-      </button>
+      <button type="button" class="ui-icon-button" aria-label="刷新列表" title="刷新列表" :disabled="loading" @click="refreshReports"><UiIcon name="refresh" /><span class="sr-only">刷新列表</span></button>
     </header>
 
     <section v-if="loading" class="ui-panel ui-empty" role="status" aria-live="polite">
@@ -51,9 +48,9 @@
       <nav v-if="totalPages > 1" class="flex flex-col gap-3 border-t border-[var(--ui-border)] px-4 py-4 text-sm sm:flex-row sm:items-center sm:justify-between" aria-label="我的举报分页">
         <span class="text-[var(--ui-muted)]">共 {{ total }} 条举报</span>
         <div class="ui-pagination-controls">
-          <button type="button" class="ui-button" :disabled="loading || currentPage <= 1" @click="goToPage(currentPage - 1)">上一页</button>
+          <button type="button" class="ui-icon-button" aria-label="上一页" title="上一页" :disabled="loading || currentPage <= 1" @click="goToPage(currentPage - 1)"><UiIcon name="previous" /><span class="sr-only">上一页</span></button>
           <span class="ui-page-position ui-muted">第 {{ currentPage }} / {{ totalPages }} 页</span>
-          <button type="button" class="ui-button" :disabled="loading || currentPage >= totalPages" @click="goToPage(currentPage + 1)">下一页</button>
+          <button type="button" class="ui-icon-button" aria-label="下一页" title="下一页" :disabled="loading || currentPage >= totalPages" @click="goToPage(currentPage + 1)"><UiIcon name="next" /><span class="sr-only">下一页</span></button>
         </div>
       </nav>
     </section>
@@ -62,13 +59,13 @@
 
 <style scoped>
 .my-reports__eyebrow { margin-bottom: 2px; color: var(--ui-accent); font-size: .75rem; font-weight: 700; letter-spacing: .08em; }
-.my-reports__button-icon { width: 17px; height: 17px; flex: 0 0 auto; }
 .my-reports__panel .ui-list-row { padding-block: 18px; }
 .my-reports__row { display: grid; gap: 10px; }
 .my-reports__status--pending { color: var(--ui-accent); background: var(--ui-accent-soft); }
 </style>
 
 <script setup lang="ts">
+import UiIcon from '@/components/UiIcon.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { listMyReports, type MyReport } from '@/api/reports'
 import { useAuthStore } from '@/stores/auth'

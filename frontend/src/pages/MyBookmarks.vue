@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiIcon from '@/components/UiIcon.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { listBookmarks, type BookmarkPage } from '@/api/bookmarkPages'
@@ -353,7 +354,7 @@ onUnmounted(() => {
         <template v-else>
           <h2>暂无收藏</h2>
           <p>收藏帖子后，它们会出现在这里。</p>
-          <router-link to="/discover" class="ui-button-primary mt-4">去发现帖子</router-link>
+          <router-link to="/discover" class="ui-button-primary mt-4"><UiIcon name="search" />去发现帖子</router-link>
         </template>
       </div>
 
@@ -361,7 +362,7 @@ onUnmounted(() => {
         <li v-for="item in bookmarks.items" :key="String(item.threadId)" class="ui-list-row my-bookmarks__row">
           <router-link :to="`/threads/${item.threadId}`" class="block min-w-0">
             <div class="my-bookmarks__row-title">
-              <svg class="my-bookmarks__bookmark-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M7 4.5h10v15l-5-3-5 3v-15Z" stroke-width="1.7" stroke-linejoin="round" /></svg>
+              <UiIcon name="bookmark" class="my-bookmarks__bookmark-icon" />
               <h2 class="line-clamp-2 text-base font-semibold leading-6 text-[var(--ui-ink)] hover:text-[var(--ui-accent)]">
               {{ item.title }}
               </h2>
@@ -378,21 +379,21 @@ onUnmounted(() => {
         <div class="flex flex-wrap items-center justify-between gap-4">
           <span class="text-xs text-[var(--ui-muted)]">共 {{ bookmarks.total }} 条 · 每页 {{ bookmarks.size || size }} 条</span>
           <div class="ui-pagination-controls">
-            <button type="button" class="ui-button disabled:opacity-50" :disabled="page <= 1" @click="setPage(page - 1)">上一页</button>
+            <button type="button" class="ui-icon-button" aria-label="上一页" title="上一页" :disabled="page <= 1" @click="setPage(page - 1)"><UiIcon name="previous" /><span class="sr-only">上一页</span></button>
             <label class="ui-page-position ui-muted text-sm"><span>第</span><input v-model="inputPage" aria-label="页码" class="ui-field text-center" inputmode="numeric" @keyup.enter="goToInputPage" @blur="goToInputPage" /><span>/ {{ totalPages }} 页</span></label>
-            <button type="button" class="ui-button disabled:opacity-50" :disabled="page >= totalPages" @click="setPage(page + 1)">下一页</button>
+            <button type="button" class="ui-icon-button" aria-label="下一页" title="下一页" :disabled="page >= totalPages" @click="setPage(page + 1)"><UiIcon name="next" /><span class="sr-only">下一页</span></button>
           </div>
         </div>
       </div>
 
       <div v-else-if="!loading && !error && !hasKnownTotal && (bookmarks.items.length > 0 || page > 1)" class="border-t border-[var(--ui-border)] px-4 py-4 sm:px-6">
         <nav aria-label="收藏翻页" class="ui-pagination-controls justify-between">
-          <button type="button" class="ui-button disabled:opacity-50" :disabled="page <= 1" @click="setPage(page - 1)">上一页</button>
+          <button type="button" class="ui-icon-button" aria-label="上一页" title="上一页" :disabled="page <= 1" @click="setPage(page - 1)"><UiIcon name="previous" /><span class="sr-only">上一页</span></button>
           <div class="ui-page-position ui-muted flex-wrap text-sm">
             <span>第 {{ page }} 页</span>
             <span>暂未获取总数</span>
           </div>
-          <button type="button" class="ui-button disabled:opacity-50" :disabled="!canLoadNextUnknown" @click="setPage(page + 1)">下一页</button>
+          <button type="button" class="ui-icon-button" aria-label="下一页" title="下一页" :disabled="!canLoadNextUnknown" @click="setPage(page + 1)"><UiIcon name="next" /><span class="sr-only">下一页</span></button>
         </nav>
       </div>
     </section>

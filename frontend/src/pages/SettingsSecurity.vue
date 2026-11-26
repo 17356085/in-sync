@@ -14,6 +14,7 @@ import {
 import { useAuthStore } from '@/stores/auth'
 import type { ApiError, SecurityContactChannel, SecurityContacts, SecuritySession } from '@/types'
 import { getStoredAccessToken, hasRealToken } from '@/utils/authStorage'
+import UiIcon from '@/components/UiIcon.vue'
 import { isValidEmail, isValidPhone } from '@/utils/validators'
 
 interface ContactForm {
@@ -474,7 +475,9 @@ onBeforeUnmount(() => {
                 <h3>{{ codeSent ? `确认新的${contactLabel}` : `设置新的${contactLabel}` }}</h3>
                 <p>{{ codeSent ? contactCodeHint : `验证码会发送到新的${contactLabel}。` }}</p>
               </div>
-              <button type="button" class="rounded p-1 text-lg leading-none hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:bg-gray-700" aria-label="关闭" :disabled="contactSubmitting" @click="closeContactEditor">×</button>
+              <button type="button" class="ui-icon-button" aria-label="关闭编辑" title="关闭编辑" :disabled="contactSubmitting" @click="closeContactEditor">
+                <UiIcon name="close" />
+              </button>
             </div>
 
             <div class="security-editor-body">

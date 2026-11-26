@@ -7,6 +7,7 @@ import { InteractionResponseError } from '@/api/interactionState'
 import { useAuthStore } from '@/stores/auth'
 import { storeToRefs } from 'pinia'
 import { getStoredAccessToken, hasRealToken } from '@/utils/authStorage'
+import UiIcon from '@/components/UiIcon.vue'
 import type { Thread } from '@/types'
 
 const props = defineProps<{
@@ -430,20 +431,19 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <header class="thread-detail-header border-b border-[var(--ui-border)] px-5 py-6 sm:px-8 sm:py-8">
+  <header class="thread-detail-header border-b border-[var(--ui-border)]">
     <div class="thread-detail-header-inner">
-      <button
-        type="button"
-        aria-label="返回"
-        class="ui-button thread-detail-back mt-1 h-10 w-10 shrink-0 !p-2 text-[var(--ui-muted)]"
-        @click="$emit('back')"
-      >
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-5 w-5">
-          <path fill-rule="evenodd" d="M11.03 3.97a.75.75 0 010 1.06l-6.22 6.22H21a.75.75 0 010 1.5H4.81l6.22 6.22a.75.75 0 11-1.06 1.06l-7.5-7.5a.75.75 0 010-1.06l7.5-7.5a.75.75 0 011.06 0z" clip-rule="evenodd" />
-        </svg>
-      </button>
       <div class="thread-detail-header-main">
-        <div class="thread-detail-meta mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--ui-muted)]">
+        <div class="thread-detail-meta mb-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--ui-muted)]">
+          <button
+            type="button"
+            aria-label="返回"
+            title="返回"
+            class="ui-icon-button thread-detail-back hidden shrink-0 text-[var(--ui-muted)] lg:inline-grid"
+            @click="$emit('back')"
+          >
+            <UiIcon name="back" />
+          </button>
           <router-link
             :to="{ name: 'discover', query: { sectionId: props.thread.sectionId, page: 1 } }"
             class="ui-tag"
@@ -469,11 +469,11 @@ onBeforeUnmount(() => {
           </router-link>
         </div>
 
-        <div class="thread-detail-author-row mt-5 flex flex-wrap items-center justify-between gap-3">
+        <div class="thread-detail-author-row mt-3 flex flex-wrap items-center gap-3">
           <router-link :to="props.thread.authorId ? (`/users/${props.thread.authorId}`) : '/users'" class="group flex min-w-0 items-center gap-2">
             <img
               :src="props.displayAuthorAvatarUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${props.thread.authorNickname || props.thread.authorUsername || 'U'}`"
-              class="thread-detail-avatar h-9 w-9 rounded-full bg-[var(--ui-subtle)] object-cover"
+              class="thread-detail-avatar h-8 w-8 rounded-full bg-[var(--ui-subtle)] object-cover"
               alt=""
             />
             <span class="truncate text-sm font-semibold text-[var(--ui-ink)] group-hover:text-[var(--ui-accent)]">
@@ -509,22 +509,13 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .thread-detail-header {
+  padding: .875rem var(--thread-reading-inset) 1.25rem;
   background: var(--ui-surface);
 }
 
-.thread-detail-header-inner {
-  display: flex;
-  min-width: 0;
-  align-items: flex-start;
-  gap: 1rem;
-  width: min(100%, 1000px);
-  margin-inline: auto;
-}
+.thread-detail-header-inner { min-width: 0; }
 
-.thread-detail-header-main {
-  min-width: 0;
-  flex: 1;
-}
+.thread-detail-back { margin-inline-start: -0.65rem; }
 
 .thread-detail-title {
   font-size: clamp(1.5rem, 4vw, 2.125rem);
@@ -541,18 +532,6 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 639px) {
-  .thread-detail-header {
-    padding-inline: 1rem;
-  }
-
-  .thread-detail-header-inner {
-    gap: 0.625rem;
-  }
-
-  .thread-detail-back {
-    margin-left: -0.25rem;
-  }
-
   .thread-detail-title {
     font-size: 1.5rem;
   }

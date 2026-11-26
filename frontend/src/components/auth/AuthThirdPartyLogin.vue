@@ -1,10 +1,6 @@
 <template>
   <div class="border-t border-gray-200 px-4 py-3 dark:border-gray-700">
-    <div class="ui-muted flex items-center gap-3 text-[11px] uppercase tracking-[0.18em]">
-      <span class="h-px flex-1 bg-gray-200 dark:bg-gray-700"></span>
-      <span>第三方登录</span>
-      <span class="h-px flex-1 bg-gray-200 dark:bg-gray-700"></span>
-    </div>
+    <p class="ui-muted text-center text-xs font-medium">第三方登录</p>
     <div class="mt-3 flex flex-wrap items-center justify-center gap-2">
       <button
         v-for="provider in providers"

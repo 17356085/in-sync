@@ -12,6 +12,7 @@ import { beautifyMarkdown, useDraft } from '@/composables/useMarkdownTools'
 import { useSectionOptions } from '@/composables/useSectionOptions'
 import MarkdownTextareaEditor from '@/components/MarkdownTextareaEditor.vue'
 import ThreadTagField from '@/components/ThreadTagField.vue'
+import UiIcon from '@/components/UiIcon.vue'
 import type { Id } from '@/types'
 import { THREAD_CONTENT_MAX_LENGTH } from '@/config/contentLimits'
 import { parseThreadTags } from '@/utils/threadTags'
@@ -454,6 +455,7 @@ onUnmounted(() => {
         <h1 class="ui-title">发帖</h1>
       </div>
       <button type="button" :disabled="editorBusy" class="ui-button-primary thread-write-submit" @click="submit">
+        <UiIcon name="send" />
         {{ submitting ? '发布中...' : creationUnconfirmed ? '再次发布' : '发布' }}
       </button>
       <div class="thread-write-status thread-write-status--header" aria-live="polite">
@@ -461,7 +463,7 @@ onUnmounted(() => {
           {{ error }}
           <router-link v-if="creationUnconfirmed" data-testid="unconfirmed-create-link" to="/my/threads" target="_blank" rel="noopener noreferrer">在新标签页核对我的帖子</router-link>
         </span>
-        <span v-else-if="success" class="thread-write-success" role="status">{{ success }}</span>
+        <span v-else-if="success" class="thread-write-success thread-write-success-wave" role="status"><UiIcon name="activity" /><span>{{ success }}</span></span>
         <span v-else-if="draftMessage" class="ui-muted" role="status">{{ draftMessage }}</span>
         <router-link v-if="createdThreadId != null" :to="`/threads/${createdThreadId}`" class="thread-write-link">查看帖子</router-link>
       </div>
@@ -477,6 +479,7 @@ onUnmounted(() => {
       >
         <span>账号信息正在加载，草稿暂时无法保存，请保持页面打开。</span>
         <button type="button" class="ui-button min-h-9 px-3 py-1 text-sm" :disabled="identityRefreshPending" @click="retryAccountInfo">
+          <UiIcon name="refresh" />
           {{ identityRefreshPending ? '正在获取账号信息...' : '重试账号信息' }}
         </button>
         <span v-if="identityRefreshError" class="basis-full text-sm" role="alert" aria-live="assertive">{{ identityRefreshError }}</span>
@@ -519,7 +522,7 @@ onUnmounted(() => {
                 <p v-if="sectionsLoading" class="ui-muted mt-1 text-xs" role="status" aria-live="polite">正在加载分区...</p>
                 <div v-else-if="sectionsError" class="ui-error mt-2 flex flex-wrap items-center gap-2 text-sm" role="alert" aria-live="assertive">
                   <span>{{ sectionsError }}</span>
-                  <button type="button" class="ui-button min-h-9 px-3 py-1 text-sm" @click="loadSections">重试</button>
+                  <button type="button" class="ui-button min-h-9 px-3 py-1 text-sm" @click="loadSections"><UiIcon name="refresh" />重试</button>
                 </div>
                 <p v-else-if="sections.length === 0" class="ui-muted mt-2 text-sm" role="status">暂无可用分区</p>
               </div>
@@ -531,9 +534,9 @@ onUnmounted(() => {
 
           <div class="thread-write-footer">
             <div class="thread-write-actions">
-              <button type="button" class="ui-button" :disabled="editorBusy" @click="onSaveDraft">保存到本机</button>
+              <button type="button" class="ui-button" :disabled="editorBusy" @click="onSaveDraft"><UiIcon name="copy" />保存到本机</button>
               <button type="button" class="ui-button" :disabled="editorBusy" @click="beautifyContent">{{ beautifying ? '美化中...' : '美化内容' }}</button>
-              <button v-if="draftHasData" type="button" class="ui-button" @click="onClearDraft">清除草稿</button>
+              <button v-if="draftHasData" type="button" class="ui-button" @click="onClearDraft"><UiIcon name="trash" />清除草稿</button>
             </div>
             <div v-if="!isLoggedIn" class="thread-write-login ui-muted">
               <span>请先登录后再发帖</span>
@@ -684,9 +687,28 @@ onUnmounted(() => {
 }
 
 .thread-write-success {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
   color: var(--ui-accent);
   font-size: 0.875rem;
   font-weight: 600;
+}
+
+.thread-write-success-wave > svg {
+  width: 1rem;
+  height: 1rem;
+  animation: thread-write-success-wave 650ms ease-out both;
+}
+
+@keyframes thread-write-success-wave {
+  0% { transform: scale(0.78); opacity: 0.45; }
+  55% { transform: scale(1.16); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thread-write-success-wave > svg { animation: none; }
 }
 
 .thread-write-notice {

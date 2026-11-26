@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiIcon from '@/components/UiIcon.vue'
 import { nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { getRecoveryEmail, requestRecoveryEmailVerification, confirmRecoveryEmailVerification } from '@/api/settings'
 import type { ApiError, RecoveryEmailStatus } from '@/types'
@@ -207,7 +208,7 @@ onBeforeUnmount(() => {
           <div class="ui-error text-sm" role="alert">
             请先在账户设置中保存邮箱，再进行验证。
           </div>
-          <router-link to="/settings?tab=account" class="ui-button">返回账户信息</router-link>
+          <router-link to="/settings?tab=account" class="ui-button"><UiIcon name="back" />返回账户信息</router-link>
         </template>
 
         <form v-else class="space-y-4" @submit.prevent="sent ? confirmCode() : requestCode()">
@@ -261,7 +262,7 @@ onBeforeUnmount(() => {
           <p v-if="message" :class="messageError ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-300'" :role="messageError ? 'alert' : 'status'" aria-live="polite">{{ message }}</p>
 
           <div class="settings-form-actions">
-            <router-link to="/settings?tab=account" class="ui-button">返回账户信息</router-link>
+            <router-link to="/settings?tab=account" class="ui-button"><UiIcon name="back" />返回账户信息</router-link>
             <button id="settings-recovery-email-submit" type="submit" class="ui-button-primary disabled:opacity-60" :disabled="submitting || cooldown > 0 && !sent">
               {{ submitting ? (sent ? '验证中…' : '发送中…') : (sent ? '确认邮箱' : '发送验证码') }}
             </button>

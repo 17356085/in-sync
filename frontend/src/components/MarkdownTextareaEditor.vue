@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { defineAsyncComponent, ref, useId, watch } from 'vue'
 import { useMarkdownTextareaState } from '@/components/markdown/useMarkdownTextareaState'
+import UiIcon from '@/components/UiIcon.vue'
 
 const LiveMarkdownSurface = defineAsyncComponent(() => import('@/components/LiveMarkdownSurface.vue'))
 
@@ -87,29 +88,29 @@ watch(showPreview, (isPreviewVisible) => {
         class="min-w-0"
         aria-label="常用格式"
       >
-        <button type="button" class="markdown-editor-tool ui-button" title="粗体" :disabled="disabled" @click="insertMarkdown('bold')">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h6.2a4.3 4.3 0 0 1 2.2 8 4.5 4.5 0 0 1-2.2 8H7V4Zm3 2.8v4.1h3c1.2 0 2-.8 2-2s-.8-2.1-2-2.1h-3Zm0 6.9v5.5h3.1c1.5 0 2.5-1 2.5-2.7s-1-2.8-2.5-2.8H10Z" /></svg>
-          <span>粗体</span>
+        <button type="button" class="markdown-editor-tool ui-icon-button" title="粗体" :disabled="disabled" @click="insertMarkdown('bold')">
+          <UiIcon name="bold" />
+          <span class="sr-only">粗体</span>
         </button>
-        <button type="button" class="markdown-editor-tool ui-button" title="插入链接" :disabled="disabled" @click="insertMarkdown('link')">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.4 14.6 8 16a3.5 3.5 0 0 1-5-5l3-3a3.5 3.5 0 0 1 5 0l.8.8-1.4 1.4-.8-.8a1.5 1.5 0 0 0-2.2 0l-3 3a1.5 1.5 0 0 0 2.2 2.2l1.4-1.4 1.4 1.4Zm5.2-5.2L16 8a3.5 3.5 0 0 1 5 5l-3 3a3.5 3.5 0 0 1-5 0l-.8-.8 1.4-1.4.8.8a1.5 1.5 0 0 0 2.2 0l3-3a1.5 1.5 0 0 0-2.2-2.2L16 10.8l-1.4-1.4Zm-5.1 4.3 5-5 1.4 1.4-5 5-1.4-1.4Z" /></svg>
-          <span>链接</span>
+        <button type="button" class="markdown-editor-tool ui-icon-button" title="插入链接" :disabled="disabled" @click="insertMarkdown('link')">
+          <UiIcon name="link" />
+          <span class="sr-only">链接</span>
         </button>
-        <button type="button" class="markdown-editor-tool ui-button" title="插入图片" :disabled="disabled" @click="insertMarkdown('image')">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-13Zm2 .5v9.9l3.5-3.5 2.7 2.7 2.1-2.1 4.2 4.2V6H6Zm2.8 3.5a1.7 1.7 0 1 0 3.4 0 1.7 1.7 0 0 0-3.4 0Z" /></svg>
-          <span>图片</span>
+        <button type="button" class="markdown-editor-tool ui-icon-button" title="插入图片" :disabled="disabled" @click="insertMarkdown('image')">
+          <UiIcon name="image" />
+          <span class="sr-only">图片</span>
         </button>
         <button
           type="button"
-          class="markdown-editor-tool markdown-editor-more ui-button lg:hidden"
+          class="markdown-editor-tool ui-icon-button lg:hidden"
           :disabled="disabled"
           :title="showMoreFormats ? '收起更多格式' : '更多格式'"
           :aria-expanded="showMoreFormats"
           :aria-controls="moreFormatsId"
           @click="showMoreFormats = !showMoreFormats"
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm6 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm6 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z" /></svg>
-          <span>{{ showMoreFormats ? '收起' : '更多' }}</span>
+          <UiIcon name="more" />
+          <span class="sr-only">{{ showMoreFormats ? '收起' : '更多' }}</span>
         </button>
       </div>
       <div
@@ -118,29 +119,29 @@ watch(showPreview, (isPreviewVisible) => {
         :class="mobilePreviewExclusive && showPreview ? 'hidden lg:flex' : (showMoreFormats ? 'flex' : 'hidden lg:flex')"
         aria-label="更多格式"
       >
-        <button type="button" class="markdown-editor-tool ui-button" title="斜体" :disabled="disabled" @click="insertMarkdown('italic')">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4h9v2.8h-3.1l-3.7 10.4H15V20H6v-2.8h3.1l3.7-10.4H10V4Z" /></svg>
-          <span>斜体</span>
+        <button type="button" class="markdown-editor-tool ui-icon-button" title="斜体" :disabled="disabled" @click="insertMarkdown('italic')">
+          <UiIcon name="italic" />
+          <span class="sr-only">斜体</span>
         </button>
-        <button type="button" class="markdown-editor-tool ui-button" title="标题" :disabled="disabled" @click="insertMarkdown('heading')">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h3.2v5.3h7.6V5H19v14h-3.2v-5.8H8.2V19H5V5Z" /></svg>
-          <span>标题</span>
+        <button type="button" class="markdown-editor-tool ui-icon-button" title="标题" :disabled="disabled" @click="insertMarkdown('heading')">
+          <UiIcon name="heading" />
+          <span class="sr-only">标题</span>
         </button>
-        <button type="button" class="markdown-editor-tool ui-button" title="引用" :disabled="disabled" @click="insertMarkdown('quote')">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h2v14H5V5Zm4 0h10v2H9V5Zm0 6h8v2H9v-2Zm0 6h10v2H9v-2Z" /></svg>
-          <span>引用</span>
+        <button type="button" class="markdown-editor-tool ui-icon-button" title="引用" :disabled="disabled" @click="insertMarkdown('quote')">
+          <UiIcon name="quote" />
+          <span class="sr-only">引用</span>
         </button>
-        <button type="button" class="markdown-editor-tool ui-button" title="代码块" :disabled="disabled" @click="insertMarkdown('code')">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8.7 6.3-5.7 5.7 5.7 5.7 1.4-1.4L5.8 12l4.3-4.3-1.4-1.4Zm6.6 0-1.4 1.4 4.3 4.3-4.3 4.3 1.4 1.4 5.7-5.7-5.7-5.7ZM13.3 4l-3 16h2.1l3-16h-2.1Z" /></svg>
-          <span>代码块</span>
+        <button type="button" class="markdown-editor-tool ui-icon-button" title="代码块" :disabled="disabled" @click="insertMarkdown('code')">
+          <UiIcon name="code" />
+          <span class="sr-only">代码块</span>
         </button>
-        <button type="button" class="markdown-editor-tool ui-button" title="列表" :disabled="disabled" @click="insertMarkdown('list')">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h2v2H5V6Zm4 0h10v2H9V6ZM5 11h2v2H5v-2Zm4 0h10v2H9v-2ZM5 16h2v2H5v-2Zm4 0h10v2H9v-2Z" /></svg>
-          <span>列表</span>
+        <button type="button" class="markdown-editor-tool ui-icon-button" title="列表" :disabled="disabled" @click="insertMarkdown('list')">
+          <UiIcon name="list" />
+          <span class="sr-only">列表</span>
         </button>
-        <button type="button" class="markdown-editor-tool ui-button" title="有序列表" :disabled="disabled" @click="insertMarkdown('ordered-list')">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h2v2H4V6Zm4 0h12v2H8V6ZM4 11h2v2H4v-2Zm4 0h12v2H8v-2ZM4 16h2v2H4v-2Zm4 0h12v2H8v-2Z" /></svg>
-          <span>有序列表</span>
+        <button type="button" class="markdown-editor-tool ui-icon-button" title="有序列表" :disabled="disabled" @click="insertMarkdown('ordered-list')">
+          <UiIcon name="orderedList" />
+          <span class="sr-only">有序列表</span>
         </button>
       </div>
       <div class="markdown-editor-mode">
@@ -153,11 +154,11 @@ watch(showPreview, (isPreviewVisible) => {
           :aria-pressed="sourceMode"
           @click="toggleSourceMode"
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8.7 7.3-4.7 4.7 4.7 4.7 1.4-1.4L6.8 12l3.3-3.3-1.4-1.4Zm6.6 0-1.4 1.4 3.3 3.3-3.3 3.3 1.4 1.4 4.7-4.7-4.7-4.7ZM13.3 4l-3 16h2.1l3-16h-2.1Z" /></svg>
+          <UiIcon name="code" />
           <span>{{ sourceMode ? '返回编辑' : '源代码' }}</span>
         </button>
         <button v-if="!live" type="button" class="markdown-editor-mode-button ui-button" :disabled="disabled" :aria-pressed="showPreview" @click="showPreview = !showPreview">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5c5.4 0 9.2 5.2 9.8 6.1a1.5 1.5 0 0 1 0 1.8C21.2 13.8 17.4 19 12 19s-9.2-5.2-9.8-6.1a1.5 1.5 0 0 1 0-1.8C2.8 10.2 6.6 5 12 5Zm0 2c-3.5 0-6.3 3.1-7.5 5 1.2 1.9 4 5 7.5 5s6.3-3.1 7.5-5c-1.2-1.9-4-5-7.5-5Zm0 1.8A3.2 3.2 0 1 1 12 15a3.2 3.2 0 0 1 0-6.2Zm0 2A1.2 1.2 0 1 0 12 13a1.2 1.2 0 0 0 0-2.2Z" /></svg>
+          <UiIcon name="eye" />
           <span v-if="showPreview">
             <span v-if="mobilePreviewExclusive" class="lg:hidden">返回编辑</span>
             <span :class="mobilePreviewExclusive ? 'hidden lg:inline' : ''">隐藏预览</span>
@@ -338,7 +339,6 @@ watch(showPreview, (isPreviewVisible) => {
   margin-left: auto;
 }
 
-.markdown-editor-tool,
 .markdown-editor-mode-button {
   min-height: 2.5rem;
   min-width: 2.5rem;
@@ -352,7 +352,6 @@ watch(showPreview, (isPreviewVisible) => {
   width: 1rem;
   height: 1rem;
   flex: none;
-  fill: currentColor;
 }
 
 .markdown-editor-count {
@@ -417,18 +416,6 @@ watch(showPreview, (isPreviewVisible) => {
   .markdown-editor--writing .markdown-editor-surface :deep(.cm-content) {
     min-height: max(27rem, calc(100svh - 16rem));
   }
-  .markdown-editor--writing .markdown-editor-tool {
-    position: relative;
-    padding-inline: .5rem;
-  }
-  .markdown-editor--writing .markdown-editor-tool > span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
 }
 
 .markdown-editor-upload-status {
@@ -468,23 +455,6 @@ watch(showPreview, (isPreviewVisible) => {
   .markdown-editor-primary-tools,
   .markdown-editor-more-tools {
     width: 100%;
-  }
-
-  .markdown-editor-tool {
-    position: relative;
-    flex: 0 0 2.75rem;
-    width: 2.75rem;
-    padding-inline: 0.5rem;
-  }
-
-  .markdown-editor-tool > span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
 
   .markdown-editor-mode {

@@ -8,8 +8,8 @@
           {{ roleDescription }}举报内容会按服务器确认的分区范围显示；每次处理都需要留下理由。
         </p>
       </div>
-      <button v-if="adminState === 'allowed'" type="button" class="ui-button admin-refresh" :disabled="loading || pendingReportId !== null" @click="refreshReports">
-        刷新列表
+      <button v-if="adminState === 'allowed'" type="button" class="ui-icon-button admin-refresh" aria-label="刷新列表" title="刷新列表" :disabled="loading || pendingReportId !== null" @click="refreshReports">
+        <UiIcon name="refresh" />
       </button>
     </header>
 
@@ -132,6 +132,7 @@ import {
 import { getGovernanceMe, type GovernanceMe } from '@/api/governance'
 import { useAuthStore } from '@/stores/auth'
 import { getStoredAccessToken } from '@/utils/authStorage'
+import UiIcon from '@/components/UiIcon.vue'
 import type { Id } from '@/types'
 
 type AdminViewState = 'checking' | 'allowed' | 'denied' | 'error'
@@ -488,7 +489,7 @@ onBeforeUnmount(() => {
 }
 @media (max-width: 460px) {
   .admin-heading { display: block; }
-  .admin-refresh { width: 100%; margin-top: 12px; }
+  .admin-refresh { width: 44px; margin-top: 12px; margin-left: auto; }
   .admin-filter-select, .admin-filter-submit { flex: 1 1 100%; width: 100%; }
   .admin-record-actions > .ui-button, .admin-record-actions > .ui-button-primary { flex: 1 1 auto; }
 }

@@ -10,9 +10,7 @@
       :aria-expanded="mobileSearchOpen"
       @click="toggleMobileSearch"
     >
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-5 w-5" aria-hidden="true">
-        <path fill-rule="evenodd" d="M12.9 14.32a8 8 0 111.41-1.41l4.39 4.39a1 1 0 01-1.42 1.42l-4.38-4.4zM14 8a6 6 0 11-12 0 6 6 0 0112 0z" clip-rule="evenodd" />
-      </svg>
+      <UiIcon name="search" />
     </button>
 
     <div
@@ -31,14 +29,14 @@
           <button
             type="button"
             class="flex min-h-11 flex-1 items-center justify-center rounded px-3 py-1 whitespace-nowrap lg:flex-none lg:px-4"
-            :class="searchType === 'threads' ? 'bg-brandDay-50 text-brandDay-700 dark:bg-brandNight-900/40 dark:text-brandNight-200' : 'hover:bg-gray-100 dark:hover:bg-gray-700'"
+            :class="searchType === 'threads' ? 'bg-[var(--ui-accent-soft)] text-[var(--ui-accent)]' : 'hover:bg-gray-100 dark:hover:bg-gray-700'"
             :aria-pressed="searchType === 'threads'"
             @click="emit('update:search-type', 'threads')"
           >搜帖子</button>
           <button
             type="button"
             class="flex min-h-11 flex-1 items-center justify-center rounded px-3 py-1 whitespace-nowrap lg:flex-none lg:px-4"
-            :class="searchType === 'users' ? 'bg-brandDay-50 text-brandDay-700 dark:bg-brandNight-900/40 dark:text-brandNight-200' : 'hover:bg-gray-100 dark:hover:bg-gray-700'"
+            :class="searchType === 'users' ? 'bg-[var(--ui-accent-soft)] text-[var(--ui-accent)]' : 'hover:bg-gray-100 dark:hover:bg-gray-700'"
             :aria-pressed="searchType === 'users'"
             @click="emit('update:search-type', 'users')"
           >搜用户</button>
@@ -58,14 +56,12 @@
           />
           <button
             type="button"
-            class="absolute right-1 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded bg-brandDay-600 p-2 text-white hover:bg-brandDay-700 focus:outline-none focus:ring-2 focus:ring-brandDay-600 motion-safe:transition-colors motion-safe:transition-transform motion-safe:duration-150 active:scale-95 dark:bg-brandNight-600 dark:hover:bg-brandNight-700 dark:focus:ring-accentCyan-400"
+            class="absolute right-1 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded bg-[var(--ui-primary)] p-2 text-white hover:bg-[var(--ui-primary-hover)] motion-safe:transition-colors"
             aria-label="搜索"
             title="搜索"
             @click="emitSearch"
           >
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4" aria-hidden="true">
-              <path fill-rule="evenodd" d="M12.9 14.32a8 8 0 111.41-1.41l4.39 4.39a1 1 0 01-1.42 1.42l-4.38-4.4zM14 8a6 6 0 11-12 0 6 6 0 0112 0z" clip-rule="evenodd" />
-            </svg>
+            <UiIcon name="search" />
             <span class="sr-only">搜索</span>
           </button>
 
@@ -74,7 +70,7 @@
           >
             <div v-if="history?.length" class="flex items-center justify-between gap-2 px-2 py-1 text-xs">
               <span class="font-medium">搜索历史</span>
-              <button type="button" class="ui-muted p-1" aria-label="清除搜索历史" @click="emit('clear-history')">清除</button>
+              <button type="button" class="ui-icon-button" aria-label="清除搜索历史" title="清除搜索历史" @click="emit('clear-history')"><UiIcon name="trash" /></button>
             </div>
             <ul v-if="history?.length" class="ui-scroll ui-scroll-on-interaction max-h-48 overflow-auto text-sm">
               <li v-for="entry in history" :key="entry.type + ':' + entry.query">
@@ -139,6 +135,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/UiIcon.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { normalizeImageUrl } from '@/utils/image'
 import { highlightText } from '@/utils/text'

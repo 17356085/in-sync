@@ -133,7 +133,13 @@ def test_discover_keeps_the_discussion_flow_and_a_separate_context_column(page: 
     assert first["width"] >= (first["width"] + context["width"]) * 0.72
     assert 200 <= context["width"] <= 310
     shell = page.locator(".community-layout").bounding_box()
-    assert shell and shell["width"] >= min(width * 0.91, 1900)
+    assert shell and 1200 <= shell["width"] <= 1680
+    assert shell["x"] >= width * (0.10 if width >= 1920 else 0.06)
+    right_margin = width - shell["x"] - shell["width"]
+    assert abs(shell["x"] - right_margin) <= 20  # A vertical scrollbar can occupy one side.
+    header = page.locator("header .community-shell").bounding_box()
+    assert header and abs(header["x"] - shell["x"]) <= 1
+    assert abs(header["width"] - shell["width"]) <= 1
     assert_header_fits(page, width)
 
 @pytest.mark.ui
@@ -302,3 +308,67 @@ def test_login_dialog_keyboard_focus_and_escape(page: Page, width: int) -> None:
     page.keyboard.press("Escape")
     expect(dialog).to_be_hidden()
     expect(trigger).to_be_focused()
+
+
+
+@pytest.mark.ui
+@pytest.mark.parametrize("dark", (False, True))
+def test_community_artwork_stays_at_the_edges_and_can_be_disabled(page: Page, dark: bool) -> None:
+    page.set_viewport_size({"width": 1920, "height": 1080})
+    install_fixtures(page, dark=dark)
+    page.route("**/api/v1/sections?*", lambda route: route.fulfill(json={
+        "items": [{"id": 4, "name": "文学阅读", "slug": "literature"}],
+        "total": 1, "page": 1, "size": 20,
+    }))
+    page.goto(BASE_URL + "/discover")
+    backdrop = page.locator(".community-artwork")
+    artwork = page.locator(".community-artwork-left")
+    cover = page.get_by_role("link", name="文学阅读", exact=True)
+    expect(backdrop).to_be_visible()
+    expect(backdrop).to_have_attribute("aria-hidden", "true")
+    expect(backdrop).to_have_css("pointer-events", "none")
+    expect(backdrop).to_have_css("opacity", "0.24" if dark else "0.32")
+    assert f"shore-left-{'dark' if dark else 'light'}" in artwork.evaluate(
+        "element => getComputedStyle(element).backgroundImage"
+    )
+    expect(cover).to_have_attribute("href", "/discover?sectionId=4&page=1")
+
+    page.set_viewport_size({"width": 390, "height": 844})
+    expect(backdrop).to_be_hidden()
+    expect(cover).to_be_visible()
+
+    page.set_viewport_size({"width": 1920, "height": 1080})
+    page.goto(BASE_URL + "/settings")
+    expect(backdrop).to_have_count(0)
+    preference = page.locator("#settings-profile-community-illustrations")
+    expect(preference).to_be_checked()
+    preference.uncheck()
+
+    page.goto(BASE_URL + "/discover")
+    expect(backdrop).to_have_count(0)
+    expect(cover).to_be_visible()
+
+
+
+@pytest.mark.ui
+@pytest.mark.parametrize("width", (390, 1920))
+def test_article_aligns_title_summary_and_prose_without_duplicate_guest_copy(page: Page, width: int) -> None:
+    page.set_viewport_size({"width": width, "height": 900})
+    install_fixtures(page, authenticated=False)
+    page.route("**/api/v1/threads/41", lambda route: route.fulfill(json={
+        **THREAD, "title": "一起分享近期的阅读心得", "content": "先分享几条观察。\n\n## 阅读要点\n\n讨论从这里开始。",
+    }))
+    page.route("**/api/v1/ai/summary/41", lambda route: route.fulfill(status=401, json={"message": "Unauthorized"}))
+    page.goto(BASE_URL + "/threads/41")
+    article = page.locator(".thread-detail-article")
+    expect(article.get_by_text("登录后可以查看和生成 AI 摘要。", exact=True)).to_have_count(1)
+    title = article.locator("h1").bounding_box()
+    summary = article.get_by_text("AI 摘要", exact=True).bounding_box()
+    prose = article.get_by_text("先分享几条观察。", exact=True).bounding_box()
+    outline = article.get_by_role("navigation", name="文章目录")
+    expect(outline.get_by_role("link", name="阅读要点")).to_have_attribute("href", "#thread-heading-1")
+    assert title and summary and prose
+    assert abs(title["x"] - summary["x"]) <= 1
+    assert abs(title["x"] - prose["x"]) <= 1
+    assert prose["y"] < 420
+    assert_header_fits(page, width)

@@ -146,7 +146,7 @@ describe('SettingsNotificationsTab background notification refresh', () => {
     wrappers.push(wrapper)
 
     signalNotificationChanges('changed')
-    await wrapper.findAll('button').find((button) => button.text() === '刷新')!.trigger('click')
+    await wrapper.get('button[aria-label="刷新通知"]').trigger('click')
     expect(listNotificationsMock).toHaveBeenCalledTimes(2)
 
     initial.resolve(page('旧手动前数据'))

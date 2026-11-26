@@ -14,6 +14,7 @@ import { beautifyMarkdown } from '@/composables/useMarkdownTools'
 import { useSectionOptions } from '@/composables/useSectionOptions'
 import MarkdownTextareaEditor from '@/components/MarkdownTextareaEditor.vue'
 import ThreadTagField from '@/components/ThreadTagField.vue'
+import UiIcon from '@/components/UiIcon.vue'
 import type { Id } from '@/types'
 import { parseThreadTags } from '@/utils/threadTags'
 
@@ -370,7 +371,7 @@ onUnmounted(() => {
         <h1 class="ui-title">编辑帖子</h1>
       </div>
       <div class="thread-write-header-actions">
-        <button type="button" class="ui-button thread-write-cancel" @click="cancel">返回我的帖子</button>
+        <button type="button" class="ui-button thread-write-cancel" @click="cancel"><UiIcon name="back" />返回我的帖子</button>
         <button type="button" class="ui-button-primary thread-write-submit" :disabled="editorBusy" @click="submit">
           {{ submitting ? '保存中...' : saveUnconfirmed ? '再次保存' : '保存修改' }}
         </button>
@@ -380,7 +381,7 @@ onUnmounted(() => {
           {{ error }}
           <router-link v-if="saveUnconfirmed" data-testid="unconfirmed-edit-link" :to="`/threads/${threadId}`" target="_blank" rel="noopener noreferrer">在新标签页查看帖子</router-link>
         </span>
-        <span v-else-if="success" class="thread-write-success" role="status">{{ success }}</span>
+        <span v-else-if="success" class="thread-write-success thread-write-success-wave" role="status"><UiIcon name="activity" /><span>{{ success }}</span></span>
       </div>
     </header>
 
@@ -392,7 +393,7 @@ onUnmounted(() => {
       <div v-else-if="threadLoadError" class="thread-write-state thread-write-state--error" role="alert" aria-live="assertive">
         <strong>暂时无法加载这篇帖子</strong>
         <p>{{ threadLoadError }}</p>
-        <button type="button" class="ui-button" @click="retryThread">重试</button>
+        <button type="button" class="ui-button" @click="retryThread"><UiIcon name="refresh" />重试</button>
       </div>
       <section v-else class="thread-write-content" aria-label="帖子正文">
         <div class="thread-write-editor">
@@ -431,7 +432,7 @@ onUnmounted(() => {
                 <p v-if="sectionsLoading" class="ui-muted mt-1 text-xs" role="status" aria-live="polite">正在加载分区...</p>
                 <div v-else-if="sectionsError" class="ui-error mt-2 flex flex-wrap items-center gap-2 text-sm" role="alert" aria-live="assertive">
                   <span>{{ sectionsError }}</span>
-                  <button type="button" class="ui-button min-h-9 px-3 py-1 text-sm" @click="loadSections">重试</button>
+                  <button type="button" class="ui-button min-h-9 px-3 py-1 text-sm" @click="loadSections"><UiIcon name="refresh" />重试</button>
                 </div>
                 <p v-else-if="sections.length === 0" class="ui-muted mt-2 text-sm" role="status">暂无可用分区</p>
               </div>
@@ -592,9 +593,28 @@ onUnmounted(() => {
 }
 
 .thread-write-success {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
   color: var(--ui-accent);
   font-size: 0.875rem;
   font-weight: 600;
+}
+
+.thread-write-success-wave > svg {
+  width: 1rem;
+  height: 1rem;
+  animation: thread-write-success-wave 650ms ease-out both;
+}
+
+@keyframes thread-write-success-wave {
+  0% { transform: scale(0.78); opacity: 0.45; }
+  55% { transform: scale(1.16); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thread-write-success-wave > svg { animation: none; }
 }
 
 .thread-write-state {

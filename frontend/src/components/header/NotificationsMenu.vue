@@ -10,10 +10,7 @@
       :aria-expanded="notificationOpen"
       @click="toggleNotifications"
     >
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" class="w-5 h-5">
-        <path d="M12 3a6 6 0 00-6 6v3.5l-1.5 2.5h15L18 12.5V9a6 6 0 00-6-6z" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-        <path d="M10 19a2 2 0 004 0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
+      <UiIcon name="bell" />
       <span v-if="unreadNotificationCount" class="absolute right-1 top-0 min-w-4 rounded-full bg-red-500 px-1 text-[10px] leading-4 text-white">{{ unreadNotificationCount > 99 ? '99+' : unreadNotificationCount }}</span>
       <span class="sr-only">通知</span>
     </button>
@@ -48,8 +45,8 @@
                 <div class="mt-1 text-[11px] text-gray-400">{{ item.createdAt ? formatRelativeTime(item.createdAt) : '' }}</div>
               </div>
               <div class="flex shrink-0 flex-col gap-1">
-                <button v-if="notificationCanNavigate(item)" class="inline-flex min-h-11 items-center justify-center rounded border border-brandDay-200 px-3 py-1 text-[11px] text-brandDay-700 hover:bg-brandDay-50 dark:border-brandNight-700 dark:text-brandNight-200 dark:hover:bg-brandNight-900/30 lg:min-h-0" @click.stop="openNotification(item)">查看</button>
-                <button v-if="!item.read" class="inline-flex min-h-11 items-center justify-center rounded border border-gray-200 px-3 py-1 text-[11px] hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-700 lg:min-h-0" @click.stop="setHeaderNotificationRead(item.id)">已读</button>
+                <button v-if="notificationCanNavigate(item)" type="button" class="ui-icon-button" aria-label="查看通知" title="查看通知" @click.stop="openNotification(item)"><UiIcon name="next" /><span class="sr-only">查看</span></button>
+                <button v-if="!item.read" type="button" class="ui-icon-button" aria-label="标为已读" title="标为已读" @click.stop="setHeaderNotificationRead(item.id)"><UiIcon name="check" /><span class="sr-only">已读</span></button>
               </div>
             </div>
           </li>
@@ -61,6 +58,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/UiIcon.vue'
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getHomeOverview, homeOverviewEnabled } from '@/api/homeOverview'

@@ -5,6 +5,7 @@ import { listSectionPreviews } from '@/api/sectionPreviews'
 import type { SectionPreviewItem } from '@/api/sectionPreviews'
 import Pagination from '@/components/Pagination.vue'
 import UiIcon from '@/components/UiIcon.vue'
+import BrandIllustration from '@/components/BrandIllustration.vue'
 import { renderInlineMarkdown, createBaseMarkdownRenderer } from '@/utils/markdownBase'
 import { normalizeImageUrl } from '@/utils/image'
 import type { Section } from '@/types'
@@ -15,6 +16,9 @@ const error = ref('')
 const sections = ref<Section[]>([])
 const page = ref(1)
 const total = ref(0)
+const readingSection = computed(() => sections.value.find(section => section.slug === 'literature')
+  ?? sections.value.find(section => section.slug === 'reading'))
+const readingEcho = ref(0)
 const previews = ref<Record<string, SectionPreviewItem[]>>({})
 const totals = ref<Record<string, number>>({})
 const previewErrors = ref<Record<string, string>>({})
@@ -206,16 +210,17 @@ onUnmounted(() => {
               <p class="mt-2 line-clamp-2 text-sm leading-6 text-[var(--ui-muted)]">
               {{ section.description || '暂无分区简介' }}
             </p>
+            <div v-if="section.id === readingSection?.id" class="section-artwork">
+              <BrandIllustration name="book" />
+              <button type="button" class="ui-icon-button" aria-label="让书页发出一段声波" title="让书页发出一段声波" @click="readingEcho++">
+                <UiIcon :key="readingEcho" name="activity" :class="{ 'section-echo': readingEcho }" />
+              </button>
+              <span class="sr-only" role="status">{{ readingEcho ? '书页回应了' : '' }}</span>
+            </div>
             <div class="mt-3 flex flex-wrap items-center gap-2 text-xs text-[var(--ui-muted)]">
               <span v-if="previewLoading[sectionKey(section)]">帖子数加载中...</span>
               <span v-else-if="previewErrors[sectionKey(section)]">帖子数暂不可用</span>
               <span v-else-if="totals[sectionKey(section)] !== undefined">{{ totals[sectionKey(section)] }} 篇帖子</span>
-              <router-link
-                :to="sectionLink(section)"
-                class="inline-flex min-h-11 items-center gap-1 font-semibold text-[var(--ui-accent)] hover:underline"
-              >
-                进入分区 <UiIcon name="next" class="h-4 w-4" />
-              </router-link>
             </div>
           </div>
 
@@ -270,3 +275,18 @@ onUnmounted(() => {
     </div>
   </section>
 </template>
+
+<style scoped>
+.section-artwork { position: relative; margin-top: 10px; }
+.section-artwork > button { position: absolute; right: 2px; bottom: 2px; background: var(--ui-surface); }
+.section-artwork .brand-illustration { max-height: 100px; }
+@media (prefers-reduced-motion: no-preference) {
+  .section-echo { animation: section-echo 420ms ease-out; }
+}
+@keyframes section-echo {
+  45% { transform: translateY(-2px) scale(1.1); }
+}
+@media (forced-colors: active) {
+  .section-artwork { display: none; }
+}
+</style>

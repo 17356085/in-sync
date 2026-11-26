@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiIcon from '@/components/UiIcon.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
@@ -126,11 +127,9 @@ onBeforeUnmount(() => {
         <h1 class="ui-title">我的</h1>
         <p class="ui-description">管理资料、内容与社区入口</p>
       </div>
-      <button type="button" class="mobile-me__back ui-button" aria-label="返回上一页" title="返回上一页" @click="safeBack">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
-          <path d="m15 5-7 7 7 7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-        <span>返回</span>
+      <button type="button" class="mobile-me__back ui-icon-button" aria-label="返回上一页" title="返回上一页" @click="safeBack">
+        <UiIcon name="back" />
+        <span class="sr-only">返回上一页</span>
       </button>
     </header>
 

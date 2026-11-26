@@ -109,10 +109,6 @@ onUnmounted(() => {
 
     <div class="settings-layout ui-panel">
       <nav class="settings-nav" aria-label="设置导航">
-        <div class="settings-nav-heading" aria-hidden="true">
-          <span class="settings-nav-label">账户设置</span>
-          <span class="settings-nav-count">{{ tabs.length }} 项</span>
-        </div>
         <div class="settings-tab-list">
           <button
             v-for="tab in tabs"
@@ -183,21 +179,6 @@ onUnmounted(() => {
   padding: 20px 12px;
   border-right: 1px solid var(--ui-border);
   background: color-mix(in srgb, var(--ui-subtle) 58%, var(--ui-surface));
-}
-
-.settings-nav-heading {
-  display: none;
-}
-
-.settings-nav-label {
-  color: var(--ui-ink);
-  font-size: .75rem;
-  font-weight: 700;
-}
-
-.settings-nav-count {
-  color: var(--ui-muted);
-  font-size: .7rem;
 }
 
 .settings-tab-list {
@@ -272,7 +253,6 @@ onUnmounted(() => {
     border-right: 0;
     border-bottom: 1px solid var(--ui-border);
   }
-  .settings-nav-heading { display: none; }
   .settings-tab-list {
     display: flex;
     gap: 6px;

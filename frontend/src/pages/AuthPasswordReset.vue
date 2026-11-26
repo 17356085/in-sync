@@ -239,11 +239,10 @@ onBeforeUnmount(() => {
   <section class="ui-page auth-focused-page">
     <div class="ui-panel auth-panel">
       <header class="auth-heading">
-        <div class="auth-heading-mark" aria-hidden="true">钥</div>
         <div>
           <p class="auth-kicker">账号恢复</p>
-        <h1 class="ui-title">重置密码</h1>
-        <p class="ui-description">通过已绑定邮箱验证身份，设置一个新的登录密码。</p>
+          <h1 class="ui-title">重置密码</h1>
+          <p class="ui-description">通过已绑定邮箱验证身份，设置一个新的登录密码。</p>
         </div>
       </header>
 
@@ -367,7 +366,6 @@ onBeforeUnmount(() => {
 .auth-focused-page { max-width: 560px; margin-inline: auto; }
 .auth-panel { display: grid; gap: 22px; padding: 26px 28px; }
 .auth-heading { display: flex; align-items: flex-start; gap: 12px; }
-.auth-heading-mark { display: grid; width: 34px; height: 34px; flex: none; place-items: center; border-radius: 8px; color: #fff; background: var(--ui-accent); font-size: .9rem; font-weight: 700; }
 .auth-kicker { margin-bottom: 7px; color: var(--ui-accent); font-size: .75rem; font-weight: 700; }
 .auth-steps { display: flex; align-items: center; gap: 8px; color: var(--ui-muted); font-size: .75rem; }
 .auth-step-active { color: var(--ui-accent); font-weight: 700; }

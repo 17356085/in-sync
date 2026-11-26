@@ -2,15 +2,11 @@
   <section class="ui-page auth-callback-page">
     <div class="ui-panel auth-callback-panel" :data-state="success ? 'success' : processing ? 'processing' : 'error'">
       <div class="auth-callback-icon" :class="success ? 'auth-callback-success' : processing ? 'auth-callback-processing' : 'auth-callback-error'" aria-hidden="true">
-        <svg v-if="success" viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M20 6 9 17l-5-5" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
+        <UiIcon v-if="success" name="check" />
         <svg v-else-if="processing" viewBox="0 0 24 24" class="h-6 w-6 animate-spin motion-reduce:animate-none" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M20 12a8 8 0 1 1-8-8" stroke-linecap="round" />
         </svg>
-        <svg v-else viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M18 6 6 18M6 6l12 12" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
+        <UiIcon v-else name="close" />
       </div>
 
       <p class="auth-kicker">授权登录</p>
@@ -70,6 +66,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { exchangeOAuthCode } from '@/api/auth'
 import { useAuthStore, type AuthOperationContext } from '@/stores/auth'
 import { clearPendingAuthRedirect, getPendingAuthRedirect } from '@/utils/authStorage'
+import UiIcon from '@/components/UiIcon.vue'
 import {
   clearOAuthBrowserProof,
   isOAuthProvider,

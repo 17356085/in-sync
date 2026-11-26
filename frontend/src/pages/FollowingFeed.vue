@@ -487,14 +487,13 @@ onBeforeUnmount(() => {
         <button
           v-if="channelsOverflow"
           type="button"
-          class="channel-arrow"
+          class="channel-arrow ui-icon-button"
           :disabled="!canScrollChannelsLeft"
           @click="scrollChannels(-1)"
           aria-label="向左查看更多关注用户"
+          title="向左查看更多关注用户"
         >
-          <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
-            <path d="m15 18-6-6 6-6" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
+          <UiIcon name="previous" />
         </button>
 
         <div ref="channelScroller" class="ui-scroll-rail min-w-0 flex-1" @scroll.passive="updateChannelControls">
@@ -550,14 +549,13 @@ onBeforeUnmount(() => {
         <button
           v-if="channelsOverflow"
           type="button"
-          class="channel-arrow"
+          class="channel-arrow ui-icon-button"
           :disabled="!canScrollChannelsRight"
           @click="scrollChannels(1)"
           aria-label="向右查看更多关注用户"
+          title="向右查看更多关注用户"
         >
-          <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
-            <path d="m9 18 6-6-6-6" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
+          <UiIcon name="next" />
         </button>
       </div>
     </section>
@@ -632,7 +630,10 @@ onBeforeUnmount(() => {
     <div v-if="!loading && !error && (page > 1 || visibleItems.length > 0)" class="ui-panel mt-3 flex flex-col items-start gap-2 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
       <div class="text-xs text-[var(--ui-muted)]">共 {{ feed.total || 0 }} 条 · 每页 {{ size }} 条</div>
       <div class="ui-pagination-controls">
-        <button type="button" class="ui-button" :disabled="loading || !canGoPrevious" @click="navigateAdjacent('previous')">上一页</button>
+        <button type="button" class="ui-icon-button" aria-label="上一页" title="上一页" :disabled="loading || !canGoPrevious" @click="navigateAdjacent('previous')">
+          <UiIcon name="previous" />
+          <span class="sr-only">上一页</span>
+        </button>
         <label class="ui-page-position ui-muted text-sm">
           <span>第</span>
           <input
@@ -645,7 +646,10 @@ onBeforeUnmount(() => {
           />
           <span>/ {{ Math.max(page, totalPages) }} 页</span>
         </label>
-        <button type="button" class="ui-button" :disabled="loading || !canGoNext" @click="navigateAdjacent('next')">下一页</button>
+        <button type="button" class="ui-icon-button" aria-label="下一页" title="下一页" :disabled="loading || !canGoNext" @click="navigateAdjacent('next')">
+          <UiIcon name="next" />
+          <span class="sr-only">下一页</span>
+        </button>
       </div>
     </div>
   </section>

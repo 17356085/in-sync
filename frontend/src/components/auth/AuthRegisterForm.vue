@@ -1,11 +1,5 @@
 <template>
   <form class="space-y-4 p-4 sm:p-5" @submit.prevent="onSubmitRegister">
-    <div class="ui-muted flex items-center gap-2.5 text-[10px] uppercase tracking-[0.18em]">
-      <span class="h-px flex-1 bg-gray-200 dark:bg-gray-700"></span>
-      <span>Register</span>
-      <span class="h-px flex-1 bg-gray-200 dark:bg-gray-700"></span>
-    </div>
-
     <div>
       <label for="auth-register-username" class="mb-1 block text-sm font-medium">用户名</label>
       <input

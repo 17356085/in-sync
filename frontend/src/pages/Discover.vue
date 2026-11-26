@@ -8,6 +8,7 @@ import { getSingleQueryValue } from '@/utils/router'
 import { getEmptyPageFallback } from '@/utils/pagination'
 import { formatAbsoluteTime, formatRelativeTime } from '@/composables/time'
 import DiscoverContext from '@/components/DiscoverContext.vue'
+import BrandIllustration from '@/components/BrandIllustration.vue'
 import UiIcon from '@/components/UiIcon.vue'
 import type { Id, Thread } from '@/types'
 
@@ -294,7 +295,7 @@ function getAuthorAvatarUrl(thread: Thread): string {
           <button type="button" class="ui-button mt-3" @click="retryLoad">重试</button>
         </div>
         <div v-else-if="items.length === 0" class="ui-panel ui-empty">
-          <div class="discussion-mark" aria-hidden="true"><UiIcon name="activity" /></div>
+          <BrandIllustration v-if="!q && !tag" name="dialog" class="discussion-artwork" />
           <h2>暂无帖子</h2>
           <p v-if="q || tag">换一个关键词或标签试试。</p>
           <router-link v-else to="/threads/new" class="ui-button mt-3">发第一篇帖子</router-link>
@@ -374,7 +375,7 @@ function getAuthorAvatarUrl(thread: Thread): string {
           </div>
         </div>
       </section>
-      <DiscoverContext :section-id="sectionId" :current-section-name="currentSectionName" />
+      <DiscoverContext :section-id="sectionId" :current-section-name="currentSectionName" :searching="Boolean(q || tag)" />
     </div>
   </div>
 </template>
@@ -396,8 +397,7 @@ function getAuthorAvatarUrl(thread: Thread): string {
 .discover-thread__media { flex: none; width: 100%; height: 144px; overflow: hidden; border-radius: 7px; border: 1px solid var(--ui-border); }
 .discover-stat { display: inline-flex; align-items: center; gap: 4px; }
 .discover-stat svg { width: 15px; height: 15px; }
-.discussion-mark { display: grid; width: 54px; height: 48px; place-items: center; margin: 0 auto 14px; border: 1px solid var(--ui-border); border-radius: 10px 10px 10px 3px; background: var(--ui-accent-soft); color: var(--ui-accent); }
-.discussion-mark svg { width: 31px; height: 31px; }
+.discussion-artwork { max-width: 190px; margin: 0 auto 12px; }
 @media (min-width: 1024px) {
   .discover-grid { grid-template-columns: minmax(0, 1fr) clamp(200px, 23%, 308px); }
   .discover-thread__media { width: clamp(88px, 9vw, 148px); height: 100px; }

@@ -2,6 +2,8 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AppHeader from '@/components/AppHeader.vue'
+import CommunityArtwork from '@/components/CommunityArtwork.vue'
+import UiIcon from '@/components/UiIcon.vue'
 import SidebarLeft from '@/components/SidebarLeft.vue'
 import AiChat from '@/components/AiChat.vue'
 import MobileNavigation from '@/components/MobileNavigation.vue'
@@ -44,9 +46,11 @@ const uiStore = useUIStore()
 useAuthStorageSync()
 useLiveNotifications()
 useMediaProcessing()
-const { dynamicBackgroundEnabled } = storeToRefs(uiStore)
+const { communityIllustrationsEnabled, dynamicBackgroundEnabled } = storeToRefs(uiStore)
 const authRenderKey = ref(0)
 const route = useRoute()
+const showCommunityArtwork = computed(() => communityIllustrationsEnabled.value
+  && ['/discover', '/sections', '/feed', '/ranking'].includes(route.path))
 // Only pages that guard their own route and viewer requests opt into reuse.
 const routeViewKey = computed(() => typeof route.meta?.publicViewKey === 'string'
   ? route.meta.publicViewKey
@@ -340,6 +344,7 @@ onUnmounted(() => {
 <template>
   <div class="community-app relative flex min-h-screen min-w-0 flex-col dark:text-gray-100" :class="{ 'mobile-input-active': inputActive }" :style="viewportStyle">
     <a href="#main-content" class="skip-link">跳到主要内容</a>
+    <CommunityArtwork v-if="showCommunityArtwork" />
     <!-- Day/Night 背景质感层：Day 为雪、Night 为星光；可选轻微闪烁 -->
     <div v-if="dynamicBackgroundEnabled" :class="[
       'pointer-events-none absolute inset-0 z-0 motion-safe:transition-opacity motion-safe:duration-300',
@@ -369,7 +374,7 @@ onUnmounted(() => {
       <div class="community-shell mx-auto flex flex-wrap items-center justify-between gap-2 px-6 py-6 text-xs ui-muted"><span>© {{ new Date().getFullYear() }} {{ SITE_NAME }}</span></div>
     </footer>
     <router-link v-if="showMobileCreate && !inputActive" to="/threads/new" class="mobile-create" aria-label="发帖">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke-linecap="round" /></svg>
+      <UiIcon name="plus" />
       <span>发帖</span>
     </router-link>
     <MobileNavigation v-show="!inputActive" />
@@ -380,7 +385,7 @@ onUnmounted(() => {
 
 <style scoped>
 .community-app { background: var(--ui-bg); color: var(--ui-ink); padding-top: calc(56px + env(safe-area-inset-top, 0px)); padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
-.mobile-create { position: fixed; z-index: var(--ui-z-floating); right: 16px; bottom: calc(80px + env(safe-area-inset-bottom, 0px)); display: inline-flex; gap: 6px; align-items: center; justify-content: center; min-height: 48px; padding: 0 18px; border-radius: 12px; background: #1d4ed8; color: white; font-weight: 600; }
+.mobile-create { position: fixed; z-index: var(--ui-z-floating); right: 16px; bottom: calc(80px + env(safe-area-inset-bottom, 0px)); display: inline-flex; gap: 6px; align-items: center; justify-content: center; min-height: 48px; padding: 0 18px; border-radius: 12px; background: var(--ui-primary); color: white; font-weight: 600; }
 .mobile-create svg { width: 20px; height: 20px; }
 @media (min-width: 1024px) { .community-app { padding-top: 80px; padding-bottom: 0; } .mobile-create { display: none; } }
 @media (max-width: 1023px) { .community-footer { display: none; } .community-layout { padding-top: 16px; padding-bottom: 80px; } }
@@ -390,7 +395,7 @@ onUnmounted(() => {
 @media (min-width: 1024px) {
   .community-layout { grid-template-columns: minmax(174px, 208px) minmax(0, 1fr); column-gap: clamp(20px, 2.5vw, 42px); }
   .community-layout[data-layout="wide"] { grid-template-columns: minmax(156px, 184px) minmax(0, 1fr); }
-  .community-layout[data-layout="writing"] { grid-template-columns: minmax(0, 1fr); width: min(96vw, 2080px); padding-block-start: 14px; }
+  .community-layout[data-layout="writing"] { grid-template-columns: minmax(0, 1fr); width: min(93vw, 1840px); padding-block-start: 14px; }
   .community-layout[data-layout="focused"] { grid-template-columns: minmax(0, 1fr); max-width: 1080px; }
 }
 .community-sidebar-scroll { padding-inline-end: 8px; }

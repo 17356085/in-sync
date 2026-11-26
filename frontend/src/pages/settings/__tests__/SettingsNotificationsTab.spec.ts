@@ -273,7 +273,7 @@ describe('SettingsNotificationsTab', () => {
 
     const wrapper = mountNotificationsTab()
     await flushPromises()
-    const refreshButton = wrapper.findAll('button').find((button) => button.text() === '刷新')!
+    const refreshButton = wrapper.get('button[aria-label="刷新通知"]')
     await refreshButton.trigger('click')
     expect(listNotificationsMock).toHaveBeenCalledTimes(2)
 
@@ -295,7 +295,7 @@ describe('SettingsNotificationsTab', () => {
 
     const wrapper = mountNotificationsTab()
     await flushPromises()
-    const refreshButton = wrapper.findAll('button').find((button) => button.text() === '刷新')!
+    const refreshButton = wrapper.get('button[aria-label="刷新通知"]')
     await refreshButton.trigger('click')
 
     oldRequest.reject(new Error('stale failure'))

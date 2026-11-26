@@ -3,7 +3,7 @@
     <div class="community-shell mx-auto h-full px-3 sm:px-6 lg:h-auto lg:py-3">
       <div class="flex h-full min-w-0 items-center gap-0 sm:gap-2 lg:h-auto">
         <button v-if="isMobileChildRoute" type="button" class="ui-icon-button mr-auto lg:hidden" aria-label="返回上一页" @click="goBack">
-          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m15 5-7 7 7 7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          <UiIcon name="back" />
         </button>
         <BrandBar class="mr-auto min-w-0 shrink-0 lg:mr-0" :class="isMobileChildRoute ? 'hidden lg:flex' : ''" />
         <SearchBox
@@ -34,10 +34,7 @@
         </button>
         <!-- 发帖：未登录时直接拉起登录弹窗，已登录时进入发帖页 -->
         <router-link to="/threads/new" class="header-create hidden h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-lg lg:inline-flex lg:w-auto lg:px-4" aria-label="发帖" title="发帖" @click="onCreateThreadClick">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" class="w-5 h-5">
-            <circle cx="12" cy="12" r="9" stroke-width="1.8" />
-            <path d="M12 8.5v7M8.5 12h7" stroke-width="1.8" stroke-linecap="round" />
-          </svg>
+          <UiIcon name="plus" />
           <span class="hidden font-semibold lg:inline">发帖</span>
         </router-link>
         <NotificationsMenu :is-logged-in="isLoggedIn" @open-login="showLogin = true" />
@@ -62,7 +59,7 @@
     <div class="ui-panel relative z-10 w-full max-w-sm">
       <div class="flex items-center justify-between border-b border-gray-200 px-4 py-3 dark:border-gray-700">
         <h3 class="text-base font-semibold">确认登出</h3>
-        <button class="rounded p-1 hover:bg-gray-100 dark:hover:bg-gray-700" @click="showLogoutConfirm = false" aria-label="关闭">✕</button>
+        <button type="button" class="ui-icon-button" @click="showLogoutConfirm = false" aria-label="关闭" title="关闭"><UiIcon name="close" /></button>
       </div>
       <div class="px-4 py-4 text-sm text-gray-700 dark:text-gray-200">确定要退出登录吗？</div>
       <div class="px-4 pb-4 flex items-center justify-end gap-2">

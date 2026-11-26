@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiIcon from '@/components/UiIcon.vue'
 import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { getMyBasicInfo, updateMyBasicInfo, updateMyPassword } from '@/api/settings'
@@ -615,6 +616,7 @@ onBeforeUnmount(() => {
         </div>
       </dl>
       <router-link id="settings-account-security" to="/settings/security" class="ui-button inline-flex">
+        <UiIcon name="settings" />
         管理账号安全
       </router-link>
     </section>

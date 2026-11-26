@@ -4,6 +4,7 @@ import { storeToRefs } from 'pinia'
 import { bookmarkThread, getThreadBookmarkState, unbookmarkThread } from '@/api/bookmarks'
 import { getThreadLikeState, likeThread, unlikeThread } from '@/api/threads'
 import ReportDialog from '@/components/ReportDialog.vue'
+import UiIcon from '@/components/UiIcon.vue'
 import { useAuthStore } from '@/stores/auth'
 import { getStoredAccessToken, hasRealToken } from '@/utils/authStorage'
 import type { Id, Thread } from '@/types'
@@ -615,12 +616,12 @@ onBeforeUnmount(() => {
         :aria-pressed="liked"
         :aria-busy="likeStatus === 'loading' || likePending"
         :disabled="likeButtonDisabled"
-        class="thread-action ui-button disabled:opacity-60"
+        class="thread-action thread-action--compact ui-button disabled:opacity-60"
         :class="{ 'thread-action--active': liked }"
         @click="toggleLike"
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3 3.8 12a5.2 5.2 0 0 1 7.4-7.4L12 5.4l.8-.8A5.2 5.2 0 0 1 20.2 12L12 20.3Zm0-2.8 6.8-6.9a3.2 3.2 0 0 0-4.5-4.5L12 8.4l-2.3-2.3a3.2 3.2 0 0 0-4.5 4.5l6.8 6.9Z" /></svg>
-        <span>{{ liked ? '已点赞' : '点赞' }}</span>
+        <UiIcon name="heart" />
+        <span class="sr-only">{{ liked ? '已点赞' : '点赞' }}</span>
         <span class="thread-action-count">{{ likeCount }}</span>
       </button>
       <button
@@ -629,12 +630,12 @@ onBeforeUnmount(() => {
         :aria-pressed="bookmarked"
         :aria-busy="bookmarkLoading || bookmarkPending"
         :disabled="bookmarkButtonDisabled"
-        class="thread-action ui-button disabled:opacity-60"
+        class="thread-action thread-action--compact ui-button disabled:opacity-60"
         :class="{ 'thread-action--active': bookmarked }"
         @click="toggleBookmark"
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.8A2.8 2.8 0 0 1 8.8 2h6.4A2.8 2.8 0 0 1 18 4.8V22l-6-3-6 3V4.8Zm2.8-.8a.8.8 0 0 0-.8.8v13.9l4-2 4 2V4.8a.8.8 0 0 0-.8-.8H8.8Z" /></svg>
-        <span>{{ bookmarked ? '已收藏' : '收藏' }}</span>
+        <UiIcon name="bookmark" />
+        <span class="sr-only">{{ bookmarked ? '已收藏' : '收藏' }}</span>
       </button>
       <button
         type="button"
@@ -642,7 +643,7 @@ onBeforeUnmount(() => {
         class="thread-action ui-button"
         @click="openReportDialog"
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h2v18H5V3Zm2 1h11l-2 4 2 4H7V4Zm2 2v4h5.8l-1-2 1-2H9Z" /></svg>
+        <UiIcon name="report" />
         <span>举报</span>
       </button>
       <span v-if="message" class="ui-muted thread-action-message" role="status">{{ message }}</span>
@@ -664,6 +665,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .thread-detail-actions {
+  padding-inline: var(--thread-reading-inset);
   background: var(--ui-surface);
 }
 
@@ -672,8 +674,7 @@ onBeforeUnmount(() => {
   align-items: center;
   flex-wrap: wrap;
   gap: 0.5rem;
-  width: min(100%, 70ch);
-  margin-inline: auto;
+  width: 100%;
 }
 
 .thread-action {
@@ -682,10 +683,15 @@ onBeforeUnmount(() => {
   font-size: 0.8125rem;
 }
 
+.thread-action--compact {
+  min-width: 2.75rem;
+  padding-inline: 0.625rem;
+}
+
 .thread-action svg {
   width: 1.05rem;
   height: 1.05rem;
-  fill: currentColor;
+  flex: none;
 }
 
 .thread-action--active {
@@ -707,13 +713,13 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 639px) {
-  .thread-detail-actions {
-    padding-inline: 1rem;
-  }
-
   .thread-action {
     flex: 1 1 auto;
     justify-content: center;
+  }
+
+  .thread-action--compact {
+    flex: 0 0 auto;
   }
 }
 </style>

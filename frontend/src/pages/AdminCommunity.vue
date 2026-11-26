@@ -6,7 +6,9 @@
         <h1 class="ui-title">社区管理</h1>
         <p class="ui-description admin-description">管理成员权限、版主分区和社区分区。每次变更都需要说明理由，并会留下可追溯记录。</p>
       </div>
-      <button v-if="viewState === 'allowed'" type="button" class="ui-button admin-refresh" :disabled="usersLoading || sectionsLoading || auditLoading || pendingKey !== null" @click="refreshAll">刷新数据</button>
+      <button v-if="viewState === 'allowed'" type="button" class="ui-icon-button admin-refresh" aria-label="刷新数据" title="刷新数据" :disabled="usersLoading || sectionsLoading || auditLoading || pendingKey !== null" @click="refreshAll">
+        <UiIcon name="refresh" />
+      </button>
     </header>
 
     <section v-if="viewState === 'checking'" class="ui-panel ui-empty" role="status" aria-live="polite">正在验证社区管理权限...</section>
@@ -220,6 +222,7 @@ import {
 } from '@/api/governance'
 import { useAuthStore } from '@/stores/auth'
 import { getStoredAccessToken } from '@/utils/authStorage'
+import UiIcon from '@/components/UiIcon.vue'
 import type { Id } from '@/types'
 
 type ViewState = 'checking' | 'allowed' | 'denied' | 'error'
@@ -479,7 +482,7 @@ onBeforeUnmount(() => { disposed = true; lifecycle += 1; usersSeq += 1; sections
 }
 @media (max-width: 460px) {
   .admin-heading { display: block; }
-  .admin-refresh { width: 100%; margin-top: 12px; }
+  .admin-refresh { width: 44px; margin-top: 12px; margin-left: auto; }
   .admin-search-field, .admin-filter-submit { flex: 1 1 100%; width: 100%; }
 }
 </style>

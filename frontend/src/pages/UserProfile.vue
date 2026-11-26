@@ -12,10 +12,9 @@
       </div>
       <header class="ui-page-header user-profile__header mb-0">
         <div class="user-profile__identity-row flex min-w-0 items-start gap-4">
-          <button type="button" class="ui-button user-profile__back shrink-0 px-3" @click="safeBack()" aria-label="返回上一页" title="返回上一页">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-5 w-5">
-              <path fill-rule="evenodd" d="M7.22 12.53a.75.75 0 0 1 0-1.06l5.25-5.25a.75.75 0 1 1 1.06 1.06L9.81 11.5H20.25a.75.75 0 0 1 0 1.5H9.81l3.72 4.22a.75.75 0 1 1-1.06 1.06l-5.25-5.25Z" clip-rule="evenodd" />
-            </svg>
+          <button type="button" class="ui-icon-button user-profile__back shrink-0" @click="safeBack()" aria-label="返回上一页" title="返回上一页">
+            <UiIcon name="back" />
+            <span class="sr-only">返回上一页</span>
           </button>
           <div class="flex min-w-0 items-center gap-4">
             <template v-if="profile.avatarUrl">
@@ -91,13 +90,19 @@
           <div class="mt-3 flex flex-col gap-3 border-t border-[var(--ui-border)] pt-3 text-sm sm:flex-row sm:items-center sm:justify-between">
             <div class="text-xs text-[var(--ui-muted)]">共 {{ threads.total || 0 }} 条 · 每页 {{ size }} 条</div>
             <div class="ui-pagination-controls">
-              <button type="button" class="ui-button" :disabled="page<=1" @click="prevPage">上一页</button>
+              <button type="button" class="ui-icon-button" aria-label="上一页" title="上一页" :disabled="page<=1" @click="prevPage">
+                <UiIcon name="previous" />
+                <span class="sr-only">上一页</span>
+              </button>
               <label class="ui-page-position ui-muted text-sm">
                 <span>第</span>
                 <input v-model="inputPage" aria-label="页码" class="ui-field text-center" inputmode="numeric" @keyup.enter="goToInputPage" @blur="goToInputPage" />
                 <span>/ {{ totalPages }} 页</span>
               </label>
-              <button type="button" class="ui-button" :disabled="page>=totalPages" @click="nextPage">下一页</button>
+              <button type="button" class="ui-icon-button" aria-label="下一页" title="下一页" :disabled="page>=totalPages" @click="nextPage">
+                <UiIcon name="next" />
+                <span class="sr-only">下一页</span>
+              </button>
             </div>
           </div>
         </template>
@@ -107,6 +112,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/UiIcon.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { followUser, getUserProfile, listUserThreads, unfollowUser } from '@/api/users'

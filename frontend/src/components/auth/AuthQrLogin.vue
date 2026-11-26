@@ -24,22 +24,15 @@
           <button
             v-if="session?.qrId"
             type="button"
-            class="ui-button min-h-9 p-2 text-sm"
+            class="ui-icon-button"
             @click="openConfirmPage"
             aria-label="打开确认页"
             title="打开确认页"
           >
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" class="h-4 w-4">
-              <path d="M14 5h5v5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M10 14 19 5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M19 14v4a1 1 0 0 1-1 1h-12a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
+            <UiIcon name="link" />
           </button>
-          <button type="button" class="ui-button min-h-9 p-2 text-sm" @click="refreshSession" aria-label="刷新二维码" title="刷新二维码">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" class="h-4 w-4">
-              <path d="M20 11a8 8 0 1 0 2 5.3" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M20 4v7h-7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
+          <button type="button" class="ui-icon-button" @click="refreshSession" aria-label="刷新二维码" title="刷新二维码">
+            <UiIcon name="refresh" />
           </button>
           <button
             v-if="useMock"
@@ -64,6 +57,7 @@ import { cancelQrLoginSession, confirmQrLoginSession, createQrLoginSession, exch
 import { useAuthStore, type AuthOperationContext } from '@/stores/auth'
 import type { QrLoginSession, QrLoginStatus } from '@/types'
 import AuthQrCode from './AuthQrCode.vue'
+import UiIcon from '@/components/UiIcon.vue'
 
 const props = withDefaults(defineProps<{
   embedded?: boolean

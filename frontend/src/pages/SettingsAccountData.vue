@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiIcon from '@/components/UiIcon.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import {
@@ -490,7 +491,7 @@ onBeforeUnmount(() => {
           <p v-if="message" :class="messageIsError ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-300'" :role="messageIsError ? 'alert' : 'status'" aria-live="polite">{{ message }}</p>
 
           <div class="settings-form-actions">
-            <router-link to="/settings/security" class="ui-button">返回账号安全</router-link>
+            <router-link to="/settings/security" class="ui-button"><UiIcon name="back" />返回账号安全</router-link>
             <button id="settings-account-data-submit" type="submit" class="ui-button-primary" :disabled="submitting || (method !== 'password' && !codeSent)">
               {{ submitting ? '验证并导出中…' : '验证并下载' }}
             </button>

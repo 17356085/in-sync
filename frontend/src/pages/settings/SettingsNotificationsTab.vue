@@ -7,6 +7,7 @@ import { formatAbsoluteTime, formatRelativeTime } from '@/composables/time'
 import type { NotificationItem, NotificationSettings, PageResult } from '@/types'
 import { getStoredAccessToken, hasRealToken } from '@/utils/authStorage'
 import { subscribeNotificationChanges } from '@/composables/notificationSignals'
+import UiIcon from '@/components/UiIcon.vue'
 
 interface NotificationQuery {
   type: string
@@ -411,7 +412,9 @@ onUnmounted(() => {
           <label class="ui-button notification-unread-filter">
             <input v-model="notifQuery.unread" type="checkbox" /> 仅未读
           </label>
-          <button type="button" class="ui-button notification-refresh" @click="loadNotifications">刷新</button>
+          <button type="button" class="ui-icon-button notification-refresh" aria-label="刷新通知" title="刷新通知" @click="loadNotifications">
+            <UiIcon name="refresh" />
+          </button>
         </div>
       </div>
       <div>
@@ -481,7 +484,8 @@ onUnmounted(() => {
 .settings-list-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
 .settings-list-filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .notification-filter-select { width: auto; min-height: 38px; padding: 6px 10px; font-size: .75rem; }
-.notification-unread-filter, .notification-refresh { min-height: 38px; padding: 6px 10px; font-size: .75rem; }
+.notification-unread-filter { min-height: 38px; padding: 6px 10px; font-size: .75rem; }
+.notification-refresh { width: 44px; height: 44px; min-height: 44px; }
 .notification-unread-filter { cursor: pointer; }
 .notification-unread-filter input { width: 1rem; height: 1rem; accent-color: var(--ui-accent); }
 .settings-empty { border: 1px dashed var(--ui-border); }

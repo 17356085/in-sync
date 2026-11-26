@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiIcon from '@/components/UiIcon.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
@@ -297,10 +298,8 @@ onBeforeUnmount(() => {
     <section v-if="isLoggedIn" class="ui-panel overflow-hidden">
       <header class="ui-toolbar justify-between sm:px-6">
         <div class="flex min-w-0 items-center gap-3">
-          <button type="button" class="ui-button recent-history__back shrink-0 px-3" @click="safeBack()" aria-label="返回上一页" title="返回上一页">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-5 w-5">
-              <path fill-rule="evenodd" d="M7.22 12.53a.75.75 0 0 1 0-1.06l5.25-5.25a.75.75 0 1 1 1.06 1.06L9.81 11.5H20.25a.75.75 0 0 1 0 1.5H9.81l3.72 4.22a.75.75 0 1 1-1.06 1.06l-5.25-5.25Z" clip-rule="evenodd" />
-            </svg>
+          <button type="button" class="ui-icon-button recent-history__back" @click="safeBack()" aria-label="返回上一页" title="返回上一页">
+            <UiIcon name="back" />
           </button>
           <div>
             <p class="recent-history__eyebrow">只保存在本机</p>
@@ -308,7 +307,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
         <button type="button" class="ui-button recent-history__clear text-red-600 hover:border-red-300 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/30" :disabled="!hasValidDisplayedScope" @click="clearAll">
-          <svg class="recent-history__clear-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M6 7h12M10 7V5h4v2m-7 0 .7 12h8.6L17 7M10 11v5M14 11v5" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          <UiIcon name="trash" class="recent-history__clear-icon" />
           清空
         </button>
       </header>
@@ -332,13 +331,14 @@ onBeforeUnmount(() => {
             <option v-for="s in sections" :key="s.id" :value="s.id">{{ s.name || ('#' + s.id) }}</option>
           </select>
         </label>
-            <button type="button" class="ui-button-primary" @click="applySearch"><svg class="recent-history__search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="10.8" cy="10.8" r="5.8" stroke-width="1.7" /><path d="m15.2 15.2 4.2 4.2" stroke-width="1.7" stroke-linecap="round" /></svg>搜索</button>
+            <button type="button" class="ui-icon-button" aria-label="搜索浏览记录" title="搜索浏览记录" @click="applySearch"><UiIcon name="search" /><span class="sr-only">搜索</span></button>
       </div>
 
       <div>
         <div v-if="filteredItems.length === 0" class="ui-empty" role="status">
           <h2>暂无浏览记录</h2>
           <p>打开过的帖子会按时间显示在这里。</p>
+          <router-link v-if="!query.q" to="/discover" class="ui-button mt-3">发现帖子</router-link>
         </div>
         <ul v-else>
           <li v-for="v in pagedItems" :key="(v.id ?? v.path)" class="ui-list-row recent-history__row">
@@ -354,7 +354,7 @@ onBeforeUnmount(() => {
                 <div class="mt-2 truncate text-xs text-[var(--ui-muted)]">{{ v.path }}</div>
               </router-link>
               <div class="flex shrink-0 items-center gap-2">
-                <router-link :to="v.path" class="ui-button">查看</router-link>
+                <router-link :to="v.path" class="ui-icon-button" aria-label="查看帖子" title="查看帖子"><UiIcon name="next" /><span class="sr-only">查看</span></router-link>
                 <button type="button" class="ui-button text-red-600 hover:border-red-300 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/30" @click="removeOne(v)">移除</button>
               </div>
             </div>
@@ -365,13 +365,13 @@ onBeforeUnmount(() => {
       <footer class="flex flex-col gap-3 border-t border-[var(--ui-border)] px-4 py-4 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div class="text-xs text-[var(--ui-muted)]">共 {{ filteredItems.length }} 条 · 每页 {{ query.size }} 条</div>
         <div class="ui-pagination-controls">
-          <button type="button" class="ui-button" :disabled="(query.page || 1) <= 1" @click="prevPage">上一页</button>
+          <button type="button" class="ui-icon-button" aria-label="上一页" title="上一页" :disabled="(query.page || 1) <= 1" @click="prevPage"><UiIcon name="previous" /><span class="sr-only">上一页</span></button>
           <label class="ui-page-position ui-muted text-sm">
             <span>第</span>
             <input v-model="inputPage" aria-label="页码" class="ui-field text-center" inputmode="numeric" @keyup.enter="goToInputPage" @blur="goToInputPage" />
             <span>/ {{ totalPages }} 页</span>
           </label>
-          <button type="button" class="ui-button" :disabled="(query.page || 1) >= totalPages" @click="nextPage">下一页</button>
+          <button type="button" class="ui-icon-button" aria-label="下一页" title="下一页" :disabled="(query.page || 1) >= totalPages" @click="nextPage"><UiIcon name="next" /><span class="sr-only">下一页</span></button>
         </div>
       </footer>
       </template>
@@ -382,8 +382,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .recent-history__eyebrow { margin-bottom: 1px; color: var(--ui-accent); font-size: .7rem; font-weight: 700; letter-spacing: .06em; }
 .recent-history__back svg { width: 18px; height: 18px; }
-.recent-history__clear-icon,
-.recent-history__search-icon { width: 17px; height: 17px; flex: 0 0 auto; }
+.recent-history__clear-icon { width: 17px; height: 17px; flex: none; }
 .recent-history__row { padding-block: 18px; }
 .recent-history__title { display: flex; min-width: 0; align-items: flex-start; gap: 10px; }
 .recent-history__item-icon { width: 18px; height: 18px; flex: 0 0 auto; margin-top: 3px; color: var(--ui-accent); }

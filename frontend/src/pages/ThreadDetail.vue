@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { safeBack as navigateBackSafely } from '@/utils/router'
 import Comments from '@/components/Comments.vue'
+import UiIcon from '@/components/UiIcon.vue'
 import ThreadDetailActions from '@/pages/thread-detail/ThreadDetailActions.vue'
 import ThreadDetailContent from '@/pages/thread-detail/ThreadDetailContent.vue'
 import ThreadDetailHeader from '@/pages/thread-detail/ThreadDetailHeader.vue'
@@ -47,7 +48,7 @@ watch(
 <template>
   <div class="ui-page thread-detail-page pb-16 lg:pb-0">
     <div v-if="loading" class="ui-panel thread-detail-state" role="status" aria-live="polite">
-      <div class="thread-detail-state-icon" aria-hidden="true">…</div>
+      <div class="thread-detail-state-icon" aria-hidden="true"><UiIcon name="activity" /></div>
       <h1>正在加载帖子</h1>
       <p>正在准备正文与评论。</p>
       <div class="mx-auto mt-3 w-full max-w-2xl space-y-3 text-left" aria-hidden="true">
@@ -60,7 +61,7 @@ watch(
       <div class="thread-detail-state-icon" aria-hidden="true">!</div>
       <h1>这篇帖子暂时无法打开</h1>
       <p>{{ error }}</p>
-      <button type="button" class="ui-button" @click="load">重试</button>
+      <button type="button" class="ui-button" @click="load"><UiIcon name="refresh" />重试</button>
     </div>
     <div v-else-if="!thread" class="ui-panel thread-detail-state">
       <div class="thread-detail-state-icon" aria-hidden="true">—</div>
@@ -89,13 +90,15 @@ watch(
 <style scoped>
 .thread-detail-page {
   width: 100%;
-  max-width: 1440px;
+  max-width: 1120px;
+  --thread-reading-inset: clamp(1rem, 3vw, 2.5rem);
   margin-inline: 0 auto;
   padding-top: 0.25rem;
 }
 
 .thread-detail-article {
   overflow: clip;
+  container: article / inline-size;
 }
 
 .thread-detail-state {
