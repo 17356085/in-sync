@@ -1095,7 +1095,7 @@ def test_m0_r01_r04_browser_journey(
 
             like_row = panel.locator("li").filter(has_text=str(like_notification.get("title") or "")).first
             expect(like_row).to_be_visible(timeout=10000)
-            like_row.get_by_role("button", name="已读", exact=True).click()
+            like_row.get_by_role("button", name="标为已读", exact=True).click()
             def read_like_if_ready() -> dict[str, Any] | None:
                 current = _read_notification_state(client_a, int(like_notification["id"]))
                 return current if current and current.get("read") is True else None
@@ -1105,7 +1105,7 @@ def test_m0_r01_r04_browser_journey(
 
             reply_row = panel.locator("li").filter(has_text=str(reply_notification.get("title") or "")).first
             expect(reply_row).to_be_visible(timeout=10000)
-            reply_row.get_by_role("button", name="查看", exact=True).click()
+            reply_row.get_by_role("button", name="查看通知", exact=True).click()
             expect(page_a).to_have_url(
                 re.compile(
                     rf"^{re.escape(BASE_URL)}/threads/{thread_id}(?:\?[^#]*)?#post-{post_id}$"

@@ -127,9 +127,18 @@ class CommunityRuntimeGuards(unittest.TestCase):
 
     def test_browser_and_reply_count_readbacks_are_scoped_to_real_controls(self):
         browser_source = inspect.getsource(gate.CommunityAcceptance._browser_community)
-        self.assertIn("form.ui-toolbar", browser_source)
+        self.assertIn("form.admin-filter-bar", browser_source)
         self.assertIn("filter(has=page.get_by_label('搜索用户名', exact=True))", browser_source)
+        self.assertIn("li.governance-member-row", browser_source)
+        self.assertNotIn("form.ui-toolbar", browser_source)
+        self.assertNotIn("li.ui-list-row", browser_source)
         self.assertNotIn("page.get_by_role('button', name='搜索', exact=True).click()", browser_source)
+        reports_source = inspect.getsource(gate.CommunityAcceptance._browser_reports)
+        self.assertIn("li.admin-record-row", reports_source)
+        self.assertIn("div.admin-record-actions", reports_source)
+        self.assertIn("get_by_role('button', name='隐藏内容', exact=True)", reports_source)
+        self.assertIn("get_by_role('button', name='恢复内容', exact=True)", reports_source)
+        self.assertNotIn("li.ui-list-row", reports_source)
         reply_source = inspect.getsource(gate.CommunityAcceptance.report_parent_and_author_deletion_guards)
         self.assertIn('self.list_posts(ordinary, self.threads["a"])["total"]', reply_source)
 

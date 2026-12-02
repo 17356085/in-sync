@@ -464,8 +464,13 @@ def test_empty_discover_background_covers_the_visible_content_column(page: Page)
 def test_personal_post_lists_share_the_discover_row_affordance(page: Page, width: int) -> None:
     page.set_viewport_size({"width": width, "height": 900})
     install_fixtures(page)
-    image_path = "/src/assets/images/sections/photography.webp"
-    comment_image_path = "/src/assets/images/sections/dessert.webp"
+    image_path = "/fixture-thread-thumbnail.svg"
+    comment_image_path = "/fixture-comment-thumbnail.svg"
+    for path in (image_path, comment_image_path):
+        page.route(f"**{path}", lambda route: route.fulfill(
+            content_type="image/svg+xml",
+            body='<svg xmlns="http://www.w3.org/2000/svg" width="120" height="96"><rect width="120" height="96"/></svg>',
+        ))
     title = "一封来自同频的来信"
     pictured_thread = {**THREAD, "title": title, "content": f"周末的摄影记录。\n\n![相机]({image_path})"}
     pictured_comment = {
