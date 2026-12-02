@@ -43,7 +43,7 @@ class ThreadCreatePage(BasePage):
     HEADING_XPATH = "//h1[contains(.,'发帖')]"
     # 源码: <select v-model="form.sectionId">...</select>
     SECTION_SELECT_CSS = "#thread-create-section"
-    TITLE_INPUT_CSS = "input[placeholder*='请输入标题']"
+    TITLE_INPUT_CSS = "#thread-create-title"
     TAG_INPUT_CSS = "input[placeholder*='用空格或逗号分隔']"
     TAGS_SUMMARY_XPATH = "//summary[contains(normalize-space(.),'标签（可选）')]"
     CONTENT_EDITOR_CSS = "#thread-create-content[role='textbox']"
@@ -62,7 +62,7 @@ class ThreadCreatePage(BasePage):
     # 提示
     # 源码: <span>请先登录后再发帖</span>
     LOGIN_PROMPT_TEXT = "请先登录后再发帖"
-    SUCCESS_CSS = "[role='status'][class*='text-emerald']"
+    SUCCESS_CSS = "[role='status'].thread-write-success"
     ERROR_CSS = "[role='alert']"
 
     # ── 定位器属性 ─────────────────────────────────────────

@@ -25,12 +25,12 @@ class DiscoverPage(BasePage):
     @property
     def thread_list(self) -> Locator:
         """帖子列表容器"""
-        return self.page.locator(".discover-page > .ui-panel > ul")
+        return self.page.locator(".discover-page .discover-results__list")
 
     @property
     def thread_cards(self) -> Locator:
         """所有帖子卡片"""
-        return self.page.locator(".discover-page > .ui-panel > ul > li.ui-list-row")
+        return self.page.locator(".discover-page .discover-results__list > li.thread-list-row")
 
     def thread_card_by_index(self, index: int) -> Locator:
         """按索引获取帖子卡片 (0-based)"""
@@ -100,7 +100,9 @@ class DiscoverPage(BasePage):
         """等待帖子列表或空状态出现"""
         wait_for_loading_gone(self.page)
         self.page.locator(
-            ".discover-page > .ui-panel > ul, .discover-page > .ui-empty, .discover-page [role='alert']"
+            ".discover-page .discover-results__list, "
+            ".discover-page .discover-empty, "
+            ".discover-page .discover-stream > .ui-error[role='alert']"
         ).first.wait_for(state="visible", timeout=15000)
 
     def get_thread_count(self) -> int:

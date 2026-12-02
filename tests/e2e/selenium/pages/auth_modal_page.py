@@ -57,9 +57,9 @@ class AuthModalPage(BasePage):
     # 关闭按钮
     CLOSE_BTN_CSS = "button[aria-label='关闭']"
 
-    # 登录/注册 Tab 切换（在弹窗 header 中，有 rounded-full 类）
-    LOGIN_TAB_XPATH = "//div[contains(@class,'ui-dialog-layer')]//button[contains(@class,'auth-view-tab') and normalize-space(.)='登录']"
-    REGISTER_TAB_XPATH = "//div[contains(@class,'ui-dialog-layer')]//button[contains(@class,'auth-view-tab') and normalize-space(.)='注册']"
+    # 登录/注册表单切换按钮（当前表单分别显示“返回登录”和“注册”）
+    LOGIN_TAB_XPATH = "//div[contains(@class,'ui-dialog-layer')]//form//button[@type='button' and normalize-space(.)='返回登录']"
+    REGISTER_TAB_XPATH = "//div[contains(@class,'ui-dialog-layer')]//form//button[@type='button' and normalize-space(.)='注册']"
 
     # 登录表单（AuthLoginForm）
     LOGIN_PHONE_CSS = "div.ui-dialog-layer #auth-login-phone, div.ui-dialog-layer #auth-login-phone-code"

@@ -131,7 +131,7 @@ def test_report_dialog_and_admin_hide(
 
         page.goto(f"{BASE_URL}/admin/reports")
         expect(page.get_by_role("heading", name="举报审核")).to_be_visible()
-        report_row = page.locator("li.ui-list-row").filter(has_text="浏览器端审核闭环验证")
+        report_row = page.locator("li.admin-record-row").filter(has_text="浏览器端审核闭环验证")
         expect(report_row).to_have_count(1)
         report_row.get_by_role("button", name="隐藏内容", exact=True).click()
         report_row.get_by_label("隐藏内容理由（必填）", exact=True).fill("浏览器端确认违规内容")
@@ -141,7 +141,6 @@ def test_report_dialog_and_admin_hide(
 
         page.get_by_label("显示状态", exact=True).select_option("HIDDEN")
         page.get_by_role("button", name="应用筛选", exact=True).click()
-        report_row = page.locator("li.ui-list-row").filter(has_text="浏览器端审核闭环验证")
         expect(report_row).to_have_count(1)
         report_row.get_by_role("button", name="恢复内容", exact=True).click()
         report_row.get_by_label("恢复内容理由（必填）", exact=True).fill("浏览器端恢复临时审核内容")

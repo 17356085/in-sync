@@ -36,8 +36,12 @@ def test_settings_navigation_is_visible_at_mobile_widths(
     expect(page).to_have_url(f"{BASE_URL}/settings?tab=account")
     expect(page.get_by_label("当前密码")).to_be_visible()
     if width < 1024:
-        assert page.locator(".settings-mobile-hidden").count() == 1
-        expect(page.locator(".settings-mobile-hidden")).to_be_hidden()
+        security_link = page.get_by_role("link", name="管理账号安全", exact=True)
+        expect(security_link).to_be_visible()
+        security_bounds = security_link.bounding_box()
+        assert security_bounds is not None
+        assert security_bounds["x"] >= 0
+        assert security_bounds["x"] + security_bounds["width"] <= width
     if os.getenv("CAPTURE_SETTINGS_SCREENSHOTS"):
         output = Path(__file__).resolve().parents[3] / ".tmp" / "settings-review"
         output.mkdir(parents=True, exist_ok=True)
@@ -55,13 +59,16 @@ def test_settings_unsaved_draft_blocks_navigation_and_keeps_url(
     original = nickname.input_value()
     nickname.fill(f"{original} 临时草稿")
 
-    page.once("dialog", lambda dialog: dialog.dismiss())
     page.get_by_role("button", name="通知管理", exact=True).click()
+    dialog = page.get_by_role("dialog", name="放弃未保存的更改？", exact=True)
+    expect(dialog).to_be_visible()
+    dialog.get_by_role("button", name="继续编辑", exact=True).click()
     expect(page).to_have_url(f"{BASE_URL}/settings?tab=profile")
     expect(nickname).to_have_value(f"{original} 临时草稿")
 
-    page.once("dialog", lambda dialog: dialog.accept())
     page.get_by_role("button", name="通知管理", exact=True).click()
+    expect(dialog).to_be_visible()
+    dialog.get_by_role("button", name="放弃更改", exact=True).click()
     expect(page).to_have_url(f"{BASE_URL}/settings?tab=notifications")
     page.get_by_role("button", name="资料设置", exact=True).click()
     expect(nickname).to_have_value(original)
@@ -77,13 +84,16 @@ def test_legacy_account_address_uses_guarded_settings_tab(
     current_password = page.get_by_label("当前密码")
     current_password.fill("unsaved-local-test")
 
-    page.once("dialog", lambda dialog: dialog.dismiss())
     page.get_by_role("button", name="资料设置", exact=True).click()
+    dialog = page.get_by_role("dialog", name="放弃未保存的更改？", exact=True)
+    expect(dialog).to_be_visible()
+    dialog.get_by_role("button", name="继续编辑", exact=True).click()
     expect(page).to_have_url(f"{BASE_URL}/settings?tab=account")
     expect(current_password).to_have_value("unsaved-local-test")
 
-    page.once("dialog", lambda dialog: dialog.accept())
     page.get_by_role("button", name="资料设置", exact=True).click()
+    expect(dialog).to_be_visible()
+    dialog.get_by_role("button", name="放弃更改", exact=True).click()
     expect(page).to_have_url(f"{BASE_URL}/settings?tab=profile")
 
 

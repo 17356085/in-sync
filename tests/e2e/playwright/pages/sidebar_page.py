@@ -98,8 +98,8 @@ class SidebarPage(BasePage):
     # 个人中心
     @property
     def my_menu(self) -> Locator:
-        """我的菜单（仅登录可见）"""
-        return self.sidebar.locator("text=我的").first.locator("..")
+        """个人导航（仅登录可见）"""
+        return self.sidebar.get_by_role("navigation", name="个人导航")
 
     # ── 操作 ──────────────────────────────────────────────────
 
