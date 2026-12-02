@@ -454,7 +454,7 @@ onBeforeUnmount(() => {
 .admin-filter-label { display: grid; gap: 2px; margin-right: auto; }
 .admin-filter-label label { color: var(--ui-ink); font-size: .8125rem; font-weight: 700; }
 .admin-filter-select { width: auto; min-width: 150px; min-height: 38px; font-size: .8125rem; }
-.admin-filter-submit { min-height: 38px; }
+.admin-filter-submit { min-height: 44px; }
 .admin-record-list { min-width: 0; }
 .admin-record-row { min-width: 0; padding: 20px 18px; border-bottom: 1px solid var(--ui-border); }
 .admin-record-row:last-child { border-bottom: 0; }
