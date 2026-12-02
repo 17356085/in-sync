@@ -33,7 +33,7 @@ class PostServiceLikeBatchTest {
         UserReadService users = mock(UserReadService.class);
         PostQueryView view = view(1L);
         when(threads.findReadStateById(7L)).thenReturn(Optional.of(normalThreadReadState()));
-        when(posts.findByThreadAscView(7L, PageRequest.of(0, 20)))
+        when(posts.findByThreadAscView(7L, 99L, PageRequest.of(0, 20)))
                 .thenReturn(new PageImpl<>(List.of(view), PageRequest.of(0, 20), 1));
         when(likes.findLikeCountsByPostIds(List.of(1L)))
                 .thenThrow(new DataAccessResourceFailureException("counts unavailable"));
@@ -58,7 +58,7 @@ class PostServiceLikeBatchTest {
         PostQueryView view = view(1L);
         PostLikeCountView count = mock(PostLikeCountView.class);
         when(threads.findReadStateById(7L)).thenReturn(Optional.of(normalThreadReadState()));
-        when(posts.findByThreadAscView(7L, PageRequest.of(0, 20)))
+        when(posts.findByThreadAscView(7L, 99L, PageRequest.of(0, 20)))
                 .thenReturn(new PageImpl<>(List.of(view), PageRequest.of(0, 20), 1));
         when(count.getPostId()).thenReturn(1L);
         when(count.getLikeCount()).thenReturn(4L);
@@ -83,7 +83,7 @@ class PostServiceLikeBatchTest {
         ThreadRepository threads = mock(ThreadRepository.class);
         UserReadService users = mock(UserReadService.class);
         when(threads.findReadStateById(7L)).thenReturn(Optional.of(normalThreadReadState()));
-        when(posts.findByThreadAscView(7L, PageRequest.of(0, 20)))
+        when(posts.findByThreadAscView(7L, 99L, PageRequest.of(0, 20)))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
 
         PostService service = service(posts, likes, threads, users);
@@ -101,7 +101,7 @@ class PostServiceLikeBatchTest {
         UserReadService users = mock(UserReadService.class);
         PostQueryView view = view(1L);
         when(threads.findReadStateById(7L)).thenReturn(Optional.of(normalThreadReadState()));
-        when(posts.findByThreadAscView(7L, PageRequest.of(0, 20)))
+        when(posts.findByThreadAscView(7L, 99L, PageRequest.of(0, 20)))
                 .thenReturn(new PageImpl<>(List.of(view), PageRequest.of(0, 20), 1));
 
         PostService service = new PostService(posts, threads, users);

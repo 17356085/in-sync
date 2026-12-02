@@ -54,20 +54,22 @@ class UserServicePhoneConflictTest {
     }
 
     @Test
-    void basic_info_update_with_another_users_phone_returns_conflict() {
+    void basic_info_update_rejects_contact_change_before_phone_conflict_lookup() {
         User current = user(7L, "current-user", "current@example.test", "13800138001");
-        User other = user(8L, "other-user", "other@example.test", PHONE);
+        current.setEmailVerified(true);
+        current.setPhoneVerified(true);
         BasicInfoUpdateRequest request = new BasicInfoUpdateRequest();
         request.setPhone(PHONE);
         when(userRepository.findByIdForAccountUpdate(7L)).thenReturn(Optional.of(current));
-        when(userRepository.findByUsername(current.getUsername())).thenReturn(Optional.of(current));
-        when(userRepository.findByEmail(current.getEmail())).thenReturn(Optional.of(current));
-        when(userRepository.findByPhone(PHONE)).thenReturn(Optional.of(other));
 
         Throwable thrown = catchThrowable(() -> service.updateBasicInfo(7L, request));
 
-        assertPhoneConflict(thrown);
+        assertContactChangeRejected(thrown);
+        assertThat(current.getPhone()).isEqualTo("13800138001");
+        assertThat(current.isEmailVerified()).isTrue();
+        assertThat(current.isPhoneVerified()).isTrue();
         verify(userRepository, never()).save(org.mockito.ArgumentMatchers.any(User.class));
+        verify(userRepository, never()).findByPhone(org.mockito.ArgumentMatchers.anyString());
     }
 
     @Test
@@ -90,23 +92,23 @@ class UserServicePhoneConflictTest {
     }
 
     @Test
-    void basic_info_update_preserves_unchanged_verification_and_resets_changed_contact_only() {
+    void basic_info_update_preserves_contacts_and_verification_for_profile_change() {
         User current = user(7L, "current-user", "current@example.test", PHONE);
         current.setEmailVerified(true);
         current.setPhoneVerified(true);
         BasicInfoUpdateRequest request = new BasicInfoUpdateRequest();
-        request.setPhone("13800138002");
+        request.setUsername("renamed_user");
         when(userRepository.findByIdForAccountUpdate(7L)).thenReturn(Optional.of(current));
-        when(userRepository.findByUsername(current.getUsername())).thenReturn(Optional.of(current));
-        when(userRepository.findByEmail(current.getEmail())).thenReturn(Optional.of(current));
-        when(userRepository.findByPhone("13800138002")).thenReturn(Optional.empty());
         when(userRepository.save(org.mockito.ArgumentMatchers.any(User.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        service.updateBasicInfo(7L, request);
+        var updated = service.updateBasicInfo(7L, request);
 
+        assertThat(updated.getUsername()).isEqualTo("renamed_user");
+        assertThat(current.getEmail()).isEqualTo("current@example.test");
+        assertThat(current.getPhone()).isEqualTo(PHONE);
         assertThat(current.isEmailVerified()).isTrue();
-        assertThat(current.isPhoneVerified()).isFalse();
+        assertThat(current.isPhoneVerified()).isTrue();
     }
 
     @Test
@@ -150,21 +152,21 @@ class UserServicePhoneConflictTest {
     }
 
     @Test
-    void basic_info_update_can_add_an_unverified_phone_to_an_account_without_one() {
+    void basic_info_update_rejects_adding_a_phone_without_account_security_verification() {
         User current = user(7L, "current_user", "current@example.test", null);
         current.setEmailVerified(true);
         BasicInfoUpdateRequest request = new BasicInfoUpdateRequest();
         request.setPhone(PHONE);
         when(userRepository.findByIdForAccountUpdate(7L)).thenReturn(Optional.of(current));
-        when(userRepository.save(org.mockito.ArgumentMatchers.any(User.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
 
-        var updated = service.updateBasicInfo(7L, request);
+        Throwable thrown = catchThrowable(() -> service.updateBasicInfo(7L, request));
 
-        assertThat(updated.getPhone()).isEqualTo(PHONE);
+        assertContactChangeRejected(thrown);
+        assertThat(current.getPhone()).isNull();
         assertThat(current.isEmailVerified()).isTrue();
         assertThat(current.isPhoneVerified()).isFalse();
-        verify(userRepository).findByPhone(PHONE);
+        verify(userRepository, never()).save(org.mockito.ArgumentMatchers.any(User.class));
+        verify(userRepository, never()).findByPhone(org.mockito.ArgumentMatchers.anyString());
     }
 
     @Test
@@ -174,6 +176,7 @@ class UserServicePhoneConflictTest {
         BasicInfoUpdateRequest request = new BasicInfoUpdateRequest();
         request.setUsername("renamed_user");
         when(userRepository.findByIdForAccountUpdate(7L)).thenReturn(Optional.of(current));
+        when(userRepository.findByUsername("renamed_user")).thenReturn(Optional.empty());
         when(userRepository.save(org.mockito.ArgumentMatchers.any(User.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -186,21 +189,21 @@ class UserServicePhoneConflictTest {
     }
 
     @Test
-    void basic_info_update_can_add_an_unverified_email_to_an_account_without_one() {
+    void basic_info_update_rejects_adding_an_email_without_account_security_verification() {
         User current = user(7L, "current_user", null, PHONE);
         current.setPhoneVerified(true);
         BasicInfoUpdateRequest request = new BasicInfoUpdateRequest();
         request.setEmail("new@example.test");
         when(userRepository.findByIdForAccountUpdate(7L)).thenReturn(Optional.of(current));
-        when(userRepository.save(org.mockito.ArgumentMatchers.any(User.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
 
-        var updated = service.updateBasicInfo(7L, request);
+        Throwable thrown = catchThrowable(() -> service.updateBasicInfo(7L, request));
 
-        assertThat(updated.getEmail()).isEqualTo("new@example.test");
+        assertContactChangeRejected(thrown);
+        assertThat(current.getEmail()).isNull();
         assertThat(current.isPhoneVerified()).isTrue();
         assertThat(current.isEmailVerified()).isFalse();
-        verify(userRepository).findByEmail("new@example.test");
+        verify(userRepository, never()).save(org.mockito.ArgumentMatchers.any(User.class));
+        verify(userRepository, never()).findByEmail(org.mockito.ArgumentMatchers.anyString());
     }
 
     private static User user(Long id, String username, String email, String phone) {
@@ -217,5 +220,12 @@ class UserServicePhoneConflictTest {
         ResponseStatusException exception = (ResponseStatusException) thrown;
         assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(exception.getReason()).isEqualTo("该手机号已被占用");
+    }
+
+    private static void assertContactChangeRejected(Throwable thrown) {
+        assertThat(thrown).isInstanceOf(ResponseStatusException.class);
+        ResponseStatusException exception = (ResponseStatusException) thrown;
+        assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(exception.getReason()).isEqualTo("请在账号安全中验证后更换联系方式");
     }
 }

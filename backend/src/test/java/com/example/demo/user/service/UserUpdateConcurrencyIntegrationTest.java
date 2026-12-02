@@ -107,9 +107,8 @@ class UserUpdateConcurrencyIntegrationTest {
     private Long userId;
     private String initialHash;
     private String updatedUsername;
-    private String updatedEmail;
-    private String updatedPhone;
     private String initialEmail;
+    private String initialPhone;
 
     @DynamicPropertySource
     static void databaseProperties(DynamicPropertyRegistry registry) {
@@ -131,14 +130,15 @@ class UserUpdateConcurrencyIntegrationTest {
         String initialUsername = "race_old_" + suffix;
         initialEmail = "race_old_" + suffix + "@example.test";
         updatedUsername = "race_new_" + suffix;
-        updatedEmail = "race_new_" + suffix + "@example.test";
-        updatedPhone = "13900000002";
+        initialPhone = "13900000001";
 
         User user = new User();
         user.setUsername(initialUsername);
         user.setEmail(initialEmail);
-        user.setPhone("13900000001");
+        user.setPhone(initialPhone);
         user.setPasswordHash(passwordEncoder.encode(CURRENT_PASSWORD));
+        user.setEmailVerified(true);
+        user.setPhoneVerified(true);
         user.setCreatedAt(OffsetDateTime.now());
         User saved = userRepository.saveAndFlush(user);
 
@@ -259,8 +259,6 @@ class UserUpdateConcurrencyIntegrationTest {
                 return inNewTransaction(() -> {
                     BasicInfoUpdateRequest request = new BasicInfoUpdateRequest();
                     request.setUsername(updatedUsername);
-                    request.setEmail(updatedEmail);
-                    request.setPhone(updatedPhone);
                     return userService.updateBasicInfo(userId, request);
                 });
             });
@@ -302,17 +300,23 @@ class UserUpdateConcurrencyIntegrationTest {
                         .as("T2 should still be waiting for T1's account-row lock")
                         .isTrue();
                 softly.assertThat(profileResponse.getUsername()).isEqualTo(updatedUsername);
-                softly.assertThat(profileResponse.getEmail()).isEqualTo(updatedEmail);
-                softly.assertThat(profileResponse.getPhone()).isEqualTo(updatedPhone);
+                softly.assertThat(profileResponse.getEmail()).isEqualTo(initialEmail);
+                softly.assertThat(profileResponse.getPhone()).isEqualTo(initialPhone);
                 softly.assertThat(stored.getUsername())
                         .as("final H2 username")
                         .isEqualTo(updatedUsername);
                 softly.assertThat(stored.getEmail())
                         .as("final H2 email")
-                        .isEqualTo(updatedEmail);
+                        .isEqualTo(initialEmail);
                 softly.assertThat(stored.getPhone())
                         .as("final H2 phone")
-                        .isEqualTo(updatedPhone);
+                        .isEqualTo(initialPhone);
+                softly.assertThat(stored.isEmailVerified())
+                        .as("final H2 email verification must be preserved")
+                        .isTrue();
+                softly.assertThat(stored.isPhoneVerified())
+                        .as("final H2 phone verification must be preserved")
+                        .isTrue();
                 softly.assertThat(newPasswordMatches)
                         .as("final H2 password must match the new password")
                         .isTrue();
