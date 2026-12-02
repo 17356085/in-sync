@@ -74,6 +74,12 @@ def sql_literal(value: object) -> str:
     return "'" + str(value).replace("'", "''") + "'"
 
 
+def db_bool(value: object) -> bool:
+    """Normalize MySQL and PostgreSQL boolean renderings for pilot checks."""
+
+    return str(value).strip().lower() in {"1", "true", "t", "yes", "y", "on"}
+
+
 def free_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.bind(("127.0.0.1", 0))
@@ -181,6 +187,7 @@ class NotificationPilot:
         self.jwt_issuer = "bluealbum-notification-pilot"
         self.user_id = 700_000_000 + (int(self.run_id, 16) % 900_000)
         self.concurrent_user_id = self.user_id + 1
+        self.closed_user_id = self.user_id + 2
         self.marker = f"pilot-{self.run_id}"
         self.first_payload: dict[str, Any] | None = None
         self.second_payload: dict[str, Any] | None = None
@@ -606,6 +613,27 @@ class NotificationPilot:
             "mysql_seed_events": len(self.initial_events),
         })
 
+    def seed_closed_cursor(self) -> None:
+        """Add an isolated closed-account tombstone that must round-trip unchanged."""
+
+        if self.mysql is None:
+            self.fail("mysql-source-present")
+        self.mysql.query(
+            "INSERT INTO notification_stream_cursor(user_id,next_sequence,account_closed) "
+            f"VALUES ({self.closed_user_id},0,TRUE);"
+        )
+        self.check_closed_cursor(self.mysql, "mysql-seed-closed-cursor")
+
+    def check_closed_cursor(self, database: Database, check_name: str) -> None:
+        rows = database.query(
+            "SELECT next_sequence,account_closed FROM notification_stream_cursor "
+            f"WHERE user_id={self.closed_user_id};"
+        )
+        self.expect(
+            check_name,
+            len(rows) == 1 and int(rows[0][0]) == 0 and db_bool(rows[0][1]),
+        )
+
     def check_schema(self, database: Database, check_name: str) -> None:
         try:
             row = database.query(
@@ -614,7 +642,7 @@ class NotificationPilot:
             )
         except PilotFailure:
             self.fail(check_name)
-        self.expect(check_name, len(row) == 1 and row[0][0] == "4" and row[0][1].lower() in {"1", "t", "true"})
+        self.expect(check_name, len(row) == 1 and row[0][0] == "5" and db_bool(row[0][1]))
 
     def check_empty_target(self, database: Database, name: str) -> None:
         values = [database.count(table) for table in TABLES]
@@ -667,7 +695,7 @@ class NotificationPilot:
         if self.postgres is None:
             self.fail("postgres-target-present")
         counts = [self.postgres.count(table) for table in TABLES]
-        self.expect("postgres-forward-row-counts", counts == [2, 1, 3])
+        self.expect("postgres-forward-row-counts", counts == [2, 2, 3])
         rows = self.postgres.query("SELECT id,user_id,read_flag FROM notifications ORDER BY id;")
         self.expect(
             "postgres-forward-identity-read-state",
@@ -679,6 +707,7 @@ class NotificationPilot:
             int(self.postgres.scalar(f"SELECT next_sequence FROM notification_stream_cursor WHERE user_id={self.user_id};"))
             == self.initial_cursor,
         )
+        self.check_closed_cursor(self.postgres, "postgres-forward-closed-cursor")
         self.counts.update({
             "postgres_forward_notifications": counts[0],
             "postgres_forward_cursors": counts[1],
@@ -774,8 +803,9 @@ class NotificationPilot:
             self.fail("reverse-target-state")
         counts = [self.reverse_mysql.count(table) for table in TABLES]
         expected_notifications = 5
+        expected_cursors = 3
         expected_events = 6
-        self.expect("mysql-reverse-row-counts", counts == [expected_notifications, 2, expected_events])
+        self.expect("mysql-reverse-row-counts", counts == [expected_notifications, expected_cursors, expected_events])
         rows = self.reverse_mysql.query(
             "SELECT id,user_id,read_flag FROM notifications ORDER BY id;"
         )
@@ -789,6 +819,7 @@ class NotificationPilot:
             and state.get(self.post_cutover_id, (0, ""))[0] == self.user_id
             and all(state.get(event_id, (0, ""))[0] == self.concurrent_user_id for event_id in self.concurrent_event_ids),
         )
+        self.check_closed_cursor(self.reverse_mysql, "mysql-reverse-closed-cursor")
         self.counts.update({
             "mysql_reverse_notifications": counts[0],
             "mysql_reverse_cursors": counts[1],
@@ -934,13 +965,14 @@ class NotificationPilot:
         self.require_inputs()
         self.mysql = self.start_database("mysql", "source")
         self.start_app(self.mysql, "local")
-        self.check_schema(self.mysql, "mysql-flyway-v4")
+        self.check_schema(self.mysql, "mysql-flyway-v5")
         self.seed_source()
         self.stop_app()
+        self.seed_closed_cursor()
 
         self.postgres = self.start_database("postgresql", "target")
         self.start_app(self.postgres, self.args.postgres_profile)
-        self.check_schema(self.postgres, "postgres-flyway-v4")
+        self.check_schema(self.postgres, "postgres-flyway-v5")
         self.check_empty_target(self.postgres, "postgres-target-empty-before-copy")
         self.stop_app()
         self.run_copy(self.mysql, self.postgres, "forward")
@@ -954,7 +986,7 @@ class NotificationPilot:
 
         self.reverse_mysql = self.start_database("mysql", "reverse")
         self.start_app(self.reverse_mysql, "local")
-        self.check_schema(self.reverse_mysql, "mysql-reverse-flyway-v4")
+        self.check_schema(self.reverse_mysql, "mysql-reverse-flyway-v5")
         self.check_empty_target(self.reverse_mysql, "mysql-reverse-target-empty-before-copy")
         self.stop_app()
         self.run_copy(self.postgres, self.reverse_mysql, "reverse")
@@ -1009,6 +1041,7 @@ class NotificationPilot:
             "evidence": {
                 "userId": self.user_id,
                 "concurrentUserId": self.concurrent_user_id,
+                "closedUserId": self.closed_user_id,
                 "firstNotificationId": self.first_id,
                 "secondNotificationId": self.second_id,
                 "postCutoverNotificationId": self.post_cutover_id,
