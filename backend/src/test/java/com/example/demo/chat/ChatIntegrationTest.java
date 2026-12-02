@@ -152,7 +152,7 @@ class ChatIntegrationTest {
         var sent = chat.sendDirect(actor, peer, new Send(UUID.randomUUID(), "保留聊天历史"));
 
         doThrow(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE))
-                .when(directory).displayNames(anyCollection());
+                .when(directory).profiles(anyCollection());
 
         assertThat(chat.history(peer, sent.conversationId(), null, null).items()).singleElement()
                 .satisfies(message -> {
@@ -270,7 +270,7 @@ class ChatIntegrationTest {
             Duration untilExpiry = Duration.between(Instant.now(), expiry.get());
             if (!untilExpiry.isNegative()) Thread.sleep(untilExpiry.plusMillis(20));
             return call.callRealMethod();
-        }).when(directory).displayNames(List.of(actor));
+        }).when(directory).profiles(List.of(actor));
 
         expectStatus(() -> chat.sendDirect(actor, peer, request), HttpStatus.SERVICE_UNAVAILABLE);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM chat_messages WHERE sender_id = ?", Long.class, actor)).isZero();
@@ -774,6 +774,32 @@ class ChatIntegrationTest {
         reports.resolve(admin, reportId, restore);
         assertThat(chat.history(b, sent.conversationId(), null, 1L).revision()).isEqualTo(2);
         assertThat(chat.history(b, sent.conversationId(), null, null).items().getFirst().content()).isEqualTo(sent.message().content());
+    }
+
+    @Test
+    void joinedMembersCanInviteTheirOwnFriendsWithoutGainingOwnerPermissions() {
+        long owner = user(), member = user(), friend = user(), stranger = user();
+        follows.follow(owner, member);
+        follows.follow(member, owner);
+        follows.follow(member, friend);
+        follows.follow(friend, member);
+        long id = chat.createGroup(owner, new Group("Member invitations", List.of(member)));
+
+        expectStatus(() -> chat.invite(member, id, friend), HttpStatus.NOT_FOUND);
+        expectStatus(() -> chat.invite(friend, id, member), HttpStatus.NOT_FOUND);
+        chat.join(member, id, true);
+        expectStatus(() -> chat.invite(member, id, stranger), HttpStatus.FORBIDDEN);
+
+        chat.invite(member, id, friend);
+        chat.invite(member, id, friend);
+        assertThat(chat.groupMembership(friend, id).state()).isEqualTo("INVITED");
+        expectStatus(() -> chat.history(friend, id, null, null), HttpStatus.NOT_FOUND);
+        expectStatus(() -> chat.remove(member, id, friend), HttpStatus.FORBIDDEN);
+        expectStatus(() -> chat.close(member, id), HttpStatus.FORBIDDEN);
+
+        chat.join(friend, id, true);
+        assertThat(chat.groupMembership(friend, id).state()).isEqualTo("JOINED");
+        assertThat(chat.groupMembership(friend, id).ownerId()).isEqualTo(owner);
     }
 
     @Test

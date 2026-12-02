@@ -34,13 +34,11 @@ beforeEach(() => {
   auth.applyAuthState({ accessToken: 'token-a' })
   alertMock = vi.fn()
   vi.stubGlobal('alert', alertMock)
-  window.__authExpiredAlertShown = false
 })
 
 afterEach(() => {
   api.defaults.adapter = originalAdapter
   localStorage.clear()
-  window.__authExpiredAlertShown = false
   vi.clearAllTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -157,7 +155,6 @@ describe('API automatic session ownership', () => {
 
   it('keeps current-session 401 expiry behavior when token and generation still match', async () => {
     auth.applyAuthState({ accessToken: 'token-a', user: { id: 1, username: 'alice' } })
-    window.__authExpiredAlertShown = true
     api.defaults.adapter = async (config) => {
       throw { config, response: { status: 401 } }
     }

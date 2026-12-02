@@ -1,10 +1,14 @@
 <script setup lang="ts">
+import BrandIllustration from '@/components/BrandIllustration.vue'
+import ThreadListRow from '@/components/ThreadListRow.vue'
 import UiIcon from '@/components/UiIcon.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { listBookmarks, type BookmarkPage } from '@/api/bookmarkPages'
 import { useAuthStore } from '@/stores/auth'
 import { getStoredAccessToken, hasRealToken } from '@/utils/authStorage'
+import { firstContentImage } from '@/utils/contentImage'
+import { markdownExcerpt } from '@/utils/markdownExcerpt'
 import type { Id } from '@/types'
 
 const authStore = useAuthStore()
@@ -330,13 +334,7 @@ onUnmounted(() => {
 
 <template>
   <section class="ui-page my-bookmarks">
-    <header class="my-bookmarks__header ui-page-header">
-      <div>
-        <p class="my-bookmarks__eyebrow">个人内容</p>
-        <h1 class="ui-title">我的收藏</h1>
-        <p class="ui-description">把想稍后阅读的帖子留在手边。</p>
-      </div>
-    </header>
+    <h1 class="sr-only">我的收藏</h1>
 
     <section class="ui-panel my-bookmarks__panel overflow-hidden">
       <div v-if="loading" role="status" class="ui-empty">正在加载收藏...</div>
@@ -349,30 +347,25 @@ onUnmounted(() => {
       <div v-else-if="bookmarks.items.length === 0" class="ui-empty">
         <template v-if="page > 1">
           <h2>本页暂无收藏</h2>
-          <p>可以返回上一页继续查看。</p>
         </template>
-        <template v-else>
-          <h2>暂无收藏</h2>
-          <p>收藏帖子后，它们会出现在这里。</p>
-          <router-link to="/discover" class="ui-button-primary mt-4"><UiIcon name="search" />去发现帖子</router-link>
-        </template>
+        <div v-else class="ui-empty-scene">
+          <div>
+            <h2>暂无收藏</h2>
+            <router-link to="/discover" class="ui-button-primary mt-4"><UiIcon name="search" />去发现帖子</router-link>
+          </div>
+          <BrandIllustration name="bookmarks-empty" />
+        </div>
       </div>
 
       <ul v-else>
-        <li v-for="item in bookmarks.items" :key="String(item.threadId)" class="ui-list-row my-bookmarks__row">
-          <router-link :to="`/threads/${item.threadId}`" class="block min-w-0">
-            <div class="my-bookmarks__row-title">
-              <UiIcon name="bookmark" class="my-bookmarks__bookmark-icon" />
-              <h2 class="line-clamp-2 text-base font-semibold leading-6 text-[var(--ui-ink)] hover:text-[var(--ui-accent)]">
-              {{ item.title }}
-              </h2>
-            </div>
-            <div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-[var(--ui-muted)]">
-              <span class="ui-tag">{{ item.sectionName || '未分区' }}</span>
-              <span>收藏于 {{ formatBookmarkedAt(item.bookmarkedAt) }}</span>
-            </div>
-          </router-link>
-        </li>
+        <ThreadListRow v-for="item in bookmarks.items" :key="String(item.threadId)"
+          :to="`/threads/${item.threadId}`" :title="item.title"
+          :excerpt="markdownExcerpt(item.content, 180)" :image-url="firstContentImage(item.content)">
+          <template #meta>
+            <span class="ui-tag">{{ item.sectionName || '未分区' }}</span>
+            <time :datetime="item.bookmarkedAt">收藏于 {{ formatBookmarkedAt(item.bookmarkedAt) }}</time>
+          </template>
+        </ThreadListRow>
       </ul>
 
       <div v-if="!loading && !error && hasKnownTotal && (bookmarks.items.length > 0 || page > 1)" class="border-t border-[var(--ui-border)] px-4 py-4 sm:px-6">
@@ -401,11 +394,5 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.my-bookmarks__header { align-items: flex-end; }
-.my-bookmarks__eyebrow { margin-bottom: 2px; color: var(--ui-accent); font-size: .75rem; font-weight: 700; letter-spacing: .08em; }
 .my-bookmarks__panel .ui-empty { min-height: 16rem; }
-.my-bookmarks__row { padding-block: 18px; }
-.my-bookmarks__row-title { display: flex; min-width: 0; align-items: flex-start; gap: 10px; }
-.my-bookmarks__bookmark-icon { width: 18px; height: 18px; flex: 0 0 auto; margin-top: 3px; color: var(--ui-accent); }
-@media (max-width: 640px) { .my-bookmarks__header { align-items: flex-start; } }
 </style>

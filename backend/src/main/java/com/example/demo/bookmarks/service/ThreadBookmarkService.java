@@ -66,6 +66,7 @@ public class ThreadBookmarkService {
                         .map(item -> new BookmarkItem(
                                 item.getThreadId(),
                                 item.getTitle(),
+                                item.getContent(),
                                 item.getSectionName(),
                                 item.getBookmarkedAt()))
                         .toList(),

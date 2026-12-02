@@ -40,12 +40,12 @@ const selectedUser = computed(() => {
   if (selectedUserId.value === 'all') return null
   return followingUsers.value.find((u) => String(u.id) === selectedUserId.value) || null
 })
-const emptyText = computed(() => selectedUserId.value === 'all' ? '暂无动态，关注一些用户后这里会显示他们发布的帖子。' : '该用户暂未发布帖子')
+const emptyText = computed(() => selectedUserId.value === 'all' ? '关注用户后，这里会显示他们的帖子。' : '该用户还没有帖子。')
 const emptyTitle = computed(() => {
-  if (page.value > 1) return selectedUserId.value === 'all' ? '当前页暂无关注动态' : '该用户当前页暂无帖子'
-  return '暂无关注动态'
+  if (page.value > 1) return selectedUserId.value === 'all' ? '这一页暂无动态' : '这一页暂无帖子'
+  return selectedUserId.value === 'all' ? '暂无动态' : '暂无帖子'
 })
-const emptyDescription = computed(() => page.value > 1 ? '可以返回上一页查看其他动态。' : emptyText.value)
+const emptyDescription = computed(() => page.value > 1 ? '返回上一页查看其他动态。' : emptyText.value)
 
 const cursorPage = computed(() => {
   if (selectedUserId.value !== 'all') return null
@@ -474,15 +474,20 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="ui-page">
-    <header class="ui-page-header">
-      <div>
-        <h1 class="ui-title">关注动态</h1>
-        <p class="ui-description">看看你关注的人最近发了什么。</p>
-      </div>
-      <router-link v-if="currentUserId" :to="`/users/${currentUserId}/following`" class="ui-button">全部关注</router-link>
-    </header>
+    <h1 class="sr-only">关注动态</h1>
 
     <section class="ui-panel mb-3 px-3 py-2">
+      <div v-if="currentUserId" class="flex justify-end">
+        <router-link
+          :to="`/users/${currentUserId}/following`"
+          class="ui-icon-button"
+          aria-label="全部关注"
+          title="全部关注"
+        >
+          <UiIcon name="users" />
+          <span class="sr-only">全部关注</span>
+        </router-link>
+      </div>
       <div ref="channelRail" class="flex min-h-20 items-center gap-2">
         <button
           v-if="channelsOverflow"

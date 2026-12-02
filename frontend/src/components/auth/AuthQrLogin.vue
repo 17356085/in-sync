@@ -1,13 +1,10 @@
 <template>
-  <div :class="embedded ? 'h-full px-0 py-0' : 'px-4 py-6'">
-    <div class="border border-dashed border-gray-300 p-5 text-center dark:border-gray-700" :class="embedded ? 'h-full border-none bg-transparent p-0 dark:bg-transparent' : ''">
-      <div class="space-y-3">
+  <div :class="embedded ? 'pt-2' : 'px-4 py-6'">
+    <div class="space-y-2 text-center">
+        <AuthQrCode :value="scanUrl" :status="status" />
+        <p v-if="scanUrl && status === 'PENDING'" class="ui-muted text-xs">用已登录同频的手机扫码</p>
 
-        <div class="mx-auto w-fit max-w-full border border-gray-200 bg-white p-2 dark:border-gray-700 dark:bg-gray-900">
-          <AuthQrCode :value="session?.qrUrl || ''" :status="status" />
-        </div>
-
-        <div class="flex items-center justify-center gap-2">
+        <div class="flex flex-wrap items-center justify-center gap-1">
           <span
             v-if="status !== 'PENDING'"
             class="ui-tag text-[11px] font-medium"
@@ -16,11 +13,6 @@
             {{ statusLabel }}
           </span>
           <span v-if="countdownLabel" class="ui-muted text-xs">{{ countdownLabel }}</span>
-        </div>
-
-        <p v-if="shouldShowMessage && message" class="text-[11px] leading-4" :class="messageClass">{{ message }}</p>
-
-        <div class="flex items-center justify-center gap-2">
           <button
             v-if="session?.qrId"
             type="button"
@@ -44,8 +36,7 @@
             模拟确认登录
           </button>
         </div>
-
-      </div>
+        <p v-if="shouldShowMessage && message" class="text-xs leading-4" :class="messageClass">{{ message }}</p>
     </div>
   </div>
 </template>
@@ -97,6 +88,11 @@ const confirmPageUrl = computed(() => {
   } catch (_) {
     return `/auth/qr/confirm?qrId=${encodeURIComponent(session.value.qrId)}`
   }
+})
+
+const scanUrl = computed(() => {
+  const url = session.value?.qrUrl
+  return url && !url.startsWith('magicalbum://auth/qr/') ? url : confirmPageUrl.value
 })
 
 const statusLabel = computed(() => {

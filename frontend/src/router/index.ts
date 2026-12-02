@@ -34,6 +34,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/admin/reports', name: 'admin-reports', component: () => import('@/pages/AdminReports.vue'), meta: { requiresAuth: true } },
   { path: '/admin/community', name: 'admin-community', component: () => import('@/pages/AdminCommunity.vue'), meta: { requiresAuth: true } },
   { path: '/history', name: 'history', component: () => import('@/pages/RecentHistory.vue') },
+  { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/pages/NotFound.vue') },
 ]
 
 const scrollBehavior: RouterScrollBehavior = (to, from, savedPosition) => {
@@ -78,6 +79,7 @@ const pageTitles: Record<string, string> = {
   'admin-reports': '举报审核', 'admin-community': '社区管理', history: '最近浏览', me: '我的',
   'auth-oauth-callback': '授权登录', 'auth-qr-confirm': '确认登录', 'auth-password-reset': '重置密码', 'account-closed': '注销完成',
   'settings-recovery-email': '验证找回邮箱', 'settings-security': '账号安全', 'settings-account-data': '导出账户数据',
+  'not-found': '页面找不到了',
 }
 
 router.afterEach((to, _from, failure) => {

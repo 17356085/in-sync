@@ -3,7 +3,7 @@
     <button
       ref="notificationButton"
       type="button"
-      class="relative inline-flex h-12 w-12 shrink-0 items-center justify-center rounded hover:bg-gray-100 dark:hover:bg-gray-700 lg:h-9 lg:w-auto lg:px-3 lg:py-1"
+      class="relative inline-flex h-12 w-12 shrink-0 items-center justify-center rounded hover:bg-[var(--ui-subtle)] lg:h-9 lg:w-auto lg:px-3 lg:py-1"
       aria-label="通知"
       title="通知"
       aria-controls="header-notifications-panel"
@@ -11,7 +11,7 @@
       @click="toggleNotifications"
     >
       <UiIcon name="bell" />
-      <span v-if="unreadNotificationCount" class="absolute right-1 top-0 min-w-4 rounded-full bg-red-500 px-1 text-[10px] leading-4 text-white">{{ unreadNotificationCount > 99 ? '99+' : unreadNotificationCount }}</span>
+      <span v-if="unreadNotificationCount" class="absolute right-1 top-0 min-w-4 rounded-full bg-[var(--ds-danger-600)] px-1 text-[10px] leading-4 text-white">{{ unreadNotificationCount > 99 ? '99+' : unreadNotificationCount }}</span>
       <span class="sr-only">通知</span>
     </button>
     <div
@@ -19,30 +19,30 @@
       id="header-notifications-panel"
       role="dialog"
       aria-label="通知"
-      class="mobile-notifications-panel fixed inset-x-2 top-14 z-50 mt-2 max-h-[calc(100vh-5rem)] w-auto max-w-none overflow-hidden rounded-md border border-gray-200 bg-white shadow-xl dark:border-gray-700 dark:bg-gray-800 lg:absolute lg:inset-x-auto lg:right-0 lg:top-full lg:mt-2 lg:w-80 lg:max-w-[calc(100vw-1rem)]"
+      class="mobile-notifications-panel fixed inset-x-2 top-14 z-50 mt-2 max-h-[calc(100vh-5rem)] w-auto max-w-none overflow-hidden rounded-md border border-[var(--ui-border)] bg-[var(--ui-surface)] shadow-xl lg:absolute lg:inset-x-auto lg:right-0 lg:top-full lg:mt-2 lg:w-80 lg:max-w-[calc(100vw-1rem)]"
     >
       <div class="flex items-center justify-between px-3 py-2">
-        <span class="text-sm font-semibold text-gray-900 dark:text-gray-50">通知</span>
-        <router-link class="inline-flex min-h-11 items-center px-2 text-xs text-brandDay-600 hover:underline dark:text-brandNight-300 lg:min-h-0" :to="{ name: 'settings', query: { tab: 'notifications' } }" @click="notificationOpen = false">查看全部</router-link>
+        <span class="text-sm font-semibold text-[var(--ui-ink)]">通知</span>
+        <router-link class="inline-flex min-h-11 items-center px-2 text-xs text-[var(--ui-accent)] hover:underline lg:min-h-0" :to="{ name: 'settings', query: { tab: 'notifications' } }" @click="notificationOpen = false">查看全部</router-link>
       </div>
-      <div v-if="notificationLoading" class="px-3 py-4 text-xs text-gray-500">正在加载...</div>
-      <div v-else-if="notificationError" class="px-3 py-4 text-xs text-red-600">{{ notificationError }}</div>
+      <div v-if="notificationLoading" class="px-3 py-4 text-xs ui-muted">正在加载...</div>
+      <div v-else-if="notificationError" class="px-3 py-4 text-xs text-[var(--ui-danger)]">{{ notificationError }}</div>
       <template v-else>
-        <div v-if="notificationActionError" class="px-3 py-2 text-xs text-red-600" role="alert">{{ notificationActionError }}</div>
+        <div v-if="notificationActionError" class="px-3 py-2 text-xs text-[var(--ui-danger)]" role="alert">{{ notificationActionError }}</div>
         <ul class="ui-scroll ui-scroll-on-interaction max-h-[calc(100vh-10rem)] overflow-auto lg:max-h-96">
           <li
             v-for="item in headerNotifications"
             :key="item.id"
-            class="border-t border-gray-100 px-3 py-2 text-xs dark:border-gray-700"
-            :class="notificationCanNavigate(item) ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700/60' : ''"
+            class="border-t border-[var(--ui-border)] px-3 py-2 text-xs"
+            :class="notificationCanNavigate(item) ? 'cursor-pointer hover:bg-[var(--ui-subtle)]' : ''"
             @click="openNotification(item)"
           >
             <div class="flex items-start gap-2">
-              <span class="mt-1 h-2 w-2 shrink-0 rounded-full" :class="item.read ? 'bg-gray-300 dark:bg-gray-600' : 'bg-brandDay-600 dark:bg-brandNight-400'"></span>
+              <span class="mt-1 h-2 w-2 shrink-0 rounded-full" :class="item.read ? 'bg-[var(--ui-border-strong)]' : 'bg-[var(--ui-primary)]'"></span>
               <div class="min-w-0 flex-1">
-                <div class="truncate font-medium text-gray-900 dark:text-gray-50">{{ item.title || notificationTypeLabel(item.type) }}</div>
-                <div class="mt-1 max-h-8 overflow-hidden text-gray-600 dark:text-gray-300">{{ item.content }}</div>
-                <div class="mt-1 text-[11px] text-gray-400">{{ item.createdAt ? formatRelativeTime(item.createdAt) : '' }}</div>
+                <div class="truncate font-medium text-[var(--ui-ink)]">{{ item.title || notificationTypeLabel(item.type) }}</div>
+                <div class="mt-1 max-h-8 overflow-hidden ui-muted">{{ item.content }}</div>
+                <div class="mt-1 text-[11px] ui-muted">{{ item.createdAt ? formatRelativeTime(item.createdAt) : '' }}</div>
               </div>
               <div class="flex shrink-0 flex-col gap-1">
                 <button v-if="notificationCanNavigate(item)" type="button" class="ui-icon-button" aria-label="查看通知" title="查看通知" @click.stop="openNotification(item)"><UiIcon name="next" /><span class="sr-only">查看</span></button>
@@ -50,7 +50,7 @@
               </div>
             </div>
           </li>
-          <li v-if="!headerNotifications.length" class="border-t border-gray-100 px-3 py-5 text-center text-xs text-gray-500 dark:border-gray-700">暂无通知</li>
+          <li v-if="!headerNotifications.length" class="border-t border-[var(--ui-border)] px-3 py-5 text-center text-xs ui-muted">暂无通知</li>
         </ul>
       </template>
     </div>

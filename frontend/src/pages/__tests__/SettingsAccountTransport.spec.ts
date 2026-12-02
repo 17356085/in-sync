@@ -1,7 +1,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import api from '@/api/client'
+import api, { AUTH_SESSION_EXPIRED_EVENT } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import SettingsAccount from '../SettingsAccount.vue'
 
@@ -15,7 +15,6 @@ beforeEach(() => {
   setActivePinia(createPinia())
   useAuthStore().applyAuthState({ accessToken: 'account-token', user: { id: 7, username: account.username } })
   vi.stubGlobal('alert', vi.fn())
-  window.__authExpiredAlertShown = false
 })
 
 afterEach(() => {
@@ -23,10 +22,10 @@ afterEach(() => {
   wrapper = undefined
   api.defaults.adapter = originalAdapter
   localStorage.clear()
-  window.__authExpiredAlertShown = false
   vi.clearAllTimers()
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 async function submitPassword(): Promise<void> {
@@ -271,6 +270,7 @@ describe('account form with the real API client and auth store', () => {
   })
 
   it('still clears a genuinely unauthorized bearer on the password endpoint', async () => {
+    const sessionEvents = vi.spyOn(window, 'dispatchEvent')
     api.defaults.adapter = async config => {
       if (config.method === 'get') {
         return { config, data: account, headers: {}, status: 200, statusText: 'OK' }
@@ -284,7 +284,9 @@ describe('account form with the real API client and auth store', () => {
 
     expect(useAuthStore().isLoggedIn).toBe(false)
     expect(localStorage.getItem('accessToken')).toBeNull()
-    expect(window.alert).toHaveBeenCalledOnce()
+    const expiryEvents = sessionEvents.mock.calls.filter(([event]) => event.type === AUTH_SESSION_EXPIRED_EVENT)
+    expect(expiryEvents).toHaveLength(1)
+    expect(window.alert).not.toHaveBeenCalled()
     expect(wrapper.text()).not.toContain('密码已修改')
   })
 })

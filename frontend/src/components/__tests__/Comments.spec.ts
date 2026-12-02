@@ -668,8 +668,8 @@ describe('Comments request ordering', () => {
     firstLike.resolve({ postId: 1, liked: true, likeCount: 1 })
     await flushPromises()
 
-    expect(wrapper.text()).toContain('♥ 已赞 1')
-    expect(wrapper.text()).toContain('♥ 已赞 2')
+    expect(wrapper.get('button[aria-label="已赞 1"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('button[aria-label="已赞 2"]').attributes('aria-pressed')).toBe('true')
   })
 
   it('coalesces duplicate likes while the same comment is in flight', async () => {
@@ -688,7 +688,7 @@ describe('Comments request ordering', () => {
     await flushPromises()
 
     expect(likePostMock).toHaveBeenCalledTimes(1)
-    expect(wrapper.text()).toContain('♥ 已赞 1')
+    expect(wrapper.get('button[aria-label="已赞 1"]').attributes('aria-pressed')).toBe('true')
   })
 
   it('ignores an in-flight response after unmount', async () => {

@@ -193,12 +193,7 @@ onUnmounted(() => {
 
 <template>
   <section class="ui-page ranking-page">
-    <header class="ui-page-header">
-      <div>
-        <h1 class="ui-title">排行榜</h1>
-        <p class="ui-description">浏览全站或某个分区的热门讨论。</p>
-      </div>
-    </header>
+    <h1 class="ui-title sr-only">排行榜</h1>
     <div class="ui-panel overflow-hidden" data-testid="ranking-filters">
       <div class="flex flex-col gap-3 px-4 py-3">
         <select
@@ -235,14 +230,14 @@ onUnmounted(() => {
         <span v-if="sectionsLoading" class="text-xs text-[var(--ui-muted)]" role="status">正在加载分区...</span>
         <div v-if="sectionsError" class="flex items-center gap-2 text-sm text-[var(--ui-danger)]" data-testid="sections-error" role="alert">
           <span>{{ sectionsError }}</span>
-          <button type="button" class="ui-button" @click="retrySections">重试分区</button>
+          <button type="button" class="ui-button" @click="retrySections">重试</button>
         </div>
       </div>
     </div>
     <div v-if="loading" class="ui-panel ui-empty mt-4" role="status">正在加载...</div>
     <div v-else-if="error" class="ui-error mt-4" data-testid="ranking-error" role="alert">
       <span>{{ error }}</span>
-      <button type="button" class="ui-button ml-3" @click="retryRanking">重试排行榜</button>
+      <button type="button" class="ui-button ml-3" @click="retryRanking">重试</button>
     </div>
     <div v-else class="mt-4 space-y-4">
       <div v-if="items.length === 0" class="ui-panel p-6 text-center text-[var(--ui-muted)]">暂无排行数据</div>
@@ -257,51 +252,55 @@ onUnmounted(() => {
           @click="openThread(topOne.id)"
           @keyup.enter="openThread(topOne.id)"
         >
-          <div class="grid gap-3 p-4 pb-3 sm:grid-cols-[minmax(0,1fr)_96px]" :class="firstImageUrl(topOne) ? 'grid-cols-[minmax(0,1fr)_80px]' : 'grid-cols-1'">
+          <div class="grid gap-3 p-4 pb-3" :class="firstImageUrl(topOne) ? 'grid-cols-[minmax(0,1fr)_80px] sm:grid-cols-[minmax(0,1fr)_96px]' : 'grid-cols-1'">
             <div class="min-h-[92px]">
               <div>
                 <div class="mb-2 flex items-start gap-3">
-                  <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-brandDay-600 text-base font-bold text-white dark:bg-brandNight-500 dark:text-gray-950">
+                  <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[var(--ui-primary)] text-base font-bold text-white">
                     {{ rankAt(0) }}
                   </div>
                   <div class="min-w-0">
-                    <div class="text-xs font-medium text-gray-500 dark:text-gray-400">{{ topOne.sectionName || topOne.sectionId || '全区' }}</div>
-                    <div class="line-clamp-2 text-base font-bold text-gray-900 transition-colors group-hover:text-brandDay-700 dark:text-gray-100 dark:group-hover:text-brandNight-300 sm:text-lg">
+                    <div class="text-xs font-medium ui-muted">{{ topOne.sectionName || topOne.sectionId || '全区' }}</div>
+                    <div class="line-clamp-2 text-base font-bold text-[var(--ui-ink)] transition-colors group-hover:text-[var(--ui-accent)] sm:text-lg">
                       {{ topOne.title }}
                     </div>
                   </div>
                 </div>
-                <p class="line-clamp-2 text-xs leading-5 text-gray-600 dark:text-gray-300 sm:text-sm">{{ excerpt(topOne) }}</p>
+                <p class="line-clamp-2 text-xs leading-5 ui-muted sm:text-sm">{{ excerpt(topOne) }}</p>
               </div>
             </div>
             <div class="flex flex-col items-end justify-between gap-2">
-              <div class="relative h-[60px] w-[80px] overflow-hidden rounded-md border border-gray-100 bg-gray-100 dark:border-gray-700 dark:bg-gray-900 sm:h-[72px] sm:w-[96px]" :class="!firstImageUrl(topOne) ? 'hidden sm:block' : ''">
-                <template v-if="firstImageUrl(topOne)">
-                  <img :src="firstImageUrl(topOne)" alt="" class="absolute inset-0 h-full w-full object-cover opacity-45 blur-sm scale-110" />
-                  <img :src="firstImageUrl(topOne)" alt="封面" loading="lazy" class="relative z-10 h-full w-full object-cover" />
-                </template>
-                <div v-else class="flex h-full items-center justify-center px-2 text-center text-xs text-gray-400 dark:text-gray-500">
-                  {{ topOne.sectionName || '热门帖子' }}
-                </div>
+              <div v-if="firstImageUrl(topOne)" class="relative h-[60px] w-[80px] overflow-hidden rounded-md border border-[var(--ui-border)] bg-[var(--ui-subtle)] sm:h-[72px] sm:w-[96px]">
+                <img :src="firstImageUrl(topOne)" alt="" class="absolute inset-0 h-full w-full object-cover opacity-45 blur-sm scale-110" />
+                <img :src="firstImageUrl(topOne)" alt="封面" loading="lazy" class="relative z-10 h-full w-full object-cover" />
               </div>
-              <div class="text-right">
-                <div class="text-base font-bold text-gray-950 dark:text-gray-100">{{ Number(topOne.hotScore || 0) }}</div>
-                <div class="text-xs text-gray-500">热度</div>
+              <div class="flex items-center justify-end gap-1 text-right" :class="{ 'w-full': !firstImageUrl(topOne) }" :title="`热度 ${Number(topOne.hotScore || 0)}`">
+                <UiIcon name="activity" class="h-4 w-4 ui-muted" />
+                <span class="sr-only">热度 </span>
+                <span class="text-base font-bold text-[var(--ui-ink)]">{{ Number(topOne.hotScore || 0) }}</span>
               </div>
             </div>
           </div>
-          <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-gray-50 px-4 pb-3 pt-2 text-xs text-gray-500 dark:border-gray-700/60 dark:text-gray-400">
+          <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-[var(--ui-border)] px-4 pb-3 pt-2 text-xs ui-muted">
             <router-link
               :to="authorProfileTo(topOne)"
-              class="flex min-w-0 items-center gap-1.5 rounded px-1 py-0.5 font-medium text-gray-600 hover:bg-gray-100 hover:text-brandDay-700 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-brandNight-300"
+              class="flex min-w-0 items-center gap-1.5 rounded px-1 py-0.5 font-medium text-[var(--ui-ink)] hover:bg-[var(--ui-subtle)] hover:text-[var(--ui-accent)]"
+              :aria-label="`查看 ${authorName(topOne)} 的资料`"
+              :title="`查看 ${authorName(topOne)} 的资料`"
               @click.stop
             >
-              <img :src="authorAvatarUrl(topOne)" alt="" class="h-5 w-5 shrink-0 rounded-full object-cover bg-gray-100 dark:bg-gray-700" />
-              <span class="truncate">作者: {{ authorName(topOne) }}</span>
+              <img :src="authorAvatarUrl(topOne)" alt="" class="h-5 w-5 shrink-0 rounded-full bg-[var(--ui-subtle)] object-cover" />
+              <span class="truncate">{{ authorName(topOne) }}</span>
             </router-link>
             <span class="flex flex-wrap justify-end gap-x-3 gap-y-1">
-              <span>回复 {{ Number(topOne.replyCount || 0) }}</span>
-              <span>点赞 {{ Number(topOne.likeCount || 0) }}</span>
+              <span class="inline-flex items-center gap-1" title="回复">
+                <UiIcon name="reply" class="h-3.5 w-3.5" />
+                <span class="sr-only">回复 </span>{{ Number(topOne.replyCount || 0) }}
+              </span>
+              <span class="inline-flex items-center gap-1" title="点赞">
+                <UiIcon name="heart" class="h-3.5 w-3.5" />
+                <span class="sr-only">点赞 </span>{{ Number(topOne.likeCount || 0) }}
+              </span>
               <span>{{ formatDate(topOne.createdAt) }}</span>
             </span>
           </div>
@@ -318,45 +317,51 @@ onUnmounted(() => {
           @click="openThread(thread.id)"
           @keyup.enter="openThread(thread.id)"
         >
-          <div class="grid grid-cols-[minmax(0,1fr)_88px] gap-3 p-4 pb-3 sm:grid-cols-[minmax(0,1fr)_104px]">
+          <div class="gap-3 p-4 pb-3" :class="firstImageUrl(thread) ? 'grid grid-cols-[minmax(0,1fr)_88px] sm:grid-cols-[minmax(0,1fr)_104px]' : 'block'">
             <div class="min-w-0">
               <div>
                 <div class="mb-2 flex items-start gap-2">
-                  <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-gray-100 bg-gray-50 text-sm font-bold text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100">
+                  <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[var(--ui-border)] bg-[var(--ui-subtle)] text-sm font-bold text-[var(--ui-ink)]">
                     {{ rankAt(index + 1) }}
                   </div>
-                  <h2 class="line-clamp-2 min-w-0 text-base font-semibold text-gray-900 transition-colors group-hover:text-brandDay-700 dark:text-gray-100 dark:group-hover:text-brandNight-300">{{ thread.title }}</h2>
+                  <h2 class="line-clamp-2 min-w-0 text-base font-semibold text-[var(--ui-ink)] transition-colors group-hover:text-[var(--ui-accent)]">{{ thread.title }}</h2>
                 </div>
-                <p class="line-clamp-2 text-sm text-gray-500 dark:text-gray-400">{{ excerpt(thread) }}</p>
+                <p class="line-clamp-2 text-sm ui-muted">{{ excerpt(thread) }}</p>
               </div>
             </div>
-            <div class="flex flex-col items-end justify-between gap-2">
-              <div class="relative h-[64px] w-[88px] overflow-hidden rounded-md border border-gray-100 bg-gray-100 dark:border-gray-700 dark:bg-gray-900 sm:h-[76px] sm:w-[104px]">
-                <template v-if="firstImageUrl(thread)">
-                  <img :src="firstImageUrl(thread)" alt="" class="absolute inset-0 h-full w-full object-cover opacity-40 blur-sm scale-110" />
-                  <img :src="firstImageUrl(thread)" alt="封面" loading="lazy" class="relative z-10 h-full w-full object-cover" />
-                </template>
-                <div v-else class="flex h-full items-center justify-center px-2 text-center text-xs text-gray-400 dark:text-gray-500">{{ thread.sectionName || '热门帖子' }}</div>
+            <div class="flex flex-col items-end justify-between gap-2" :class="{ 'mt-3': !firstImageUrl(thread) }">
+              <div v-if="firstImageUrl(thread)" class="relative h-[64px] w-[88px] overflow-hidden rounded-md border border-[var(--ui-border)] bg-[var(--ui-subtle)] sm:h-[76px] sm:w-[104px]">
+                <img :src="firstImageUrl(thread)" alt="" class="absolute inset-0 h-full w-full object-cover opacity-40 blur-sm scale-110" />
+                <img :src="firstImageUrl(thread)" alt="封面" loading="lazy" class="relative z-10 h-full w-full object-cover" />
               </div>
-              <div class="text-right">
-                <div class="text-base font-bold text-gray-950 dark:text-gray-100">{{ Number(thread.hotScore || 0) }}</div>
-                <div class="text-xs text-gray-500">热度</div>
+              <div class="flex items-center justify-end gap-1 text-right" :class="{ 'w-full': !firstImageUrl(thread) }" :title="`热度 ${Number(thread.hotScore || 0)}`">
+                <UiIcon name="activity" class="h-4 w-4 ui-muted" />
+                <span class="sr-only">热度 </span>
+                <span class="text-base font-bold text-[var(--ui-ink)]">{{ Number(thread.hotScore || 0) }}</span>
               </div>
             </div>
           </div>
-          <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 border-t border-gray-50 px-4 pb-3 pt-2 text-xs text-gray-500 dark:border-gray-700/60 dark:text-gray-400">
+          <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 border-t border-[var(--ui-border)] px-4 pb-3 pt-2 text-xs ui-muted">
             <router-link
               :to="authorProfileTo(thread)"
-              class="flex min-w-0 items-center gap-1.5 rounded px-1 py-0.5 font-medium text-gray-600 hover:bg-gray-100 hover:text-brandDay-700 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-brandNight-300"
+              class="flex min-w-0 items-center gap-1.5 rounded px-1 py-0.5 font-medium text-[var(--ui-ink)] hover:bg-[var(--ui-subtle)] hover:text-[var(--ui-accent)]"
+              :aria-label="`查看 ${authorName(thread)} 的资料`"
+              :title="`查看 ${authorName(thread)} 的资料`"
               @click.stop
             >
-              <img :src="authorAvatarUrl(thread)" alt="" class="h-5 w-5 shrink-0 rounded-full object-cover bg-gray-100 dark:bg-gray-700" />
-              <span class="truncate">作者: {{ authorName(thread) }}</span>
+              <img :src="authorAvatarUrl(thread)" alt="" class="h-5 w-5 shrink-0 rounded-full bg-[var(--ui-subtle)] object-cover" />
+              <span class="truncate">{{ authorName(thread) }}</span>
             </router-link>
             <span class="flex flex-wrap justify-end gap-x-2 gap-y-1">
-              <span class="rounded bg-gray-100 px-2 py-0.5 dark:bg-gray-700">{{ thread.sectionName || thread.sectionId || '全区' }}</span>
-              <span>回复 {{ Number(thread.replyCount || 0) }}</span>
-              <span>点赞 {{ Number(thread.likeCount || 0) }}</span>
+              <span class="rounded bg-[var(--ui-subtle)] px-2 py-0.5">{{ thread.sectionName || thread.sectionId || '全区' }}</span>
+              <span class="inline-flex items-center gap-1" title="回复">
+                <UiIcon name="reply" class="h-3.5 w-3.5" />
+                <span class="sr-only">回复 </span>{{ Number(thread.replyCount || 0) }}
+              </span>
+              <span class="inline-flex items-center gap-1" title="点赞">
+                <UiIcon name="heart" class="h-3.5 w-3.5" />
+                <span class="sr-only">点赞 </span>{{ Number(thread.likeCount || 0) }}
+              </span>
             </span>
           </div>
         </div>
@@ -366,12 +371,12 @@ onUnmounted(() => {
         <ul>
           <li v-for="(thread, index) in restItems" :key="thread.id" class="ui-list-row">
             <router-link :to="`/threads/${thread.id}`" class="flex gap-4">
-              <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border text-base font-bold text-gray-500 dark:border-gray-700 dark:text-gray-300">
+              <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-[var(--ui-border)] text-base font-bold ui-muted">
                 {{ rankAt(index + 3) }}
               </div>
               <div
                 v-if="firstImageUrl(thread)"
-                class="relative hidden h-24 w-36 shrink-0 overflow-hidden rounded-md border border-gray-100 bg-gray-50 dark:border-gray-700 dark:bg-gray-900 sm:block"
+                class="relative hidden h-24 w-36 shrink-0 overflow-hidden rounded-md border border-[var(--ui-border)] bg-[var(--ui-subtle)] sm:block"
               >
                 <img :src="firstImageUrl(thread)" alt="" class="absolute inset-0 h-full w-full object-cover opacity-45 blur-sm scale-110" />
                 <img :src="firstImageUrl(thread)" alt="封面" loading="lazy" class="relative z-10 h-full w-full object-contain" />
@@ -379,19 +384,29 @@ onUnmounted(() => {
               <div class="min-w-0 flex-1">
                 <div class="flex flex-col gap-2 lg:flex-row md:items-start md:justify-between">
                   <div class="min-w-0">
-                    <h2 class="truncate text-base font-semibold text-gray-900 dark:text-gray-100">{{ thread.title }}</h2>
-                    <p class="mt-1 line-clamp-2 text-sm text-gray-500 dark:text-gray-400">{{ excerpt(thread) }}</p>
+                    <h2 class="truncate text-base font-semibold text-[var(--ui-ink)]">{{ thread.title }}</h2>
+                    <p class="mt-1 line-clamp-2 text-sm ui-muted">{{ excerpt(thread) }}</p>
                   </div>
-                  <div class="shrink-0 text-left md:text-right">
-                    <div class="text-lg font-bold text-brandDay-700 dark:text-brandNight-300">{{ Number(thread.hotScore || 0) }}</div>
-                    <div class="text-xs text-gray-400">热度</div>
+                  <div class="flex shrink-0 items-center gap-1 text-left text-lg font-bold text-[var(--ui-accent)] md:justify-end md:text-right" :title="`热度 ${Number(thread.hotScore || 0)}`">
+                    <UiIcon name="activity" class="h-4 w-4 ui-muted" />
+                    <span class="sr-only">热度 </span>
+                    <span>{{ Number(thread.hotScore || 0) }}</span>
                   </div>
                 </div>
-                <div class="mt-3 flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-                  <span class="rounded bg-gray-100 px-2 py-0.5 dark:bg-gray-700">{{ thread.sectionName || thread.sectionId || '全区' }}</span>
-                  <span>{{ thread.authorNickname || thread.authorUsername || thread.authorId }}</span>
-                  <span>回复 {{ Number(thread.replyCount || 0) }}</span>
-                  <span>点赞 {{ Number(thread.likeCount || 0) }}</span>
+                <div class="mt-3 flex flex-wrap items-center gap-2 text-xs ui-muted">
+                  <span class="rounded bg-[var(--ui-subtle)] px-2 py-0.5">{{ thread.sectionName || thread.sectionId || '全区' }}</span>
+                  <span class="inline-flex items-center gap-1" :title="`作者：${authorName(thread)}`">
+                    <UiIcon name="profile" class="h-3.5 w-3.5" />
+                    <span class="sr-only">作者 </span>{{ authorName(thread) }}
+                  </span>
+                  <span class="inline-flex items-center gap-1" title="回复">
+                    <UiIcon name="reply" class="h-3.5 w-3.5" />
+                    <span class="sr-only">回复 </span>{{ Number(thread.replyCount || 0) }}
+                  </span>
+                  <span class="inline-flex items-center gap-1" title="点赞">
+                    <UiIcon name="heart" class="h-3.5 w-3.5" />
+                    <span class="sr-only">点赞 </span>{{ Number(thread.likeCount || 0) }}
+                  </span>
                   <span>{{ formatDate(thread.createdAt) }}</span>
                 </div>
               </div>

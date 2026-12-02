@@ -620,7 +620,7 @@ def _verify_realtime_chat(
         "invited account cannot read group history",
     )
 
-    page_b.get_by_role("button", name=re.compile(r"^请求\s*1$")).click()
+    page_b.get_by_role("button", name=re.compile(r"^私信请求\s*1$")).click()
     page_b.get_by_role("button", name=re.compile(re.escape(group_title))).click()
     changes = _chat_frame_count(page_b, "changed")
     page_b.get_by_role("button", name="加入群聊", exact=True).click()

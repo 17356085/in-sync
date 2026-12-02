@@ -412,9 +412,8 @@ onBeforeUnmount(() => {
     <div class="ui-panel settings-focused-panel">
       <header class="settings-route-heading">
         <div>
-          <p class="settings-route-kicker">账户设置</p>
         <h1 class="ui-title">账号安全</h1>
-        <p class="ui-description">管理登录会话和安全联系方式。联系方式确认后，现有登录会话会全部失效。</p>
+        <p class="ui-description">联系方式确认后，现有登录会话会全部失效。</p>
         </div>
       </header>
 
@@ -585,7 +584,6 @@ onBeforeUnmount(() => {
 .settings-focused-page { max-width: 1260px; margin-inline: 0 auto; }
 .settings-focused-panel { display: grid; gap: 28px; padding: 24px 28px; }
 .settings-route-heading { display: flex; align-items: flex-start; gap: 16px; }
-.settings-route-kicker { margin-bottom: 7px; color: var(--ui-accent); font-size: .75rem; font-weight: 700; }
 .settings-route-section { display: grid; gap: 16px; }
 .settings-route-section-separated { padding-top: 24px; border-top: 1px solid var(--ui-border); }
 .settings-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }

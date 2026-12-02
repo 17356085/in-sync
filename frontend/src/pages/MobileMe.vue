@@ -6,7 +6,6 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { useHeaderTheme } from '@/components/header/useHeaderTheme'
-import { safeBack as navigateBackSafely } from '@/utils/router'
 import { setPendingAuthRedirect } from '@/utils/authStorage'
 import { getStoredAccessToken } from '@/utils/authStorage'
 import { getGovernanceMe, type GovernanceMe } from '@/api/governance'
@@ -69,10 +68,6 @@ function onAuthStateChanged(): void {
   void loadGovernanceLinks()
 }
 
-function safeBack(): void {
-  navigateBackSafely(router)
-}
-
 function openLogin(): void {
   window.dispatchEvent(new CustomEvent('open-login-modal', { detail: { source: 'mobile-me' } }))
 }
@@ -121,79 +116,58 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="mobile-me ui-page">
-    <header class="mobile-me__header ui-page-header">
-      <div class="min-w-0">
-        <p class="mobile-me__eyebrow">账户中心</p>
-        <h1 class="ui-title">我的</h1>
-        <p class="ui-description">管理资料、内容与社区入口</p>
-      </div>
-      <button type="button" class="mobile-me__back ui-icon-button" aria-label="返回上一页" title="返回上一页" @click="safeBack">
-        <UiIcon name="back" />
-        <span class="sr-only">返回上一页</span>
-      </button>
-    </header>
+    <h1 class="sr-only">我的</h1>
 
     <section class="mobile-me__panel ui-panel">
-      <router-link v-if="isLoggedIn" :to="profileLink" class="mobile-me__identity">
+      <router-link v-if="isLoggedIn" :to="profileLink" class="mobile-me__identity" :aria-label="`查看 ${displayName} 的个人主页`">
         <span class="mobile-me__avatar" aria-hidden="true">{{ displayName.slice(0, 1).toUpperCase() }}</span>
-        <span class="min-w-0">
-          <strong class="block truncate text-base">{{ displayName }}</strong>
-          <span class="block truncate text-sm text-[var(--ui-muted)]">查看个人主页与公开内容</span>
-        </span>
-        <svg class="mobile-me__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
-          <path d="m9 5 7 7-7 7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
+        <strong class="min-w-0 truncate text-base">{{ displayName }}</strong>
+        <UiIcon name="chevronRight" class="mobile-me__chevron" />
       </router-link>
 
       <div v-else class="mobile-me__guest">
-        <div>
-          <h2 class="text-base font-semibold">登录后管理你的账户</h2>
-          <p class="mt-1 text-sm text-[var(--ui-muted)]">登录即可查看个人资料、帖子和收藏。</p>
-        </div>
+        <h2 class="text-base font-semibold">尚未登录</h2>
         <button type="button" class="mobile-me__primary ui-button-primary" @click="openLogin">登录</button>
       </div>
 
-      <div v-if="isLoggedIn" class="mobile-me__links" aria-label="我的内容">
-        <p class="mobile-me__section-title">我的内容</p>
+      <nav v-if="isLoggedIn" class="mobile-me__links" aria-label="我的内容">
         <router-link to="/messages" class="mobile-me__link">
-          <span class="mobile-me__link-main"><svg class="mobile-me__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6a2.5 2.5 0 0 1-2.5 2.5h-4.1L8 19v-4H7.5A2.5 2.5 0 0 1 5 12.5v-6Z" stroke-width="1.7" stroke-linejoin="round" /></svg><span>消息</span></span><span class="mobile-me__link-end" aria-hidden="true">›</span>
+          <span class="mobile-me__link-main"><UiIcon name="message" class="mobile-me__icon" /><span>消息</span></span><span class="mobile-me__link-end" aria-hidden="true">›</span>
         </router-link>
         <router-link to="/my/threads" class="mobile-me__link">
-          <span class="mobile-me__link-main"><svg class="mobile-me__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 5.5h14v10H9l-4 3v-13Z" stroke-width="1.7" stroke-linejoin="round" /><path d="M8 9h8M8 12h5" stroke-width="1.7" stroke-linecap="round" /></svg><span>我的帖子</span></span><span class="mobile-me__link-end" aria-hidden="true">›</span>
+          <span class="mobile-me__link-main"><UiIcon name="document" class="mobile-me__icon" /><span>我的帖子</span></span><span class="mobile-me__link-end" aria-hidden="true">›</span>
         </router-link>
         <router-link to="/my/posts" class="mobile-me__link">
-          <span class="mobile-me__link-main"><svg class="mobile-me__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M6 5h12v14H6z" stroke-width="1.7" stroke-linejoin="round" /><path d="M9 9h6M9 12h6M9 15h4" stroke-width="1.7" stroke-linecap="round" /></svg><span>我的评论</span></span><span class="mobile-me__link-end" aria-hidden="true">›</span>
+          <span class="mobile-me__link-main"><UiIcon name="comment" class="mobile-me__icon" /><span>我的评论</span></span><span class="mobile-me__link-end" aria-hidden="true">›</span>
         </router-link>
         <router-link to="/my/bookmarks" class="mobile-me__link">
-          <span class="mobile-me__link-main"><svg class="mobile-me__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M7 4.5h10v15l-5-3-5 3v-15Z" stroke-width="1.7" stroke-linejoin="round" /></svg><span>我的收藏</span></span><span class="mobile-me__link-end" aria-hidden="true">›</span>
+          <span class="mobile-me__link-main"><UiIcon name="bookmark" class="mobile-me__icon" /><span>我的收藏</span></span><span class="mobile-me__link-end" aria-hidden="true">›</span>
         </router-link>
         <router-link to="/my/reports" class="mobile-me__link">
-          <span class="mobile-me__link-main"><svg class="mobile-me__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M6 4.5h12v15H6z" stroke-width="1.7" stroke-linejoin="round" /><path d="M9 8.5h6M9 12h6M9 15.5h3" stroke-width="1.7" stroke-linecap="round" /></svg><span>我的举报</span></span><span class="mobile-me__link-end" aria-hidden="true">›</span>
+          <span class="mobile-me__link-main"><UiIcon name="report" class="mobile-me__icon" /><span>我的举报</span></span><span class="mobile-me__link-end" aria-hidden="true">›</span>
         </router-link>
         <router-link v-if="canReviewReports" to="/admin/reports" class="mobile-me__link">
-          <span class="mobile-me__link-main"><svg class="mobile-me__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 4.5 19 7v5.2c0 3.5-2.1 6.2-7 7.8-4.9-1.6-7-4.3-7-7.8V7l7-2.5Z" stroke-width="1.7" stroke-linejoin="round" /><path d="m9.5 12 1.7 1.7 3.5-3.5" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg><span>举报审核</span></span><span class="mobile-me__link-end" aria-hidden="true">›</span>
+          <span class="mobile-me__link-main"><UiIcon name="shield" class="mobile-me__icon" /><span>举报审核</span></span><span class="mobile-me__link-end" aria-hidden="true">›</span>
         </router-link>
         <router-link v-if="isAdmin" to="/admin/community" class="mobile-me__link">
-          <span class="mobile-me__link-main"><svg class="mobile-me__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 18.5h14M7 18.5V9.5h10v9M9 9.5V6h6v3.5M9.5 13h5M9.5 16h5" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg><span>社区管理</span></span><span class="mobile-me__link-end" aria-hidden="true">›</span>
+          <span class="mobile-me__link-main"><UiIcon name="building" class="mobile-me__icon" /><span>社区管理</span></span><span class="mobile-me__link-end" aria-hidden="true">›</span>
         </router-link>
-      </div>
+      </nav>
 
-      <div class="mobile-me__links" aria-label="常用入口">
-        <p class="mobile-me__section-title">常用入口</p>
+      <nav class="mobile-me__links" aria-label="常用入口">
         <button type="button" class="mobile-me__link" @click="openHistory">
-          <span class="mobile-me__link-main"><svg class="mobile-me__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="7.5" stroke-width="1.7" /><path d="M12 8v4l2.5 1.5" stroke-width="1.7" stroke-linecap="round" /></svg><span>浏览历史</span></span><span class="mobile-me__link-end" aria-hidden="true">›</span>
+          <span class="mobile-me__link-main"><UiIcon name="history" class="mobile-me__icon" /><span>浏览历史</span></span><span class="mobile-me__link-end" aria-hidden="true">›</span>
         </button>
         <router-link v-if="isLoggedIn" :to="{ name: 'settings' }" class="mobile-me__link">
-          <span class="mobile-me__link-main"><svg class="mobile-me__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m12 4 1.1 1.9 2.2.5.5 2.2L17.7 10l-1.9 1.1-.5 2.2-2.2.5L12 15.7l-1.1-1.9-2.2-.5-.5-2.2L6.3 10l1.9-1.1.5-2.2 2.2-.5L12 4Z" stroke-width="1.5" stroke-linejoin="round" /><circle cx="12" cy="10" r="2.2" stroke-width="1.5" /></svg><span>设置</span></span><span class="mobile-me__link-end" aria-hidden="true">›</span>
+          <span class="mobile-me__link-main"><UiIcon name="settings" class="mobile-me__icon" /><span>设置</span></span><span class="mobile-me__link-end" aria-hidden="true">›</span>
         </router-link>
         <button type="button" class="mobile-me__link" @click="toggleTheme">
-          <span class="mobile-me__link-main"><svg class="mobile-me__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="3.2" stroke-width="1.7" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" stroke-width="1.7" stroke-linecap="round" /></svg><span>{{ themeLabel }}</span></span>
-          <span class="mobile-me__theme-state" aria-hidden="true">{{ isDark ? '夜间' : '白天' }}</span>
+          <span class="mobile-me__link-main"><UiIcon :name="isDark ? 'sun' : 'moon'" class="mobile-me__icon" /><span>{{ themeLabel }}</span></span>
         </button>
         <button type="button" class="mobile-me__link" @click="openAiChat">
-          <span class="mobile-me__link-main"><svg class="mobile-me__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6a2.5 2.5 0 0 1-2.5 2.5H12l-3.5 3v-3h-1A2.5 2.5 0 0 1 5 12.5v-6Z" stroke-width="1.7" stroke-linejoin="round" /><path d="M9 9.5h6M9 12h3" stroke-width="1.7" stroke-linecap="round" /></svg><span>AI 助手</span></span><span class="mobile-me__link-end" aria-hidden="true">›</span>
+          <span class="mobile-me__link-main"><UiIcon name="activity" /><span>同频助手</span></span><span class="mobile-me__link-end" aria-hidden="true">›</span>
         </button>
-      </div>
+      </nav>
 
       <button v-if="isLoggedIn" type="button" class="mobile-me__logout" @click="openLogoutConfirmation">退出登录</button>
     </section>
@@ -201,7 +175,6 @@ onBeforeUnmount(() => {
     <ConfirmDialog
       v-if="showLogoutConfirmation"
       title="退出登录？"
-      message="退出后仍可浏览公开内容，登录后可继续管理账户。"
       confirm-text="确认退出"
       cancel-text="取消"
       @confirm="confirmLogout"
@@ -214,27 +187,6 @@ onBeforeUnmount(() => {
 .mobile-me {
   --mobile-me-gap: 12px;
   max-width: 1320px;
-}
-
-.mobile-me__header {
-  align-items: center;
-}
-
-.mobile-me__eyebrow {
-  margin-bottom: 2px;
-  color: var(--ui-accent);
-  font-size: .75rem;
-  font-weight: 700;
-  letter-spacing: .08em;
-}
-
-.mobile-me__back {
-  min-height: 48px;
-}
-
-.mobile-me__back svg {
-  width: 20px;
-  height: 20px;
 }
 
 .mobile-me__panel {
@@ -286,7 +238,7 @@ onBeforeUnmount(() => {
 }
 
 .mobile-me__chevron,
-.mobile-me__link > span:last-child {
+.mobile-me__link > .mobile-me__link-end {
   width: 20px;
   height: 20px;
   flex: 0 0 auto;
@@ -314,15 +266,6 @@ onBeforeUnmount(() => {
 
 .mobile-me__links {
   border-bottom: 1px solid var(--ui-border);
-}
-
-.mobile-me__section-title {
-  margin: 0;
-  padding: 13px 16px 6px;
-  color: var(--ui-muted);
-  font-size: .72rem;
-  font-weight: 700;
-  letter-spacing: .06em;
 }
 
 .mobile-me__link {
@@ -355,33 +298,18 @@ onBeforeUnmount(() => {
   line-height: 1;
 }
 
-.mobile-me__theme-state {
-  margin-left: auto;
-  color: var(--ui-muted);
-  font-size: .8rem;
-}
-
 .mobile-me__logout {
   width: 100%;
   justify-content: center;
   border: 0;
   background: transparent;
-  color: #b42318;
+  color: var(--ui-danger);
   font: inherit;
 }
 
 .mobile-me__logout:hover,
 .mobile-me__logout:focus-visible {
-  background: #fff1f0;
-}
-
-.dark .mobile-me__logout {
-  color: #fca5a5;
-}
-
-.dark .mobile-me__logout:hover,
-.dark .mobile-me__logout:focus-visible {
-  background: #3b2030;
+  background: var(--ui-danger-soft);
 }
 
 @media (min-width: 1024px) {
@@ -390,10 +318,6 @@ onBeforeUnmount(() => {
   .mobile-me__panel [aria-label="常用入口"]:nth-child(2) { grid-column: 1 / -1; }
 }
 @media (max-width: 640px) {
-  .mobile-me__header {
-    align-items: flex-start;
-  }
-
   .mobile-me__guest {
     align-items: flex-start;
     flex-direction: column;
@@ -403,8 +327,5 @@ onBeforeUnmount(() => {
     width: 100%;
   }
 
-  .mobile-me__header {
-    padding-inline: 2px;
-  }
 }
 </style>

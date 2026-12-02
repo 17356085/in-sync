@@ -192,17 +192,14 @@ watch(page, (val) => {
 
 <template>
   <section class="ui-page users-search">
-    <header class="users-search__header ui-page-header">
-      <div class="min-w-0">
-        <p class="users-search__eyebrow">社区成员</p>
-        <h1 class="ui-title">搜索用户</h1>
-        <p class="ui-description">按昵称或用户名查找同频的朋友。</p>
-      </div>
-      <div v-if="q || (!loading && !error && total)" class="users-search__summary" aria-live="polite">
-        <span v-if="q" class="users-search__query"><span class="sr-only">搜索关键字：</span>{{ q }}</span>
-        <span v-if="!loading && !error && total" class="users-search__count">共 {{ total }} 位用户</span>
-      </div>
-    </header>
+    <h1 class="sr-only">搜索用户</h1>
+    <div v-if="q || (!loading && !error && total)" class="users-search__summary" aria-live="polite">
+      <span v-if="q" class="users-search__query">
+        <UiIcon name="search" class="h-4 w-4 shrink-0" />
+        <span class="sr-only">搜索关键字：</span><span class="min-w-0 break-all">{{ q }}</span>
+      </span>
+      <span v-if="!loading && !error && total">共 {{ total }} 位用户</span>
+    </div>
 
     <div v-if="loading" class="ui-panel users-search__state" role="status">
       <div class="ui-skeleton h-10 w-10 rounded-full"></div>
@@ -288,37 +285,28 @@ watch(page, (val) => {
 </template>
 
 <style scoped>
-.users-search__header { align-items: flex-end; }
-
-.users-search__eyebrow {
-  margin-bottom: 2px;
-  color: var(--ui-accent);
-  font-size: .75rem;
-  font-weight: 700;
-  letter-spacing: .08em;
-}
-
 .users-search__summary {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+  margin-bottom: 12px;
   color: var(--ui-muted);
   font-size: .8rem;
 }
 
-.users-search__query,
-.users-search__count {
+.users-search__query {
   display: inline-flex;
   align-items: center;
-  min-height: 30px;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 32px;
   border: 1px solid var(--ui-border);
   border-radius: 999px;
   padding: 4px 10px;
-  background: var(--ui-surface);
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
 }
-
-.users-search__query { color: var(--ui-accent); }
 
 .users-search__state {
   display: flex;

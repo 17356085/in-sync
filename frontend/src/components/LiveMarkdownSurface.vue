@@ -12,6 +12,7 @@ const props = defineProps<{
   maxLength?: number
   placeholder?: string
   id?: string
+  label?: string
   sourceMode?: boolean
 }>()
 
@@ -108,7 +109,7 @@ onMounted(() => {
         showPlaceholder(props.placeholder ?? '开始写正文'),
         EditorView.contentAttributes.of({
           ...(props.id ? { id: props.id } : {}),
-          'aria-label': '帖子正文',
+          'aria-label': props.label ?? '帖子正文',
           'aria-multiline': 'true',
         }),
         EditorState.changeFilter.of(transaction => (

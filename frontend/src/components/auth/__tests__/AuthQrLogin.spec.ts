@@ -86,6 +86,18 @@ describe('AuthQrLogin lifecycle races', () => {
     vi.useRealTimers()
   })
 
+  it('uses the web confirmation page for the legacy QR scheme', async () => {
+    apiMocks.createQrLoginSession.mockResolvedValueOnce(makeSession('qr-web', 'poll-web'))
+    const wrapper = mountQr()
+
+    await flushPromises()
+
+    const expected = new URL('/auth/qr/confirm', window.location.origin)
+    expected.searchParams.set('qrId', 'qr-web')
+    expect(wrapper.get('auth-qr-code-stub').attributes('value')).toBe(expected.href)
+    wrapper.unmount()
+  })
+
   it('cancels a session created after the component was unmounted', async () => {
     const create = deferred<QrLoginSession>()
     const first = makeSession('qr-late-create', 'poll-late-create')

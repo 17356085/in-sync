@@ -240,9 +240,7 @@ onBeforeUnmount(() => {
     <div class="ui-panel auth-panel">
       <header class="auth-heading">
         <div>
-          <p class="auth-kicker">账号恢复</p>
           <h1 class="ui-title">重置密码</h1>
-          <p class="ui-description">通过已绑定邮箱验证身份，设置一个新的登录密码。</p>
         </div>
       </header>
 
@@ -366,7 +364,6 @@ onBeforeUnmount(() => {
 .auth-focused-page { max-width: 560px; margin-inline: auto; }
 .auth-panel { display: grid; gap: 22px; padding: 26px 28px; }
 .auth-heading { display: flex; align-items: flex-start; gap: 12px; }
-.auth-kicker { margin-bottom: 7px; color: var(--ui-accent); font-size: .75rem; font-weight: 700; }
 .auth-steps { display: flex; align-items: center; gap: 8px; color: var(--ui-muted); font-size: .75rem; }
 .auth-step-active { color: var(--ui-accent); font-weight: 700; }
 .auth-form { display: grid; gap: 16px; }

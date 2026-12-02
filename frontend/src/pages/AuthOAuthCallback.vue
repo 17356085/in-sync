@@ -9,11 +9,10 @@
         <UiIcon v-else name="close" />
       </div>
 
-      <p class="auth-kicker">授权登录</p>
       <h1 class="ui-title" aria-live="polite">
         {{ success ? '登录成功，正在返回…' : processing ? '正在登录，请稍候…' : '第三方登录未完成' }}
       </h1>
-      <p class="ui-description auth-callback-message">
+      <p v-if="!success" class="ui-description auth-callback-message">
         {{ message }}
       </p>
 
@@ -51,7 +50,6 @@
 .dark .auth-callback-success { color: #a7f3d0; background: #064e3b; }
 .dark .auth-callback-processing { color: #c7d2fe; background: #293453; }
 .dark .auth-callback-error { color: #fecaca; background: #450a0a; }
-.auth-kicker { color: var(--ui-accent); font-size: .75rem; font-weight: 700; }
 .auth-callback-message { max-width: 42ch; margin-top: 0; }
 .auth-callback-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
 @media (max-width: 520px) {

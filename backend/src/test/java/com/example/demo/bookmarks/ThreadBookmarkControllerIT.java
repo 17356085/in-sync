@@ -168,6 +168,7 @@ class ThreadBookmarkControllerIT {
                 .andExpect(jsonPath("$.size").value(20))
                 .andExpect(jsonPath("$.total").value(2))
                 .andExpect(jsonPath("$.items[0].sectionName").value("Reading"))
+                .andExpect(jsonPath("$.items[0].content").value("content"))
                 .andExpect(jsonPath("$.items[0].bookmarkedAt").exists())
                 .andReturn()
                 .getResponse()

@@ -38,7 +38,7 @@ def test_touch_navigation_targets_and_reading_space(phone: Page) -> None:
         box = button.bounding_box()
         assert box and box["width"] >= 48 and box["height"] >= 48
     expect(phone.locator(".community-header").get_by_role("button", name="登出")).to_be_hidden()
-    expect(phone.get_by_role("button", name="找小祥聊天")).to_be_hidden()
+    expect(phone.get_by_role("button", name="打开同频助手", exact=True)).to_be_hidden()
     nav.get_by_role("link", name="我的", exact=True).tap()
     expect(phone).to_have_url(BASE_URL + "/me")
     expect(nav.get_by_role("link", name="我的", exact=True)).to_have_attribute("aria-current", "page")
@@ -102,9 +102,16 @@ def test_account_theme_chat_and_logout_cancel(phone: Page) -> None:
     phone.get_by_role("button", name="切换为黑夜模式", exact=True).tap()
     expect(phone.locator("html")).to_have_class("dark")
     assert phone.evaluate("localStorage.getItem('theme')") == "dark"
-    phone.get_by_role("button", name="AI 助手", exact=False).tap()
-    expect(phone.get_by_role("dialog", name="小祥聊天")).to_be_visible()
-    phone.get_by_role("button", name="关闭聊天", exact=True).tap()
+    assistant = phone.get_by_role("button", name="同频助手", exact=True)
+    assistant.tap()
+    dialog = phone.get_by_role("dialog", name="同频助手", exact=True)
+    expect(dialog).to_be_visible()
+    dialog.get_by_role("textbox", name="聊天消息").blur()
+    nav = phone.get_by_role("navigation", name="移动端导航")
+    expect(nav).to_be_visible()
+    panel_box, nav_box = dialog.bounding_box(), nav.bounding_box()
+    assert panel_box and nav_box and panel_box["y"] + panel_box["height"] <= nav_box["y"]
+    dialog.get_by_role("button", name="关闭同频助手", exact=True).tap()
     trigger = phone.get_by_role("button", name="退出登录", exact=True)
     trigger.tap()
     expect(phone.get_by_role("dialog")).to_be_visible()

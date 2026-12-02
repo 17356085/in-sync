@@ -151,7 +151,6 @@ describe('MyBookmarks', () => {
 
     expect(listBookmarksMock).toHaveBeenNthCalledWith(2, { page: 2, size: 10 })
     expect(wrapper.get('h2').text()).toBe('本页暂无收藏')
-    expect(wrapper.text()).toContain('可以返回上一页')
     const previous = wrapper.findAll('button').find((button) => button.text() === '上一页')
     expect(previous).toBeDefined()
     expect(previous!.element.disabled).toBe(false)
@@ -177,7 +176,6 @@ describe('MyBookmarks', () => {
 
     expect(listBookmarksMock).toHaveBeenNthCalledWith(2, { page: 2, size: 10 })
     expect(wrapper.get('h2').text()).toBe('本页暂无收藏')
-    expect(wrapper.text()).toContain('可以返回上一页')
     const previous = wrapper.findAll('button').find((button) => button.text() === '上一页')
     expect(previous).toBeDefined()
     expect(previous!.element.disabled).toBe(false)

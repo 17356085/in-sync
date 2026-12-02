@@ -73,6 +73,13 @@ function beforeUnloadEvent(): Event {
   return event
 }
 
+async function chooseDialog(buttonText: '放弃更改' | '继续编辑'): Promise<void> {
+  await vi.waitFor(() => expect(wrapper.find('[role="dialog"]').exists()).toBe(true))
+  const button = wrapper.findAll('[role="dialog"] button').find(item => item.text() === buttonText)
+  if (!button) throw new Error(`Confirmation button ${buttonText} was not rendered`)
+  await button.trigger('click')
+}
+
 function latestPush(pushSpy: { mock: { results: unknown[] } }): Promise<unknown> {
   const latestResult = pushSpy.mock.results[pushSpy.mock.results.length - 1] as { value?: unknown } | undefined
   const pushResult = latestResult?.value
@@ -115,42 +122,40 @@ describe('Settings navigation and draft protection', () => {
     await createWrapper()
     await wrapper.get('[data-test="profile-dirty"]').trigger('click')
 
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
     await wrapper.findAll('.settings-tab')[1].trigger('click')
+    await chooseDialog('继续编辑')
     await flushPromises()
     await nextTick()
 
-    expect(confirmSpy).toHaveBeenCalledTimes(1)
     expect(router.currentRoute.value.fullPath).toBe('/settings')
-    expect(beforeUnloadEvent().defaultPrevented).toBe(true)
+    expect(beforeUnloadEvent().defaultPrevented).toBe(false)
 
-    await router.push('/discover')
-    expect(confirmSpy).toHaveBeenCalledTimes(2)
+    const leave = router.push('/discover')
+    await chooseDialog('继续编辑')
+    await leave
     expect(router.currentRoute.value.path).toBe('/settings')
   })
 
-  it('guards browser-back updates and beforeunload while a draft is dirty', async () => {
+  it('guards browser-back updates while a draft is dirty', async () => {
     await createWrapper()
     await router.push({ path: '/settings', query: { tab: 'account' } })
     await nextTick()
     await wrapper.get('[data-test="account-dirty"]').trigger('click')
 
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
     const backFinished = waitForAfterEach(router)
     router.back()
+    await chooseDialog('继续编辑')
     await backFinished
     await nextTick()
 
-    expect(confirmSpy).toHaveBeenCalledTimes(1)
     expect(router.currentRoute.value.query.tab).toBe('account')
-    expect(beforeUnloadEvent().defaultPrevented).toBe(true)
+    expect(beforeUnloadEvent().defaultPrevented).toBe(false)
   })
 
   it('keeps the draft protected when a confirmed navigation is cancelled by beforeResolve', async () => {
     await createWrapper()
     await wrapper.get('[data-test="profile-dirty"]').trigger('click')
 
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
     const beforeResolveStarted = deferred<void>()
     const release = deferred<void>()
     const removeBeforeResolve = router.beforeResolve(async () => {
@@ -160,10 +165,10 @@ describe('Settings navigation and draft protection', () => {
     })
     const pushSpy = vi.spyOn(router, 'push')
     await wrapper.findAll('.settings-tab')[1].trigger('click')
+    await chooseDialog('放弃更改')
     await beforeResolveStarted.promise
     await nextTick()
 
-    expect(confirmSpy).toHaveBeenCalledTimes(1)
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
 
     const pushResult = latestPush(pushSpy)
@@ -174,12 +179,12 @@ describe('Settings navigation and draft protection', () => {
     removeBeforeResolve()
 
     expect(router.currentRoute.value.query.tab).toBeUndefined()
-    expect(beforeUnloadEvent().defaultPrevented).toBe(true)
+    expect(beforeUnloadEvent().defaultPrevented).toBe(false)
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
 
-    confirmSpy.mockReturnValue(false)
-    await router.push('/discover')
-    expect(confirmSpy).toHaveBeenCalledTimes(2)
+    const leave = router.push('/discover')
+    await chooseDialog('继续编辑')
+    await leave
     expect(router.currentRoute.value.path).toBe('/settings')
   })
 
@@ -187,30 +192,29 @@ describe('Settings navigation and draft protection', () => {
     await createWrapper()
     await wrapper.get('[data-test="profile-dirty"]').trigger('click')
 
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
     const removeBeforeResolve = router.beforeResolve(() => {
       throw new Error('navigation exploded')
     })
     const pushSpy = vi.spyOn(router, 'push')
     await wrapper.findAll('.settings-tab')[1].trigger('click')
-    const rejectedPush = latestPush(pushSpy)
-    await expect(rejectedPush).rejects.toThrow('navigation exploded')
+    const rejectedPush = expect(latestPush(pushSpy)).rejects.toThrow('navigation exploded')
+    await chooseDialog('放弃更改')
+    await rejectedPush
     await flushPromises()
     await nextTick()
 
-    expect(confirmSpy).toHaveBeenCalledTimes(1)
     expect(router.currentRoute.value.query.tab).toBeUndefined()
     expect(wrapper.get('[role="alert"]').text()).toContain('页面切换失败，草稿仍保留')
-    expect(beforeUnloadEvent().defaultPrevented).toBe(true)
+    expect(wrapper.get('[role="status"]').text()).toBe('有未保存的更改')
 
     removeBeforeResolve()
     await wrapper.findAll('.settings-tab')[1].trigger('click')
+    await chooseDialog('放弃更改')
     await latestPush(pushSpy)
     await nextTick()
     await flushPromises()
     await nextTick()
 
-    expect(confirmSpy).toHaveBeenCalledTimes(2)
     expect(router.currentRoute.value.query.tab).toBe('notifications')
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
     expect(beforeUnloadEvent().defaultPrevented).toBe(false)
@@ -222,30 +226,29 @@ describe('Settings navigation and draft protection', () => {
     const staleProfileDirtyEvent = lateDirtyEvents.get('profile')
     expect(staleProfileDirtyEvent).toEqual(expect.any(Function))
 
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
     const pushSpy = vi.spyOn(router, 'push')
     await wrapper.findAll('.settings-tab')[1].trigger('click')
+    await chooseDialog('放弃更改')
     await latestPush(pushSpy)
     await nextTick()
     await flushPromises()
     await nextTick()
 
-    expect(confirmSpy).toHaveBeenCalledTimes(1)
     expect(beforeUnloadEvent().defaultPrevented).toBe(false)
     staleProfileDirtyEvent?.()
     await nextTick()
-    expect(beforeUnloadEvent().defaultPrevented).toBe(false)
+    expect(wrapper.find('[role="status"]').exists()).toBe(false)
 
     await wrapper.get('[data-test="notifications-dirty"]').trigger('click')
-    expect(beforeUnloadEvent().defaultPrevented).toBe(true)
+    expect(wrapper.get('[role="status"]').text()).toBe('有未保存的更改')
 
     await wrapper.findAll('.settings-tab')[0].trigger('click')
+    await chooseDialog('放弃更改')
     await latestPush(pushSpy)
     await nextTick()
     await flushPromises()
     await nextTick()
 
-    expect(confirmSpy).toHaveBeenCalledTimes(2)
     expect(beforeUnloadEvent().defaultPrevented).toBe(false)
   })
 
@@ -253,7 +256,6 @@ describe('Settings navigation and draft protection', () => {
     await createWrapper()
     await wrapper.get('[data-test="profile-dirty"]').trigger('click')
 
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
     const beforeResolveStarted = deferred<void>()
     const release = deferred<void>()
     const removeBeforeResolve = router.beforeResolve(async () => {
@@ -264,15 +266,14 @@ describe('Settings navigation and draft protection', () => {
     const pushSpy = vi.spyOn(router, 'push')
 
     await wrapper.findAll('.settings-tab')[1].trigger('click')
+    await chooseDialog('放弃更改')
     await beforeResolveStarted.promise
     await nextTick()
     expect(pushSpy).toHaveBeenCalledTimes(1)
-    expect(confirmSpy).toHaveBeenCalledTimes(1)
     expect(wrapper.findAll('.settings-tab').every((button) => button.attributes('disabled') !== undefined)).toBe(true)
 
     await wrapper.findAll('.settings-tab')[1].trigger('click')
     expect(pushSpy).toHaveBeenCalledTimes(1)
-    expect(confirmSpy).toHaveBeenCalledTimes(1)
 
     const pushResult = latestPush(pushSpy)
     release.resolve()
@@ -289,12 +290,10 @@ describe('Settings navigation and draft protection', () => {
     await createWrapper()
     await wrapper.get('[data-test="profile-dirty"]').trigger('click')
 
-    const confirmSpy = vi.spyOn(window, 'confirm')
     await router.push({ path: '/settings', query: { tab: 'profile', source: 'dashboard' } })
     await nextTick()
 
-    expect(confirmSpy).not.toHaveBeenCalled()
     expect(router.currentRoute.value.query.source).toBe('dashboard')
-    expect(beforeUnloadEvent().defaultPrevented).toBe(true)
+    expect(beforeUnloadEvent().defaultPrevented).toBe(false)
   })
 })

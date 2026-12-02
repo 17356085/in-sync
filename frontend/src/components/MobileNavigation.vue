@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import UiIcon from '@/components/UiIcon.vue'
+
 const navigationItems = [
   { name: 'discover', path: '/discover', label: '发现', icon: 'discover' },
-  { name: 'sections', path: '/sections', label: '分区', icon: 'sections' },
-  { name: 'feed', path: '/feed', label: '动态', icon: 'feed' },
-  { name: 'ranking', path: '/ranking', label: '排行', icon: 'ranking' },
-  { name: 'me', path: '/me', label: '我的', icon: 'me' },
+  { name: 'sections', path: '/sections', label: '分区', icon: 'section' },
+  { name: 'feed', path: '/feed', label: '动态', icon: 'activity' },
+  { name: 'ranking', path: '/ranking', label: '排行', icon: 'rank' },
+  { name: 'me', path: '/me', label: '我的', icon: 'profile' },
 ] as const
 </script>
 
@@ -20,27 +22,7 @@ const navigationItems = [
             :aria-current="isActive ? 'page' : undefined"
             @click="navigate"
           >
-            <svg v-if="item.icon === 'discover'" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
-              <path d="m15.2 15.2-2.1-5.3-5.3-2.1 2.1 5.3 5.3 2.1Z" stroke-width="1.8" stroke-linejoin="round" />
-              <circle cx="12" cy="12" r="9" stroke-width="1.8" />
-            </svg>
-            <svg v-else-if="item.icon === 'sections'" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
-              <rect x="4" y="4" width="6" height="6" rx="1.5" stroke-width="1.8" />
-              <rect x="14" y="4" width="6" height="6" rx="1.5" stroke-width="1.8" />
-              <rect x="4" y="14" width="6" height="6" rx="1.5" stroke-width="1.8" />
-              <rect x="14" y="14" width="6" height="6" rx="1.5" stroke-width="1.8" />
-            </svg>
-            <svg v-else-if="item.icon === 'feed'" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
-              <path d="M5 6.5h14M5 12h14M5 17.5h9" stroke-width="1.8" stroke-linecap="round" />
-              <circle cx="18" cy="17.5" r="2.5" stroke-width="1.8" />
-            </svg>
-            <svg v-else-if="item.icon === 'ranking'" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
-              <path d="M5 19V9.5h4V19M10 19V5h4v14M15 19v-7.5h4V19" stroke-width="1.8" stroke-linejoin="round" />
-            </svg>
-            <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
-              <circle cx="12" cy="8" r="3.2" stroke-width="1.8" />
-              <path d="M5 19.2c.9-2.7 3.3-4.2 7-4.2s6.1 1.5 7 4.2" stroke-width="1.8" stroke-linecap="round" />
-            </svg>
+            <UiIcon :name="item.icon" />
             <span>{{ item.label }}</span>
           </a>
         </RouterLink>

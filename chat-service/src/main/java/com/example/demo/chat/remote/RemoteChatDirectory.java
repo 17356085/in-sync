@@ -3,6 +3,7 @@ package com.example.demo.chat.remote;
 import com.example.demo.chat.service.ChatDirectory;
 import com.example.demo.chat.service.ChatDirectory.Decision;
 import com.example.demo.chat.service.ChatDirectory.Purpose;
+import com.example.demo.chat.service.ChatDirectory.Profile;
 import com.example.demo.notifications.client.InternalServiceCredential;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -130,7 +131,7 @@ public final class RemoteChatDirectory implements ChatDirectory {
     }
 
     @Override
-    public Map<Long, String> displayNames(Collection<Long> accountIds) {
+    public Map<Long, Profile> profiles(Collection<Long> accountIds) {
         List<Long> ids = normalizeIds(accountIds, 100);
         if (ids.isEmpty()) return Map.of();
         try {
@@ -140,19 +141,20 @@ public final class RemoteChatDirectory implements ChatDirectory {
                 throw unavailable("资料源");
             }
             var unmatched = new LinkedHashSet<>(ids);
-            Map<Long, String> result = new LinkedHashMap<>();
+            Map<Long, Profile> profiles = new LinkedHashMap<>();
             for (PublicProfile profile : response.profiles()) {
                 if (profile == null) throw unavailable("资料源");
                 Long id = parsePositive(profile.id());
                 if (!unmatched.remove(id)) throw unavailable("资料源");
                 String name = firstText(profile.nickname(), profile.username());
-                result.put(id, name == null ? "用户" : name);
+                String displayName = name == null ? "用户" : name;
+                profiles.put(id, new Profile(displayName, profile.avatarUrl()));
             }
             for (String missingId : response.missingIds()) {
                 if (!unmatched.remove(parsePositive(missingId))) throw unavailable("资料源");
             }
             if (!unmatched.isEmpty()) throw unavailable("资料源");
-            return Map.copyOf(result);
+            return Map.copyOf(profiles);
         } catch (RestClientResponseException exception) {
             throw unavailable("资料源");
         } catch (ResponseStatusException exception) {

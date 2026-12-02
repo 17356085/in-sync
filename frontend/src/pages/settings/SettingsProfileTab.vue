@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiIcon from '@/components/UiIcon.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useUIStore } from '@/stores/ui'
@@ -534,7 +535,6 @@ onBeforeUnmount(() => {
       <div class="settings-section-heading">
         <div>
           <h2 id="settings-profile-basic-title">基本资料</h2>
-          <p>这些信息会出现在你的公开个人主页和社区互动中。</p>
         </div>
       </div>
       <fieldset :disabled="!profileLoaded || profileLoading" class="settings-form-stack">
@@ -554,8 +554,9 @@ onBeforeUnmount(() => {
               <div v-if="avatarUploading" role="status" aria-live="polite">上传中 {{ avatarProgress }}%</div>
             </div>
           </div>
-          <label for="settings-profile-avatar" class="ui-button profile-avatar-action">
-            更换头像
+          <label for="settings-profile-avatar" class="ui-icon-button profile-avatar-action" aria-label="更换头像" title="更换头像">
+            <UiIcon name="image" />
+            <span class="sr-only">更换头像</span>
             <input id="settings-profile-avatar" type="file" accept="image/*" class="hidden" :disabled="profileSaving || avatarUploading || bioUploading || !profileLoaded || profileLoading" @change="onAvatarSelected" />
           </label>
         </div>
@@ -577,20 +578,19 @@ onBeforeUnmount(() => {
         </div>
         <div class="settings-field profile-bio-field">
           <div class="profile-bio-heading">
-            <span class="profile-bio-label">个人简介</span>
-            <span class="ui-muted">字数：{{ String(profile.bio || '').length }}/{{ bioMax }}</span>
+            <label for="settings-profile-bio" class="profile-bio-label">个人简介</label>
           </div>
           <MarkdownTextareaEditor
+            id="settings-profile-bio"
+            label="个人简介"
             v-model="profile.bio"
-            :rows="10"
+            :live="true"
             :max-length="bioMax"
             :uploading="bioUploading"
             :upload-progress="bioUploadProgress"
             :upload-image="uploadBioImage"
-            :preview-default-collapsed="true"
-            :mobile-preview-exclusive="true"
-            placeholder="介绍一下自己吧，支持 Markdown"
-            preview-label="简介预览"
+            :disabled="!profileLoaded || profileLoading"
+            placeholder="写点关于自己的事…"
           />
           <p v-if="bioUploadError" id="settings-profile-bio-upload-error" role="alert" aria-live="assertive" class="mt-2 text-xs text-red-600 dark:text-red-400">{{ bioUploadError }}</p>
         </div>
@@ -612,7 +612,6 @@ onBeforeUnmount(() => {
       <div class="settings-section-heading">
         <div>
           <h2 id="settings-profile-display-title">显示偏好</h2>
-          <p>只影响你自己的设备，不会改变其他人的浏览体验。</p>
         </div>
       </div>
       <label for="settings-profile-dynamic-background" class="settings-toggle-row">
@@ -625,7 +624,7 @@ onBeforeUnmount(() => {
       <label for="settings-profile-community-illustrations" class="settings-toggle-row">
         <span>
           <span class="settings-toggle-title">社区背景插画</span>
-          <span class="settings-toggle-help">在宽屏的社区浏览页显示淡色插画。</span>
+          <span class="settings-toggle-help">在宽屏页面的留白处显示淡色插画。</span>
         </span>
         <input id="settings-profile-community-illustrations" type="checkbox" :checked="communityIllustrationsEnabled" @change="onCommunityIllustrationsChange" />
       </label>
@@ -651,19 +650,18 @@ onBeforeUnmount(() => {
 .profile-avatar-fallback { display: flex; align-items: center; justify-content: center; color: var(--ui-muted); background: var(--ui-subtle); font-size: 1.25rem; font-weight: 700; }
 .profile-avatar-copy { min-width: 0; color: var(--ui-ink); font-size: .875rem; font-weight: 650; }
 .profile-avatar-copy [role='status'] { margin-top: 4px; color: var(--ui-muted); font-size: .75rem; font-weight: 400; }
-.profile-avatar-action { flex: none; cursor: pointer; font-size: .75rem; }
+.profile-avatar-action { flex: none; cursor: pointer; }
 .profile-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .profile-bio-field { grid-column: 1 / -1; }
 .profile-bio-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .profile-bio-label { color: var(--ui-ink); font-size: .8125rem; font-weight: 650; }
-.profile-bio-heading > span { font-size: .75rem; }
+.profile-bio-field :deep(.cm-content) { min-height: 13rem; }
 .settings-toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; padding: 12px 14px; border: 1px solid var(--ui-border); border-radius: 8px; background: color-mix(in srgb, var(--ui-subtle) 42%, var(--ui-surface)); cursor: pointer; }
 .settings-toggle-title { display: block; color: var(--ui-ink); font-size: .875rem; font-weight: 650; }
 .settings-toggle-help { display: block; margin-top: 3px; color: var(--ui-muted); font-size: .75rem; }
 .settings-toggle-row input { width: 1.1rem; height: 1.1rem; flex: none; accent-color: var(--ui-accent); }
 @media (max-width: 560px) {
-  .profile-avatar-row { align-items: flex-start; flex-direction: column; }
-  .profile-avatar-action { width: 100%; }
+  .profile-avatar-row { align-items: center; }
   .profile-field-grid { grid-template-columns: 1fr; }
   .profile-bio-field { grid-column: auto; }
   .settings-form-actions > .ui-button, .settings-form-actions > .ui-button-primary { flex: 1 1 auto; }

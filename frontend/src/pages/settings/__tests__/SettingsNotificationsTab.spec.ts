@@ -557,8 +557,9 @@ describe('SettingsConnectedTab', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('绑定功能尚未开放')
-    expect(wrapper.text()).toContain('该账号已关联，当前服务暂不支持安全解绑。')
-    expect(wrapper.text()).toContain('尚未关联到当前账号。')
+    const accounts = wrapper.get('[aria-label="已关联账号状态"]')
+    expect(accounts.text()).toContain('当前服务暂不支持安全解绑')
+    expect(accounts.findAll('.ui-tag').map(status => status.text())).toEqual(['已关联', '未关联'])
     expect(wrapper.findAll('button').filter((button) => /绑定|解绑/.test(button.text()))).toHaveLength(0)
   })
 

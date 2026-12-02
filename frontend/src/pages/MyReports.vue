@@ -1,13 +1,9 @@
 <template>
   <section class="ui-page my-reports">
-    <header class="ui-page-header">
-      <div>
-        <p class="my-reports__eyebrow">账户记录</p>
-        <h1 class="ui-title">我的举报</h1>
-        <p class="ui-description max-w-2xl">查看你提交的举报及处理结果。</p>
-      </div>
+    <h1 class="sr-only">我的举报</h1>
+    <div class="mb-2 flex justify-end">
       <button type="button" class="ui-icon-button" aria-label="刷新列表" title="刷新列表" :disabled="loading" @click="refreshReports"><UiIcon name="refresh" /><span class="sr-only">刷新列表</span></button>
-    </header>
+    </div>
 
     <section v-if="loading" class="ui-panel ui-empty" role="status" aria-live="polite">
       正在加载举报记录...
@@ -21,7 +17,6 @@
 
     <section v-else-if="reports.length === 0" class="ui-panel ui-empty" role="status" aria-live="polite">
       <h2>暂无举报记录</h2>
-      <p>你提交的举报会显示在这里。</p>
     </section>
 
     <section v-else class="ui-panel my-reports__panel overflow-hidden">
@@ -58,7 +53,6 @@
 </template>
 
 <style scoped>
-.my-reports__eyebrow { margin-bottom: 2px; color: var(--ui-accent); font-size: .75rem; font-weight: 700; letter-spacing: .08em; }
 .my-reports__panel .ui-list-row { padding-block: 18px; }
 .my-reports__row { display: grid; gap: 10px; }
 .my-reports__status--pending { color: var(--ui-accent); background: var(--ui-accent-soft); }

@@ -13,10 +13,21 @@ import java.util.UUID;
 public final class ChatModels {
     private ChatModels() {}
 
-    public record Person(long id, String name) {}
+    public record Person(long id, String name, String avatarUrl) {
+        public Person(long id, String name) {
+            this(id, name, null);
+        }
+    }
     public record Preview(long id, Long peerId, String title, String state, Long ownerId, Long requesterId,
                           String membership, String preview, boolean unread, Instant updatedAt,
-                          boolean muted, Instant mutedUntil) {}
+                          boolean muted, Instant mutedUntil, String peerAvatarUrl) {
+        public Preview(long id, Long peerId, String title, String state, Long ownerId, Long requesterId,
+                       String membership, String preview, boolean unread, Instant updatedAt,
+                       boolean muted, Instant mutedUntil) {
+            this(id, peerId, title, state, ownerId, requesterId, membership, preview, unread, updatedAt,
+                    muted, mutedUntil, null);
+        }
+    }
     public record Detail(Long id, Person peer, String state, boolean mutual, boolean canSend,
                          boolean canDecide, boolean blockedByMe, Quota quota, boolean friend) {}
     public record Quota(int remaining, int limit, Instant resetAt) {}

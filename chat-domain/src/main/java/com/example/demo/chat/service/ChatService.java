@@ -22,6 +22,7 @@ import com.example.demo.chat.repo.ChatRepository.MuteState;
 import com.example.demo.chat.repo.ChatRepository.Room;
 import com.example.demo.chat.service.ChatDirectory.Decision;
 import com.example.demo.chat.service.ChatDirectory.Purpose;
+import com.example.demo.chat.service.ChatDirectory.Profile;
 import com.example.demo.common.DistributedRateLimiter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -79,14 +80,15 @@ public class ChatService {
     public Page<Preview> inbox(long user, boolean requests, int page, int size) {
         var rows = repository.inbox(user, requests, PageRequest.of(Math.max(1, page) - 1, Math.clamp(size, 1, 50)),
                 invitationCutoff(Instant.now()));
-        var people = optionalDisplayNames(rows.stream().map(InboxRow::peerId).filter(Objects::nonNull).distinct().toList());
+        var people = optionalProfiles(rows.stream().map(InboxRow::peerId).filter(Objects::nonNull).distinct().toList());
         Instant now = Instant.now();
         return rows.map(row -> {
             Mute mute = muteState(row.muteUntilEpochSeconds(), now);
+            Profile peer = row.peerId() == null ? null : people.get(row.peerId());
             return new Preview(row.id(), row.peerId(),
-                    row.peerId() == null ? row.title() : displayName(people.get(row.peerId())),
+                    row.peerId() == null ? row.title() : displayName(peer),
                     row.state(), row.ownerId(), row.requesterId(), row.membership(), row.preview(), row.unread(),
-                    row.updatedAt(), mute.muted(), mute.mutedUntil());
+                    row.updatedAt(), mute.muted(), mute.mutedUntil(), avatarUrl(peer));
         });
     }
 
@@ -171,7 +173,7 @@ public class ChatService {
         long from = Math.max(visibleFromSeq, after == null ? 1 : after + 1);
         var rows = repository.history(id, from, before, after != null, PAGE_SIZE + 1);
         var page = rows.subList(0, Math.min(PAGE_SIZE, rows.size()));
-        var people = optionalDisplayNames(page.stream().map(MessageRow::senderId).distinct().toList());
+        var people = optionalProfiles(page.stream().map(MessageRow::senderId).distinct().toList());
         var items = (after == null ? page.reversed() : page).stream().map(row -> message(row, people)).toList();
         return new History(items, rows.size() > PAGE_SIZE, visibleFromSeq, room.historyRevision());
     }
@@ -256,7 +258,8 @@ public class ChatService {
 
     public void invite(long user, long id, long peer) {
         directory.lockAccounts(List.of(user, peer));
-        Room room = ownedGroup(user, id, true);
+        Room room = group(id, true);
+        joined(user, room);
         Instant now = Instant.now();
         Instant cutoff = invitationCutoff(now);
         var current = repository.membership(room.id(), peer);
@@ -295,9 +298,9 @@ public class ChatService {
     public List<Member> members(long user, long id) {
         joined(user, group(id, false));
         var rows = repository.members(id, invitationCutoff(Instant.now()));
-        var people = optionalDisplayNames(rows.stream().map(MemberRow::userId).toList());
+        var people = optionalProfiles(rows.stream().map(MemberRow::userId).toList());
         return rows.stream()
-                .map(row -> new Member(new Person(row.userId(), displayName(people.get(row.userId()))), row.state()))
+                .map(row -> new Member(person(row.userId(), people.get(row.userId())), row.state()))
                 .toList();
     }
 
@@ -388,31 +391,39 @@ public class ChatService {
 
     private Person requirePerson(long user, long peer) {
         if (user == peer) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请选择其他用户");
-        var people = directory.displayNames(List.of(peer));
+        var people = directory.profiles(List.of(peer));
         if (!people.containsKey(peer)) throw missing();
-        return new Person(peer, displayName(people.get(peer)));
+        return person(peer, people.get(peer));
     }
 
     private Message message(MessageRow row) {
-        return message(row, optionalDisplayNames(List.of(row.senderId())));
+        return message(row, optionalProfiles(List.of(row.senderId())));
     }
 
-    private Map<Long, String> optionalDisplayNames(Collection<Long> accounts) {
+    private Map<Long, Profile> optionalProfiles(Collection<Long> accounts) {
         try {
-            return directory.displayNames(accounts);
+            return directory.profiles(accounts);
         } catch (ResponseStatusException exception) {
             if (exception.getStatusCode() != HttpStatus.SERVICE_UNAVAILABLE) throw exception;
             return Map.of();
         }
     }
 
-    private static Message message(MessageRow row, Map<Long, String> people) {
-        var sender = new Person(row.senderId(), displayName(people.get(row.senderId())));
+    private static Message message(MessageRow row, Map<Long, Profile> people) {
+        var sender = person(row.senderId(), people.get(row.senderId()));
         return new Message(row.id(), row.seq(), sender, row.content(), row.createdAt(), row.recalled());
     }
 
-    private static String displayName(String name) {
-        return name == null ? "用户" : name;
+    private static Person person(long id, Profile profile) {
+        return new Person(id, displayName(profile), avatarUrl(profile));
+    }
+
+    private static String displayName(Profile profile) {
+        return profile == null || profile.displayName() == null ? "用户" : profile.displayName();
+    }
+
+    private static String avatarUrl(Profile profile) {
+        return profile == null ? null : profile.avatarUrl();
     }
 
     private static Mute muteState(Long muteUntilEpochSeconds, Instant now) {

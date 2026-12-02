@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import UiIcon from '@/components/UiIcon.vue'
+import ThreadListRow from '@/components/ThreadListRow.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
@@ -13,6 +14,9 @@ import {
 import { useAuthStore } from '@/stores/auth'
 import { storeToRefs } from 'pinia'
 import { listSections } from '@/api/sections'
+import { getThread } from '@/api/threads'
+import { firstContentImage } from '@/utils/contentImage'
+import { markdownExcerpt } from '@/utils/markdownExcerpt'
 import { safeBack as navigateBackSafely } from '@/utils/router'
 import type { RecentVisit, Section } from '@/types'
 import type { RecentVisitsIdentity, RecentVisitsScope } from '@/composables/useRecentVisits'
@@ -196,6 +200,32 @@ const pagedItems = computed<RecentVisit[]>(() => {
   return filteredItems.value.slice(start, start + size)
 })
 
+function visitThreadId(visit: RecentVisit): string {
+  return /^\/threads\/([1-9]\d*)\/?(?:[?#]|$)/.exec(visit.path)?.[1] || ''
+}
+
+const pageThreadIds = computed(() => [...new Set(pagedItems.value.map(visitThreadId).filter(Boolean))].join(','))
+const previews = ref<Record<string, { excerpt: string; image: string }>>({})
+
+watch([pageThreadIds, displayedScope], ([ids, scope], _, onCleanup) => {
+  previews.value = {}
+  if (!ids || !scope || !isRecentVisitsScopeCurrent(scope, currentIdentity())) return
+  const controller = new AbortController()
+  onCleanup(() => controller.abort())
+  for (const id of ids.split(',')) {
+    void getThread(id, controller.signal).then(thread => {
+      if (!thread || controller.signal.aborted || !isRecentVisitsScopeCurrent(scope, currentIdentity())) return
+      const content = thread.content || thread.contentMd
+      previews.value[id] = {
+        excerpt: markdownExcerpt(content, 180),
+        image: firstContentImage(content) || firstContentImage(thread.contentHtml),
+      }
+    }).catch(() => {
+      // Older, removed or temporarily inaccessible entries still retain their history row.
+    })
+  }
+})
+
 function setPage(p: number): void {
   const target = Math.min(Math.max(1, p), totalPages.value)
   query.value.page = target
@@ -295,22 +325,30 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="ui-page recent-history">
+    <h1 class="sr-only">浏览历史</h1>
     <section v-if="isLoggedIn" class="ui-panel overflow-hidden">
-      <header class="ui-toolbar justify-between sm:px-6">
-        <div class="flex min-w-0 items-center gap-3">
-          <button type="button" class="ui-icon-button recent-history__back" @click="safeBack()" aria-label="返回上一页" title="返回上一页">
-            <UiIcon name="back" />
-          </button>
-          <div>
-            <p class="recent-history__eyebrow">只保存在本机</p>
-            <h1 class="ui-title">浏览历史</h1>
-          </div>
-        </div>
-        <button type="button" class="ui-button recent-history__clear text-red-600 hover:border-red-300 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/30" :disabled="!hasValidDisplayedScope" @click="clearAll">
-          <UiIcon name="trash" class="recent-history__clear-icon" />
-          清空
+      <form class="ui-toolbar recent-history__toolbar" @submit.prevent="applySearch">
+        <button type="button" class="ui-icon-button recent-history__back" @click="safeBack()" aria-label="返回上一页" title="返回上一页">
+          <UiIcon name="back" />
         </button>
-      </header>
+        <label class="recent-history__search">
+          <span class="sr-only">搜索浏览记录</span>
+          <UiIcon name="search" class="recent-history__search-icon" />
+          <input v-model="searchText" class="ui-field" placeholder="搜索标题或路径" aria-label="搜索标题或路径" />
+        </label>
+        <button type="submit" class="ui-icon-button" aria-label="搜索浏览记录" title="搜索浏览记录"><UiIcon name="search" /><span class="sr-only">搜索</span></button>
+        <label class="recent-history__section-filter">
+          <span class="sr-only">按分区筛选</span>
+          <select v-model="query.sectionId" class="ui-field" aria-label="按分区筛选" @change="query.page=1">
+            <option value="">全部分区</option>
+            <option v-for="s in sections" :key="s.id" :value="s.id">{{ s.name || ('#' + s.id) }}</option>
+          </select>
+        </label>
+        <button type="button" class="ui-icon-button recent-history__clear text-[var(--ui-danger)] hover:bg-[var(--ui-danger-soft)]" aria-label="清空浏览记录" title="清空浏览记录" :disabled="!hasValidDisplayedScope" @click="clearAll">
+          <UiIcon name="trash" class="recent-history__clear-icon" />
+          <span class="sr-only">清空</span>
+        </button>
+      </form>
 
       <div v-if="scopeError" class="ui-empty" role="alert">
         <h2>账号状态已变化</h2>
@@ -319,46 +357,27 @@ onBeforeUnmount(() => {
       </div>
 
       <template v-else>
-      <div class="ui-toolbar items-end">
-        <label class="min-w-[220px] flex-1">
-          <span class="mb-1 block text-xs font-medium text-[var(--ui-muted)]">关键词</span>
-          <input v-model="searchText" class="ui-field" placeholder="搜索标题、路径" aria-label="搜索标题或路径" @keyup.enter="applySearch" />
-        </label>
-        <label class="w-full sm:w-48">
-          <span class="mb-1 block text-xs font-medium text-[var(--ui-muted)]">分区</span>
-          <select v-model="query.sectionId" class="ui-field" aria-label="按分区筛选" @change="query.page=1">
-            <option value="">全部分区</option>
-            <option v-for="s in sections" :key="s.id" :value="s.id">{{ s.name || ('#' + s.id) }}</option>
-          </select>
-        </label>
-            <button type="button" class="ui-icon-button" aria-label="搜索浏览记录" title="搜索浏览记录" @click="applySearch"><UiIcon name="search" /><span class="sr-only">搜索</span></button>
-      </div>
-
       <div>
         <div v-if="filteredItems.length === 0" class="ui-empty" role="status">
           <h2>暂无浏览记录</h2>
-          <p>打开过的帖子会按时间显示在这里。</p>
           <router-link v-if="!query.q" to="/discover" class="ui-button mt-3">发现帖子</router-link>
         </div>
         <ul v-else>
-          <li v-for="v in pagedItems" :key="(v.id ?? v.path)" class="ui-list-row recent-history__row">
-            <div class="flex flex-wrap items-start justify-between gap-3">
-              <router-link :to="v.path" class="min-w-0 flex-1">
-                <div class="recent-history__title"><svg class="recent-history__item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 5.5h14v13H5z" stroke-width="1.7" stroke-linejoin="round" /><path d="M8 9h8M8 12h6" stroke-width="1.7" stroke-linecap="round" /></svg><h2 class="line-clamp-2 text-base font-semibold leading-6 text-[var(--ui-ink)] hover:text-[var(--ui-accent)]">{{ v.title || v.name || v.path }}</h2></div>
-                <div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-[var(--ui-muted)]">
-                  <span v-if="v.sectionName || v.sectionId" class="ui-tag">{{ v.sectionName || v.sectionId }}</span>
-                  <span>{{ formatRelative(v.ts) }}</span>
-                  <span v-if="formatVisitedAt(v.ts)">·</span>
-                  <span>{{ formatVisitedAt(v.ts) }}</span>
-                </div>
-                <div class="mt-2 truncate text-xs text-[var(--ui-muted)]">{{ v.path }}</div>
-              </router-link>
-              <div class="flex shrink-0 items-center gap-2">
-                <router-link :to="v.path" class="ui-icon-button" aria-label="查看帖子" title="查看帖子"><UiIcon name="next" /><span class="sr-only">查看</span></router-link>
-                <button type="button" class="ui-button text-red-600 hover:border-red-300 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/30" @click="removeOne(v)">移除</button>
+          <ThreadListRow v-for="v in pagedItems" :key="(v.id ?? v.path)" :to="v.path" :title="v.title || v.name || v.path"
+            :excerpt="previews[visitThreadId(v)]?.excerpt" :image-url="previews[visitThreadId(v)]?.image">
+            <template #meta>
+              <span v-if="v.sectionName || v.sectionId" class="ui-tag">{{ v.sectionName || v.sectionId }}</span>
+              <span>{{ formatRelative(v.ts) }}</span>
+              <span v-if="formatVisitedAt(v.ts)" aria-hidden="true">·</span>
+              <span>{{ formatVisitedAt(v.ts) }}</span>
+            </template>
+            <template #actions>
+              <div class="ml-auto flex flex-wrap items-center gap-2">
+                <router-link :to="v.path" class="ui-icon-button" aria-label="查看帖子" title="查看帖子"><UiIcon name="eye" /><span class="sr-only">查看</span></router-link>
+                <button type="button" class="ui-icon-button text-[var(--ui-danger)] hover:bg-[var(--ui-danger-soft)]" :aria-label="`移除 ${v.title || v.name || v.path}`" :title="`移除 ${v.title || v.name || v.path}`" @click="removeOne(v)"><UiIcon name="trash" /><span class="sr-only">移除</span></button>
               </div>
-            </div>
-          </li>
+            </template>
+          </ThreadListRow>
         </ul>
       </div>
 
@@ -380,14 +399,19 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.recent-history__eyebrow { margin-bottom: 1px; color: var(--ui-accent); font-size: .7rem; font-weight: 700; letter-spacing: .06em; }
+.recent-history__toolbar { align-items: center; }
+.recent-history__back { margin-inline-end: 2px; }
+.recent-history__search { position: relative; display: flex; min-width: min(100%, 13rem); flex: 1; align-items: center; }
+.recent-history__search .ui-field { padding-inline-start: 38px; }
+.recent-history__search-icon { position: absolute; inset-inline-start: 12px; z-index: 1; width: 18px; height: 18px; color: var(--ui-muted); }
+.recent-history__section-filter { flex: 0 1 12rem; min-width: 9rem; }
 .recent-history__back svg { width: 18px; height: 18px; }
 .recent-history__clear-icon { width: 17px; height: 17px; flex: none; }
-.recent-history__row { padding-block: 18px; }
-.recent-history__title { display: flex; min-width: 0; align-items: flex-start; gap: 10px; }
-.recent-history__item-icon { width: 18px; height: 18px; flex: 0 0 auto; margin-top: 3px; color: var(--ui-accent); }
 @media (max-width: 640px) {
-  .recent-history .ui-toolbar { align-items: flex-start; }
+  .recent-history__toolbar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; }
+  .recent-history__search { grid-column: 2; min-width: 0; }
+  .recent-history__section-filter { grid-column: 1 / -1; width: 100%; min-width: 0; }
+  .recent-history__toolbar > .recent-history__clear { grid-column: 4; grid-row: 1; }
   .recent-history__clear { min-width: 44px; }
 }
 </style>

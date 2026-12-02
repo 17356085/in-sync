@@ -292,11 +292,6 @@ function providerLabel(provider: string): string {
   return labels[providerKey(provider)] || displayProvider
 }
 
-function statusLabel(account: ConnectedAccount): string {
-  if (!account.connected) return '尚未关联到当前账号。'
-  return canDisconnect(account) ? '该第三方账号已与当前账号关联。' : '该账号已关联，当前服务暂不支持安全解绑。'
-}
-
 function onAuthStateChanged(): void {
   if (disposed) return
   // An explicit event represents a fresh session even when its token is reused.
@@ -335,15 +330,9 @@ onBeforeUnmount(() => {
 
 <template>
   <section aria-labelledby="connected-settings-title" class="settings-section settings-section-last">
-    <div class="settings-section-heading">
-      <div>
-        <h2 id="connected-settings-title" tabindex="-1">第三方关联</h2>
-        <p>查看登录入口的关联状态。绑定功能尚未开放，解绑前会再次验证本地账号。</p>
-      </div>
-    </div>
+    <h2 id="connected-settings-title" tabindex="-1" class="sr-only">第三方关联</h2>
     <div class="connected-note">
-      <span class="connected-note-title">解绑前请确认</span>
-      <span>可使用本地邮箱或手机号及密码验证后解绑。仅通过验证码或第三方登录的账号暂不支持解绑。</span>
+      <span>绑定功能尚未开放。解绑需用邮箱或手机号及密码验证。</span>
     </div>
     <p v-if="disconnectFeedback" class="settings-feedback" role="status" aria-live="polite">{{ disconnectFeedback }}</p>
     <div>
@@ -355,14 +344,14 @@ onBeforeUnmount(() => {
         </button>
       </div>
       <div v-else-if="!(connected.items || []).length" class="ui-empty border border-dashed border-gray-200 dark:border-gray-700">
-        暂无已关联账号。当前页面暂不提供绑定操作。
+        暂无已关联账号
       </div>
       <ul v-else class="connected-list" aria-label="已关联账号状态">
         <li v-for="account in connected.items || []" :key="account.provider" class="connected-row">
           <div class="connected-row-main">
             <div class="connected-provider">
               <div>{{ providerLabel(account.provider) }}</div>
-              <div class="ui-muted">{{ statusLabel(account) }}</div>
+              <div v-if="account.connected && !canDisconnect(account)" class="ui-muted">当前服务暂不支持安全解绑</div>
             </div>
             <div class="connected-row-actions">
               <span :class="account.connected === true ? 'connected-status-active' : 'ui-muted'" class="ui-tag">
@@ -391,7 +380,6 @@ onBeforeUnmount(() => {
 .settings-section-heading h2 { color: var(--ui-ink); font-size: 1rem; font-weight: 700; line-height: 1.4; }
 .settings-section-heading p { max-width: 64ch; margin-top: 4px; color: var(--ui-muted); font-size: .8125rem; line-height: 1.55; }
 .connected-note { display: grid; gap: 3px; padding: 12px 14px; border: 1px solid var(--ui-border); border-radius: 8px; color: var(--ui-muted); background: color-mix(in srgb, var(--ui-subtle) 48%, var(--ui-surface)); font-size: .8125rem; line-height: 1.55; }
-.connected-note-title { color: var(--ui-ink); font-size: .8125rem; font-weight: 650; }
 .settings-feedback { color: var(--ui-ink); font-size: .8125rem; }
 .connected-list { border-top: 1px solid var(--ui-border); }
 .connected-row { padding: 16px 0; border-bottom: 1px solid var(--ui-border); }

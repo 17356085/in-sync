@@ -88,6 +88,9 @@ $runtimeValues = Add-LocalRuntimeCompatibilityDefaults -Values $runtimeValues
 if (-not $runtimeValues.Contains('USER_SESSION_VALIDATION_URL')) {
     $runtimeValues['USER_SESSION_VALIDATION_URL'] = 'http://127.0.0.1:8080/api/v1/auth/session'
 }
+if ([string]::IsNullOrWhiteSpace($runtimeValues['APP_AUTH_OAUTH_FRONTEND_CALLBACK_URL'])) {
+    $runtimeValues['APP_AUTH_OAUTH_FRONTEND_CALLBACK_URL'] = 'http://127.0.0.1:5173/auth/oauth/callback'
+}
 Assert-LocalRuntimeConfiguration -Values $runtimeValues
 $portConfiguration = Get-LocalPortConfiguration -Values $runtimeValues
 

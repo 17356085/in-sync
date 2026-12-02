@@ -243,6 +243,31 @@ describe('MarkdownTextareaEditor preview defaults', () => {
     wrapper.unmount()
   })
 
+  it('keeps source and preview as compact icon actions with accessible names', async () => {
+    const liveWrapper = mount(MarkdownTextareaEditor, { props: { modelValue: '正文', live: true } })
+    const sourceToggle = liveWrapper.get('[data-testid="markdown-source-toggle"]')
+
+    expect(sourceToggle.attributes('title')).toBe('编辑 Markdown 源码')
+    expect(sourceToggle.attributes('aria-label')).toBe('编辑 Markdown 源码')
+    expect(sourceToggle.find('.sr-only').exists()).toBe(true)
+
+    await sourceToggle.trigger('click')
+    expect(sourceToggle.attributes('title')).toBe('返回排版编辑')
+    expect(sourceToggle.attributes('aria-label')).toBe('返回排版编辑')
+    liveWrapper.unmount()
+
+    const previewWrapper = mount(MarkdownTextareaEditor, {
+      props: { modelValue: '# 简介', previewDefaultCollapsed: true },
+    })
+    const previewToggle = previewWrapper.findAll('button').find((button) => button.attributes('title') === '预览')!
+
+    expect(previewToggle.attributes('aria-label')).toBe('预览')
+    await previewToggle.trigger('click')
+    expect(previewToggle.attributes('title')).toBe('隐藏预览')
+    expect(previewToggle.attributes('aria-label')).toBe('隐藏预览')
+    previewWrapper.unmount()
+  })
+
   it('can make the editor and preview mutually exclusive on mobile when opted in', async () => {
     const wrapper = mount(MarkdownTextareaEditor, {
       props: { modelValue: '# 简介', previewDefaultCollapsed: true, mobilePreviewExclusive: true },

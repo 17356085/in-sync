@@ -1,4 +1,4 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub, type Stubs } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Messages from '@/pages/Messages.vue'
 import * as api from '@/api/chat'
@@ -22,7 +22,10 @@ vi.mock('@/api/chat', () => ({
   groupMembership: vi.fn(),
   read: vi.fn().mockResolvedValue(undefined),
   sendDirect: vi.fn(),
+  invite: vi.fn().mockResolvedValue(undefined),
+  members: vi.fn().mockResolvedValue([]),
   respond: vi.fn().mockResolvedValue(undefined),
+  block: vi.fn().mockResolvedValue(undefined),
 }))
 vi.mock('@/components/ReportDialog.vue', () => ({ default: { template: '<div />' } }))
 vi.mock('@/pages/messages/realtime', () => ({ connectChatRealtime: vi.fn() }))
@@ -46,8 +49,8 @@ function captureRealtimeChange() {
   return () => signal()
 }
 
-function render() {
-  return mount(Messages, { global: { stubs: { RouterLink: true, ChatFriendPicker: true } } })
+function render(stubs: Stubs = { RouterLink: true, ChatFriendPicker: true }) {
+  return mount(Messages, { global: { stubs } })
 }
 
 describe('消息中心', () => {
@@ -181,6 +184,86 @@ describe('消息中心', () => {
       expect(api.history).toHaveBeenCalledWith(4)
       expect(wrapper.find('textarea').exists()).toBe(true)
     } finally { wrapper.unmount() }
+  })
+
+  it.each([7, 10])('shows invitations to joined members when the owner is %i', async (ownerId) => {
+    const group: Preview = { id: 4, peerId: null, title: '摄影群', state: 'ACTIVE', ownerId,
+      membership: 'JOINED', preview: null, unread: false, muted: false, mutedUntil: null }
+    vi.mocked(api.conversationList).mockResolvedValue(page([group]))
+    vi.mocked(api.groupMembership).mockResolvedValue({ state: 'JOINED', ownerId })
+    vi.mocked(api.members).mockResolvedValue([
+      { user: { id: 7, name: '当前用户' }, state: 'JOINED' },
+      { user: { id: 10, name: '已加入成员' }, state: 'JOINED' },
+      { user: { id: 8, name: '已发送邀请' }, state: 'INVITED' },
+    ])
+    const picker = {
+      props: ['modelValue'],
+      emits: ['update:modelValue'],
+      template: '<button type="button" class="picker-choice" @click="$emit(\'update:modelValue\', [9])">选择好友</button>',
+    }
+    const wrapper = render({ RouterLink: RouterLinkStub, ChatFriendPicker: picker })
+    try {
+      await flushPromises()
+      await wrapper.get('.messages__entry').trigger('click')
+      await flushPromises()
+      const open = wrapper.get('button[aria-label="邀请好友入群"]')
+      expect(open.text()).toBe('')
+      await open.trigger('click')
+      await flushPromises()
+      expect(wrapper.get('#group-invite-panel')).toBeDefined()
+      await wrapper.get('.picker-choice').trigger('click')
+      await wrapper.get('#group-invite-panel .ui-button-primary').trigger('click')
+      await flushPromises()
+      expect(api.invite).toHaveBeenCalledWith(4, 9)
+      expect(wrapper.get('#group-invite-panel [role="status"]').text()).toBe('邀请已发送')
+      expect(api.members).toHaveBeenCalledTimes(2)
+
+      await open.trigger('click')
+      await wrapper.get('button[aria-label="群聊详情"]').trigger('click')
+      await flushPromises()
+      const details = wrapper.get('#group-details')
+      const grid = details.get('.group-details__member-grid')
+      expect(grid.text()).toContain('当前用户')
+      expect(grid.text()).toContain('群主')
+      expect(details.find('.group-details__owner-management').exists()).toBe(ownerId === 7)
+      expect(details.get('.group-details__pending-list').text()).toContain('已发送邀请')
+      await details.get('button[aria-label="搜索成员"]').trigger('click')
+      await details.get('#group-member-search').setValue('已加入成员')
+      expect(grid.text()).not.toContain('当前用户')
+      expect(grid.text()).toContain('已加入成员')
+      await details.get('button[aria-label="搜索成员"]').trigger('click')
+      await grid.get('.group-details__member--invite').trigger('click')
+      await flushPromises()
+      expect(details.find('#group-invite-panel').exists()).toBe(true)
+    } finally { wrapper.unmount() }
+  })
+
+  it('uses an in-app confirmation for blocking and abandons it when the target changes', async () => {
+    session.route.query = { peer: '42' }
+    vi.mocked(api.direct).mockResolvedValue({ ...newDirect, id: 4, state: 'ACTIVE' })
+    const nativeConfirm = vi.spyOn(window, 'confirm').mockImplementation(() => {
+      throw new Error('native confirmation must not be called')
+    })
+    const wrapper = render()
+    try {
+      await flushPromises()
+      const block = wrapper.findAll('button').find(button => button.text() === '拉黑')
+      expect(block).toBeDefined()
+      await block!.trigger('click')
+      expect(wrapper.get('[role="dialog"]').text()).toContain('拉黑用户？')
+
+      await wrapper.findAll('[role="dialog"] button').find(button => button.text() === '取消')!.trigger('click')
+      expect(api.block).not.toHaveBeenCalled()
+
+      await block!.trigger('click')
+      await wrapper.get('.messages__back').trigger('click')
+      await wrapper.findAll('[role="dialog"] button').find(button => button.text() === '拉黑')!.trigger('click')
+      expect(api.block).not.toHaveBeenCalled()
+      expect(nativeConfirm).not.toHaveBeenCalled()
+    } finally {
+      wrapper.unmount()
+      nativeConfirm.mockRestore()
+    }
   })
 
   it('polls while disconnected and loads all 31 pending messages in order after reconnecting', async () => {

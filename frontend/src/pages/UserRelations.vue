@@ -214,9 +214,7 @@ onUnmounted(() => {
           <span class="sr-only">返回上一页</span>
         </button>
         <div class="min-w-0">
-          <p class="user-relations__eyebrow">社区关系</p>
           <h1 class="ui-title truncate">{{ ownerName }} 的{{ title }}</h1>
-          <p class="ui-description">共 {{ list.total || 0 }} 人</p>
           <p v-if="profileError" class="mt-1 flex items-center gap-2 text-xs text-[var(--ui-danger)]" role="alert">
             <span>用户资料加载失败</span>
             <button
@@ -303,7 +301,6 @@ onUnmounted(() => {
 
 <style scoped>
 .user-relations__header { align-items: flex-end; }
-.user-relations__eyebrow { margin-bottom: 2px; color: var(--ui-accent); font-size: .75rem; font-weight: 700; letter-spacing: .08em; }
 .user-relations__back svg { width: 18px; height: 18px; }
 .user-relations__switcher { display: inline-flex; flex-wrap: wrap; gap: 3px; border: 1px solid var(--ui-border); border-radius: 10px; padding: 3px; background: var(--ui-subtle); }
 .user-relations__switch { border-radius: 7px; padding: 7px 13px; color: var(--ui-muted); font-size: .875rem; font-weight: 650; text-decoration: none; }

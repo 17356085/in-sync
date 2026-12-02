@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { AUTH_SESSION_EXPIRED_EVENT } from '@/api/client'
 import AppHeader from '@/components/AppHeader.vue'
 import CommunityArtwork from '@/components/CommunityArtwork.vue'
 import UiIcon from '@/components/UiIcon.vue'
@@ -48,13 +49,22 @@ useLiveNotifications()
 useMediaProcessing()
 const { communityIllustrationsEnabled, dynamicBackgroundEnabled } = storeToRefs(uiStore)
 const authRenderKey = ref(0)
+const showSessionNotice = ref(false)
 const route = useRoute()
-const showCommunityArtwork = computed(() => communityIllustrationsEnabled.value
-  && ['/discover', '/sections', '/feed', '/ranking'].includes(route.path))
-// Only pages that guard their own route and viewer requests opt into reuse.
-const routeViewKey = computed(() => typeof route.meta?.publicViewKey === 'string'
-  ? route.meta.publicViewKey
-  : `${route.fullPath}:${authRenderKey.value}`)
+const artworkScene = computed(() => {
+  if (!communityIllustrationsEnabled.value) return null
+  if (route.name === 'thread-detail') return 'reading'
+  if (route.path.startsWith('/my/') || ['history', 'settings', 'user-profile'].includes(String(route.name))) return 'personal'
+  return ['/discover', '/sections', '/feed', '/ranking', '/messages'].includes(route.path) ? 'community' : null
+})
+const routeViewKey = computed(() => {
+  // The callback must finish redirecting after committing its own auth change.
+  if (route.name === 'auth-oauth-callback') return route.fullPath
+  // Filter changes keep focus within Discover. Account changes still reload its data.
+  if (route.name === 'discover') return `discover:${authRenderKey.value}`
+  if (typeof route.meta?.publicViewKey === 'string') return route.meta.publicViewKey
+  return `${route.fullPath}:${authRenderKey.value}`
+})
 const { inputActive, viewportStyle } = useMobileViewport()
 const showMobileCreate = computed(() => ['/discover', '/sections', '/ranking', '/feed', '/my/threads'].includes(route.path))
 
@@ -64,8 +74,9 @@ const layout = computed(() => {
     case 'admin-community':
     case 'admin-reports':
     case 'settings':
-    case 'thread-detail':
       return 'wide'
+    case 'thread-detail':
+      return 'reading'
     case 'thread-create':
     case 'thread-edit':
       return 'writing'
@@ -73,6 +84,7 @@ const layout = computed(() => {
     case 'auth-qr-confirm':
     case 'auth-password-reset':
     case 'account-closed':
+    case 'not-found':
       return 'focused'
     default:
       return 'standard'
@@ -81,6 +93,25 @@ const layout = computed(() => {
 
 function onAuthStateChanged(): void {
   authRenderKey.value += 1
+  closeSessionNotice()
+}
+
+let sessionNoticeTimer: ReturnType<typeof setTimeout> | undefined
+
+function closeSessionNotice(): void {
+  showSessionNotice.value = false
+  clearTimeout(sessionNoticeTimer)
+}
+
+function onSessionExpired(): void {
+  clearTimeout(sessionNoticeTimer)
+  showSessionNotice.value = true
+  sessionNoticeTimer = setTimeout(closeSessionNotice, 8000)
+}
+
+function reopenLogin(): void {
+  closeSessionNotice()
+  window.dispatchEvent(new CustomEvent('open-login-modal', { detail: { source: 'session-expired' } }))
 }
 
 // 监听暗色模式（检测 html.dark 与系统偏好）
@@ -171,8 +202,8 @@ function drawSnow(ts: number): void {
     snowCtx.rotate(p.angle)
     snowCtx.globalAlpha = p.alpha
     snowCtx.shadowBlur = 1
-    snowCtx.shadowColor = '#FFFFFF'
-    snowCtx.fillStyle = '#FFFFFF'
+    snowCtx.shadowColor = '#FFFEFB'
+    snowCtx.fillStyle = 'rgba(255, 254, 251, 0.85)'
     snowCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h)
     snowCtx.restore()
   }
@@ -289,13 +320,13 @@ function drawStars(ts: number): void {
   const t = ts / 1000
   // 轻柔发光：小范围阴影模拟微光
   starsCtx.shadowBlur = 4
-  starsCtx.shadowColor = '#FFC247'
+  starsCtx.shadowColor = '#E7B94F'
   for (const s of stars) {
     const tw = s.base + s.amp * Math.sin((t * (0.2 + s.speed * 0.05)) + s.phase)
     starsCtx.globalAlpha = Math.max(0, Math.min(1, tw))
     starsCtx.beginPath()
     starsCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2)
-    starsCtx.fillStyle = '#FFC247' // 更偏金黄的微光
+    starsCtx.fillStyle = '#E7B94F' // 暖金微光
     starsCtx.fill()
   }
   starsRAF = requestAnimationFrame(drawStars)
@@ -333,10 +364,13 @@ function onResizeStars(): void { if (starsCtx) refreshStars() }
 onMounted(() => {
   window.addEventListener('resize', onResizeStars)
   window.addEventListener('auth-state-changed', onAuthStateChanged)
+  window.addEventListener(AUTH_SESSION_EXPIRED_EVENT, onSessionExpired)
 })
 onUnmounted(() => {
   window.removeEventListener('resize', onResizeStars)
   window.removeEventListener('auth-state-changed', onAuthStateChanged)
+  window.removeEventListener(AUTH_SESSION_EXPIRED_EVENT, onSessionExpired)
+  closeSessionNotice()
   stopStars()
 })
 
@@ -344,7 +378,14 @@ onUnmounted(() => {
 <template>
   <div class="community-app relative flex min-h-screen min-w-0 flex-col dark:text-gray-100" :class="{ 'mobile-input-active': inputActive }" :style="viewportStyle">
     <a href="#main-content" class="skip-link">跳到主要内容</a>
-    <CommunityArtwork v-if="showCommunityArtwork" />
+    <CommunityArtwork v-if="artworkScene" :scene="artworkScene" />
+    <aside v-if="showSessionNotice" class="session-notice ui-panel" aria-label="登录提醒">
+      <p role="status">登录已过期</p>
+      <button type="button" class="ui-button" @click="reopenLogin">重新登录</button>
+      <button type="button" class="ui-icon-button" aria-label="关闭登录提醒" @click="closeSessionNotice">
+        <UiIcon name="close" />
+      </button>
+    </aside>
     <!-- Day/Night 背景质感层：Day 为雪、Night 为星光；可选轻微闪烁 -->
     <div v-if="dynamicBackgroundEnabled" :class="[
       'pointer-events-none absolute inset-0 z-0 motion-safe:transition-opacity motion-safe:duration-300',
@@ -387,14 +428,38 @@ onUnmounted(() => {
 .community-app { background: var(--ui-bg); color: var(--ui-ink); padding-top: calc(56px + env(safe-area-inset-top, 0px)); padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
 .mobile-create { position: fixed; z-index: var(--ui-z-floating); right: 16px; bottom: calc(80px + env(safe-area-inset-bottom, 0px)); display: inline-flex; gap: 6px; align-items: center; justify-content: center; min-height: 48px; padding: 0 18px; border-radius: 12px; background: var(--ui-primary); color: white; font-weight: 600; }
 .mobile-create svg { width: 20px; height: 20px; }
+.session-notice {
+  position: fixed;
+  z-index: var(--ui-z-floating);
+  inset-block-start: calc(5.5rem + env(safe-area-inset-top, 0px));
+  inset-inline-end: 1rem;
+  max-width: calc(100vw - 2rem);
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .375rem .375rem .375rem .875rem;
+  font-size: .875rem;
+  box-shadow: 0 6px 20px rgb(0 0 0 / .08);
+}
+.session-notice p { margin: 0; }
 @media (min-width: 1024px) { .community-app { padding-top: 80px; padding-bottom: 0; } .mobile-create { display: none; } }
 @media (max-width: 1023px) { .community-footer { display: none; } .community-layout { padding-top: 16px; padding-bottom: 80px; } }
 .community-footer { border-top: 1px solid var(--ui-border); }
 .skip-link { position: fixed; top: 8px; left: 16px; z-index: var(--ui-z-skip-link); transform: translateY(-150%); padding: 8px 16px; border-radius: 8px; color: var(--ui-surface); background: var(--ui-ink); }
 .skip-link:focus { transform: translateY(0); }
 @media (min-width: 1024px) {
+  .community-app {
+    --ui-reading-shell-width: min(94vw, clamp(1180px, 72vw + 240px, 1840px));
+    --ui-reading-end-inset: 3vw;
+  }
   .community-layout { grid-template-columns: minmax(174px, 208px) minmax(0, 1fr); column-gap: clamp(20px, 2.5vw, 42px); }
   .community-layout[data-layout="wide"] { grid-template-columns: minmax(156px, 184px) minmax(0, 1fr); }
+  .community-layout[data-layout="reading"] {
+    /* Start at the standard shell edge and give any extra width to the article. */
+    margin-inline-start: calc((100% - var(--ui-shell-width)) / 2);
+    margin-inline-end: auto;
+    width: min(var(--ui-reading-shell-width), calc((100% + var(--ui-shell-width)) / 2 - var(--ui-reading-end-inset)));
+  }
   .community-layout[data-layout="writing"] { grid-template-columns: minmax(0, 1fr); width: min(93vw, 1840px); padding-block-start: 14px; }
   .community-layout[data-layout="focused"] { grid-template-columns: minmax(0, 1fr); max-width: 1080px; }
 }
@@ -420,9 +485,9 @@ onUnmounted(() => {
 /* Night 模式：星光质感（多层不同大小与透明度的点状星光） */
 .stars-overlay {
   background-image:
-    radial-gradient(rgba(255, 194, 71, 0.34) 1px, rgba(255, 194, 71, 0) 4px),
-    radial-gradient(rgba(255, 194, 71, 0.24) 1.2px, rgba(255, 194, 71, 0) 5px),
-    radial-gradient(rgba(255, 194, 71, 0.12) 0.8px, rgba(255, 194, 71, 0) 3px);
+    radial-gradient(rgba(231, 185, 79, 0.34) 1px, rgba(231, 185, 79, 0) 4px),
+    radial-gradient(rgba(231, 185, 79, 0.24) 1.2px, rgba(231, 185, 79, 0) 5px),
+    radial-gradient(rgba(231, 185, 79, 0.12) 0.8px, rgba(231, 185, 79, 0) 3px);
   background-size: 140px 140px, 280px 280px, 220px 220px;
   background-position: 0 0, 70px 35px, 50px 20px;
 }

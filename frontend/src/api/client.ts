@@ -8,9 +8,11 @@ const api = axios.create({
   timeout: 10000,
   withCredentials: false,
 })
+export const AUTH_SESSION_EXPIRED_EVENT = 'auth-session-expired'
+
 const requestAuthGenerations = new WeakMap<InternalAxiosRequestConfig, number>()
 const publicAuthenticationPaths = new Set([
-  '/auth/login', '/users/register', '/auth/code/start', '/auth/code/finish',
+  '/auth/login', '/auth/login-options', '/users/register', '/auth/code/start', '/auth/code/finish',
   '/auth/oauth/authorize', '/auth/oauth/exchange', '/auth/qr', '/auth/qr/status',
   '/auth/qr/cancel', '/auth/qr/exchange', '/auth/password-reset/request',
   '/auth/password-reset/confirm',
@@ -98,8 +100,9 @@ export function handleCurrentTokenUnauthorized(requestToken: string, requestGene
     const auth = useAuthSessionStore()
     // A new login invalidates old requests before its replacement token arrives.
     if (requestGeneration !== undefined && auth.getAuthGeneration() !== requestGeneration) return false
-    const result = auth.handleUnauthorized(requestToken)
-    return result !== false
+    if (auth.handleUnauthorized(requestToken) === false) return false
+    window.dispatchEvent(new Event(AUTH_SESSION_EXPIRED_EVENT))
+    return true
   } catch (_) {
     return false
   }
@@ -142,15 +145,7 @@ api.interceptors.response.use(
         const isAuthRequest = isPublicAuthenticationRequest(requestUrl)
         const generation = error.config ? requestAuthGenerations.get(error.config) : undefined
         // A credential rejection describes this login attempt, not an existing bearer session.
-        const sameAuthenticatedSession = !isAuthRequest && handleCurrentTokenUnauthorized(requestToken, generation)
-
-        if (sameAuthenticatedSession && !window.__authExpiredAlertShown) {
-          window.__authExpiredAlertShown = true
-          alert('登录已过期，请重新登录')
-          setTimeout(() => {
-            window.__authExpiredAlertShown = false
-          }, 5000)
-        }
+        if (!isAuthRequest) handleCurrentTokenUnauthorized(requestToken, generation)
       } catch (_) {}
     }
     return Promise.reject(error)

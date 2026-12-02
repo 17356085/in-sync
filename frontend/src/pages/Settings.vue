@@ -1,22 +1,25 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import SettingsAccount from '@/pages/SettingsAccount.vue'
 import SettingsConnectedTab from '@/pages/settings/SettingsConnectedTab.vue'
 import SettingsNotificationsTab from '@/pages/settings/SettingsNotificationsTab.vue'
 import SettingsProfileTab from '@/pages/settings/SettingsProfileTab.vue'
+import UiIcon from '@/components/UiIcon.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import { useConfirmDialog } from '@/composables/useConfirmDialog'
 
 type SettingsTab = 'profile' | 'notifications' | 'connected' | 'account'
 
 const route = useRoute()
 const router = useRouter()
 
-const tabs: Array<{ key: SettingsTab; label: string }> = [
-  { key: 'profile', label: '资料设置' },
-  { key: 'notifications', label: '通知管理' },
-  { key: 'connected', label: '第三方关联' },
-  { key: 'account', label: '账号信息' },
-]
+const tabs = [
+  { key: 'profile', label: '资料设置', icon: 'profile' },
+  { key: 'notifications', label: '通知管理', icon: 'bell' },
+  { key: 'connected', label: '第三方关联', icon: 'link' },
+  { key: 'account', label: '账号信息', icon: 'shield' },
+] as const
 
 function normalizeTab(value: unknown): SettingsTab {
   const raw = Array.isArray(value) ? value[0] : value
@@ -33,6 +36,7 @@ const dirtyTabs = reactive<Record<SettingsTab, boolean>>({
 const hasDirtyDraft = computed(() => tabs.some((tab) => dirtyTabs[tab.key]))
 const navigationPending = ref(false)
 const navigationError = ref('')
+const { confirmation, requestConfirmation, settleConfirmation } = useConfirmDialog()
 
 function setTabDirty(tab: SettingsTab, dirty: boolean): void {
   if (tab !== selectedTab.value) return
@@ -43,11 +47,16 @@ function getDirtyTabs(): SettingsTab[] {
   return tabs.filter((tab) => dirtyTabs[tab.key]).map((tab) => tab.key)
 }
 
-function confirmDiscardIfNeeded(tabKeys = getDirtyTabs()): boolean {
+function confirmDiscardIfNeeded(tabKeys = getDirtyTabs()): boolean | Promise<boolean> {
   const dirtyKeys = tabKeys.filter((key) => dirtyTabs[key])
   if (!dirtyKeys.length) return true
 
-  return window.confirm('当前设置页有未保存的更改，确定放弃这些更改吗？')
+  return requestConfirmation({
+    title: '放弃未保存的更改？',
+    confirmText: '放弃更改',
+    cancelText: '继续编辑',
+    danger: true,
+  })
 }
 
 function selectTab(tab: SettingsTab): void {
@@ -73,12 +82,6 @@ watch(selectedTab, (toTab, fromTab) => {
   navigationError.value = ''
 })
 
-function onBeforeUnload(event: BeforeUnloadEvent): void {
-  if (!hasDirtyDraft.value) return
-  event.preventDefault()
-  event.returnValue = ''
-}
-
 onBeforeRouteUpdate((to, from) => {
   const fromTab = normalizeTab(from.query.tab)
   const toTab = normalizeTab(to.query.tab)
@@ -87,25 +90,12 @@ onBeforeRouteUpdate((to, from) => {
 })
 
 onBeforeRouteLeave(() => confirmDiscardIfNeeded())
-
-onMounted(() => {
-  window.addEventListener('beforeunload', onBeforeUnload)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('beforeunload', onBeforeUnload)
-})
 </script>
 
 <template>
   <div class="ui-page settings-page">
-    <header class="settings-heading">
-      <div>
-        <h1 class="ui-title">设置</h1>
-        <p class="ui-description">管理你的公开资料、通知偏好和账号安全。敏感操作会在提交前再次验证身份。</p>
-      </div>
-      <span v-if="hasDirtyDraft" class="settings-draft-state" role="status">有未保存的更改</span>
-    </header>
+    <h1 class="sr-only">设置</h1>
+    <p v-if="hasDirtyDraft" class="sr-only" role="status">有未保存的更改</p>
 
     <div class="settings-layout ui-panel">
       <nav class="settings-nav" aria-label="设置导航">
@@ -115,12 +105,14 @@ onUnmounted(() => {
             :key="tab.key"
             type="button"
             class="settings-tab"
+            :title="tab.label"
             :aria-current="selectedTab === tab.key ? 'page' : undefined"
             :disabled="navigationPending"
             @click="selectTab(tab.key)"
           >
-            <span>{{ tab.label }}</span>
-            <span v-if="dirtyTabs[tab.key]" class="settings-tab-dirty" aria-label="有未保存更改">未保存</span>
+            <UiIcon :name="tab.icon" class="settings-tab-icon" />
+            <span class="settings-tab-label">{{ tab.label }}</span>
+            <span v-if="dirtyTabs[tab.key]" class="settings-tab-dirty" aria-hidden="true" title="有未保存更改"></span>
           </button>
         </div>
       </nav>
@@ -134,6 +126,12 @@ onUnmounted(() => {
         <SettingsAccount v-else @dirty-change="setTabDirty('account', $event)" />
       </section>
     </div>
+    <ConfirmDialog
+      v-if="confirmation"
+      v-bind="confirmation"
+      @confirm="settleConfirmation(true)"
+      @cancel="settleConfirmation(false)"
+    />
   </div>
 </template>
 
@@ -142,31 +140,6 @@ onUnmounted(() => {
   width: 100%;
   max-width: 1540px;
   margin-inline: 0 auto;
-}
-
-.settings-heading {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 20px;
-  margin-bottom: 20px;
-}
-
-.settings-draft-state {
-  flex: none;
-  border: 1px solid color-mix(in srgb, #a16207 30%, var(--ui-border));
-  border-radius: 999px;
-  padding: 5px 10px;
-  color: #854d0e;
-  background: #fefce8;
-  font-size: .75rem;
-  font-weight: 600;
-}
-
-.dark .settings-draft-state {
-  color: #fde68a;
-  background: #422006;
-  border-color: #854d0e;
 }
 
 .settings-layout {
@@ -215,11 +188,15 @@ onUnmounted(() => {
   background: var(--ui-accent-soft);
 }
 
+.settings-tab-icon { display: none; }
+
 .settings-tab-dirty {
   flex: none;
+  width: .45rem;
+  height: .45rem;
+  border-radius: 50%;
   color: #92400e;
-  font-size: .68rem;
-  font-weight: 600;
+  background: currentColor;
 }
 
 .dark .settings-tab-dirty { color: #fcd34d; }
@@ -246,7 +223,6 @@ onUnmounted(() => {
 }
 
 @media (max-width: 760px) {
-  .settings-heading { align-items: flex-start; margin-bottom: 16px; }
   .settings-layout { display: block; }
   .settings-nav {
     padding: 12px;
@@ -254,24 +230,31 @@ onUnmounted(() => {
     border-bottom: 1px solid var(--ui-border);
   }
   .settings-tab-list {
-    display: flex;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 6px;
-    overflow-x: auto;
     padding: 2px;
-    scrollbar-width: none;
   }
-  .settings-tab-list::-webkit-scrollbar { display: none; }
   .settings-tab {
-    width: auto;
-    min-width: max-content;
-    min-height: 40px;
-    padding-inline: 12px;
+    position: relative;
+    justify-content: center;
+    min-height: 44px;
+    padding-inline: 6px;
+  }
+  .settings-tab-icon { display: block; flex: none; }
+  .settings-tab-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .settings-tab-dirty {
+    position: absolute;
+    inset-block-start: 6px;
+    inset-inline-end: 6px;
   }
   .settings-content { padding: 20px 16px 24px; }
 }
 
-@media (max-width: 420px) {
-  .settings-heading { display: block; }
-  .settings-draft-state { display: inline-flex; margin-top: 10px; }
-}
 </style>

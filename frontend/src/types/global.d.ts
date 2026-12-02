@@ -2,7 +2,6 @@ import type { RecentVisit } from './index'
 
 declare global {
   interface Window {
-    __authExpiredAlertShown?: boolean
     __recent_visits_hook_installed?: boolean
     turnstile?: {
       render: (

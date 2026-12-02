@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import UiIcon from '@/components/UiIcon.vue'
 import { applyRuntimeHighlight, createMarkdownRenderer, renderMarkdown, sanitizeHtml } from '@/utils/markdown'
 import type { Thread } from '@/types'
 
@@ -29,6 +30,7 @@ const contentMarkdownHtml = computed(() => {
 })
 
 const tableOfContents = ref<TocEntry[]>([])
+const useSideTableOfContents = computed(() => tableOfContents.value.length >= 3)
 
 function enhanceRenderedContent(): void {
   const element = contentRef.value
@@ -88,7 +90,13 @@ watch(contentMarkdownHtml, async () => {
 
 <template>
   <section class="thread-content-section border-b border-[var(--ui-border)]">
-    <div class="thread-content-layout" :class="{ 'thread-content-layout--with-toc': tableOfContents.length }">
+    <div
+      class="thread-content-layout"
+      :class="{
+        'thread-content-layout--with-toc': tableOfContents.length,
+        'thread-content-layout--side-toc': useSideTableOfContents,
+      }"
+    >
       <div class="thread-content-main">
         <div
           ref="contentRef"
@@ -97,7 +105,7 @@ watch(contentMarkdownHtml, async () => {
         />
       </div>
       <nav v-if="tableOfContents.length" class="thread-toc" aria-label="文章目录">
-        <p class="thread-toc-title">文章目录</p>
+        <span class="thread-toc-title" title="文章目录"><UiIcon name="list" /></span>
         <ol>
           <li v-for="entry in tableOfContents" :key="entry.id" :class="entry.level === 3 ? 'thread-toc-subitem' : ''">
             <a :href="`#${entry.id}`" :title="entry.text">{{ entry.text }}</a>
@@ -120,7 +128,7 @@ watch(contentMarkdownHtml, async () => {
   gap: .875rem;
 }
 
-.thread-content-main { width: min(100%, 52rem); min-width: 0; }
+.thread-content-main { width: 100%; min-width: 0; }
 
 .thread-content-main .prose {
   width: 100%;
@@ -134,7 +142,7 @@ watch(contentMarkdownHtml, async () => {
 .thread-content-main .prose :deep(h2),
 .thread-content-main .prose :deep(h3),
 .thread-content-main .prose :deep(h4) {
-  max-width: 74ch;
+  max-width: min(96ch, 62ic);
 }
 
 .thread-content-main .prose :deep(pre),
@@ -153,16 +161,16 @@ watch(contentMarkdownHtml, async () => {
   max-height: 7rem;
   overflow-y: auto;
   padding-block-end: .625rem;
-  border-bottom: 1px solid var(--ui-border);
+  border-bottom: 1px solid color-mix(in srgb, var(--ui-border) 72%, transparent);
 }
 
 .thread-toc-title {
-  margin: 0;
-  color: var(--ui-ink);
-  font-size: 0.75rem;
-  font-weight: 650;
+  display: inline-flex;
+  align-self: center;
+  color: var(--ui-muted);
 }
 
+.thread-toc-title svg { width: 16px; height: 16px; }
 .thread-toc ol {
   display: flex;
   min-width: 0;
@@ -221,14 +229,14 @@ watch(contentMarkdownHtml, async () => {
 }
 
 @container article (min-width: 54rem) {
-  .thread-content-layout--with-toc {
+  .thread-content-layout--side-toc {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(135px, 10rem);
+    grid-template-columns: minmax(0, 1fr) minmax(110px, 14%);
     align-items: start;
     gap: 1.5rem;
   }
 
-  .thread-toc {
+  .thread-content-layout--side-toc .thread-toc {
     order: 0;
     display: block;
     position: sticky;
@@ -236,11 +244,11 @@ watch(contentMarkdownHtml, async () => {
     max-height: calc(100dvh - 8rem);
     padding: 0 0 0 .875rem;
     border-bottom: 0;
-    border-inline-start: 1px solid var(--ui-border);
+    border-inline-start: 1px solid color-mix(in srgb, var(--ui-border) 72%, transparent);
   }
 
-  .thread-toc-title { margin-block-end: .375rem; }
-  .thread-toc ol { display: grid; }
-  .thread-toc-subitem { padding-inline-start: .65rem; }
+  .thread-content-layout--side-toc .thread-toc-title { margin-block-end: .375rem; }
+  .thread-content-layout--side-toc .thread-toc ol { display: grid; }
+  .thread-content-layout--side-toc .thread-toc-subitem { padding-inline-start: .65rem; }
 }
 </style>

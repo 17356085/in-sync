@@ -6,11 +6,12 @@ import type { User } from '@/types'
 export type Bucket = 'messages' | 'requests'
 export type State = 'NEW' | 'PENDING' | 'ACTIVE' | 'DECLINED'
 export type MuteDuration = 'HOUR' | 'EIGHT_HOURS' | 'DAY' | 'FOREVER'
-export interface Person { id: number; name: string }
+export interface Person { id: number; name: string; avatarUrl?: string | null }
 export interface ConversationMute { muted: boolean; mutedUntil: string | null }
 export interface Preview {
   id: number
   peerId: number | null
+  peerAvatarUrl?: string | null
   title: string
   state: State
   ownerId: number | null

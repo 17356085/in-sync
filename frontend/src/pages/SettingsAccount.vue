@@ -574,12 +574,7 @@ onBeforeUnmount(() => {
     <div v-if="accountLoading && !accountLoaded" class="ui-muted text-sm" role="status" aria-live="polite">正在加载账户信息...</div>
 
     <section class="settings-section" aria-labelledby="settings-account-profile-title">
-      <div class="settings-section-heading">
-        <div>
-          <h2 id="settings-account-profile-title">账户信息</h2>
-          <p>账户名用于登录后识别你，修改后会同步到社区显示。</p>
-        </div>
-      </div>
+      <h2 id="settings-account-profile-title" class="sr-only">账户信息</h2>
       <fieldset :disabled="!accountLoaded || accountLoading" class="settings-form-stack">
         <legend class="sr-only">账户信息</legend>
         <div class="settings-field">
@@ -625,7 +620,6 @@ onBeforeUnmount(() => {
       <div class="settings-section-heading">
         <div>
           <h2 id="settings-account-password-title">修改密码</h2>
-          <p>使用强密码保护账号。密码仅用于本次验证，不会被保存到页面。</p>
         </div>
         <span class="settings-sensitive-badge">敏感操作</span>
       </div>

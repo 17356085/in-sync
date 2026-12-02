@@ -27,7 +27,7 @@
             </template>
             <div class="min-w-0">
               <h1 class="ui-title truncate">{{ profile.nickname || profile.username || '未命名用户' }}</h1>
-              <p v-if="profile.username" class="ui-description">{{ profile.username }}</p>
+              <p v-if="profile.nickname && profile.username && profile.username !== profile.nickname" class="ui-description">{{ profile.username }}</p>
               <div class="user-profile__stats mt-2 flex flex-wrap items-center gap-2 text-xs" aria-label="用户关系统计">
                 <router-link :to="{ name: 'user-followers', params: { id: userId } }" class="user-profile__stat ui-tag">粉丝 {{ Number(profile.followerCount || 0) }}</router-link>
                 <router-link :to="{ name: 'user-following', params: { id: userId } }" class="user-profile__stat ui-tag">关注 {{ Number(profile.followingCount || 0) }}</router-link>

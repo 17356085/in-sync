@@ -2,9 +2,7 @@
   <section class="ui-page admin-page admin-community-page">
     <header class="admin-heading">
       <div>
-        <p class="admin-kicker">社区治理</p>
         <h1 class="ui-title">社区管理</h1>
-        <p class="ui-description admin-description">管理成员权限、版主分区和社区分区。每次变更都需要说明理由，并会留下可追溯记录。</p>
       </div>
       <button v-if="viewState === 'allowed'" type="button" class="ui-icon-button admin-refresh" aria-label="刷新数据" title="刷新数据" :disabled="usersLoading || sectionsLoading || auditLoading || pendingKey !== null" @click="refreshAll">
         <UiIcon name="refresh" />
@@ -33,13 +31,12 @@
         <div class="admin-section-heading">
           <div>
             <h2>成员权限</h2>
-            <p>搜索成员后分别保存管理员权限、版主分区和发帖限制。</p>
           </div>
         </div>
         <form class="admin-filter-bar" @submit.prevent="submitUserSearch">
           <label for="governance-user-search" class="sr-only">搜索用户名</label>
           <input id="governance-user-search" v-model="searchQuery" class="ui-field admin-search-field" type="search" maxlength="128" placeholder="搜索用户名" autocomplete="off">
-          <button type="submit" class="ui-button-primary admin-filter-submit" :disabled="usersLoading || pendingKey !== null">搜索</button>
+          <button type="submit" class="ui-button-primary admin-filter-submit" aria-label="搜索" title="搜索" :disabled="usersLoading || pendingKey !== null"><UiIcon name="search" /><span class="sr-only">搜索</span></button>
         </form>
 
         <div v-if="usersLoading" class="space-y-3 p-4" role="status" aria-live="polite">
@@ -51,7 +48,6 @@
         </div>
         <div v-else-if="users.length === 0" class="ui-empty" role="status" aria-live="polite">
           <h2>没有找到成员</h2>
-          <p>换一个用户名或清空搜索条件再试。</p>
         </div>
         <ul v-else>
           <li v-for="user in users" :key="String(user.id)" class="admin-record-row governance-member-row">
@@ -114,9 +110,9 @@
         <nav v-if="!usersLoading && !usersError && userTotalPages > 1" class="flex flex-col gap-3 border-t border-[var(--ui-border)] px-4 py-4 text-sm sm:flex-row sm:items-center sm:justify-between" aria-label="成员列表分页">
           <span class="text-[var(--ui-muted)]">共 {{ userTotal }} 位成员</span>
           <div class="ui-pagination-controls">
-            <button type="button" class="ui-button" :disabled="userPage <= 1 || usersLoading || pendingKey !== null" @click="goToUserPage(userPage - 1)">上一页</button>
+            <button type="button" class="ui-icon-button" aria-label="上一页" title="上一页" :disabled="userPage <= 1 || usersLoading || pendingKey !== null" @click="goToUserPage(userPage - 1)"><UiIcon name="previous" /><span class="sr-only">上一页</span></button>
             <span class="ui-page-position ui-muted">第 {{ userPage }} / {{ userTotalPages }} 页</span>
-            <button type="button" class="ui-button" :disabled="userPage >= userTotalPages || usersLoading || pendingKey !== null" @click="goToUserPage(userPage + 1)">下一页</button>
+            <button type="button" class="ui-icon-button" aria-label="下一页" title="下一页" :disabled="userPage >= userTotalPages || usersLoading || pendingKey !== null" @click="goToUserPage(userPage + 1)"><UiIcon name="next" /><span class="sr-only">下一页</span></button>
           </div>
         </nav>
       </section>
@@ -165,7 +161,7 @@
               <p class="mt-1 text-sm text-[var(--ui-muted)]">{{ section.description || '暂无简介' }}</p>
               <div class="mt-2 flex flex-wrap gap-2 text-xs"><span class="ui-tag">{{ section.visible ? '导航显示' : '不在导航显示' }}</span><span class="ui-tag">{{ section.archived ? '已归档' : '正常' }}</span></div>
             </div>
-            <button type="button" class="ui-button shrink-0" :disabled="pendingKey !== null" @click="editSection(section)">编辑</button>
+            <button type="button" class="ui-icon-button" aria-label="编辑" title="编辑分区" :disabled="pendingKey !== null" @click="editSection(section)"><UiIcon name="edit" /><span class="sr-only">编辑</span></button>
           </li>
         </ul>
         <div v-else class="ui-empty" role="status">暂无分区。</div>
@@ -194,7 +190,11 @@
         </ul>
         <nav v-if="!auditLoading && !auditError && auditTotalPages > 1" class="flex flex-col gap-3 border-t border-[var(--ui-border)] px-4 py-4 text-sm sm:flex-row sm:items-center sm:justify-between" aria-label="变更记录分页">
           <span class="text-[var(--ui-muted)]">共 {{ auditTotal }} 条记录</span>
-          <div class="ui-pagination-controls"><button type="button" class="ui-button" :disabled="auditPage <= 1 || auditLoading || pendingKey !== null" @click="goToAuditPage(auditPage - 1)">上一页</button><span class="ui-page-position ui-muted">第 {{ auditPage }} / {{ auditTotalPages }} 页</span><button type="button" class="ui-button" :disabled="auditPage >= auditTotalPages || auditLoading || pendingKey !== null" @click="goToAuditPage(auditPage + 1)">下一页</button></div>
+          <div class="ui-pagination-controls">
+            <button type="button" class="ui-icon-button" aria-label="上一页" title="上一页" :disabled="auditPage <= 1 || auditLoading || pendingKey !== null" @click="goToAuditPage(auditPage - 1)"><UiIcon name="previous" /><span class="sr-only">上一页</span></button>
+            <span class="ui-page-position ui-muted">第 {{ auditPage }} / {{ auditTotalPages }} 页</span>
+            <button type="button" class="ui-icon-button" aria-label="下一页" title="下一页" :disabled="auditPage >= auditTotalPages || auditLoading || pendingKey !== null" @click="goToAuditPage(auditPage + 1)"><UiIcon name="next" /><span class="sr-only">下一页</span></button>
+          </div>
         </nav>
       </section>
     </template>
@@ -435,8 +435,6 @@ onBeforeUnmount(() => { disposed = true; lifecycle += 1; usersSeq += 1; sections
 
 <style scoped>
 .admin-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
-.admin-kicker { margin-bottom: 7px; color: var(--ui-accent); font-size: .75rem; font-weight: 700; }
-.admin-description { max-width: 70ch; }
 .admin-refresh { flex: none; }
 .admin-feedback { margin-bottom: 12px; padding: 11px 14px; border: 1px solid #86efac; border-radius: 8px; color: #166534; background: #f0fdf4; font-size: .8125rem; line-height: 1.55; }
 .dark .admin-feedback { border-color: #166534; color: #bbf7d0; background: #052e16; }

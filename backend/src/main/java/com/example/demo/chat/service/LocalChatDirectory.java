@@ -1,6 +1,7 @@
 package com.example.demo.chat.service;
 
 import com.example.demo.social.service.ContactPolicy;
+import com.example.demo.chat.service.ChatDirectory.Profile;
 import com.example.demo.user.service.RelationshipAccountLock;
 import com.example.demo.user.service.UserProfileService;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -35,10 +36,14 @@ public class LocalChatDirectory implements ChatDirectory {
     }
 
     @Override
-    public Map<Long, String> displayNames(Collection<Long> accountIds) {
-        Map<Long, String> names = new HashMap<>();
-        profiles.getUserSummaries(accountIds).forEach((id, profile) -> names.put(id, profile.displayName()));
-        return names;
+    public Map<Long, Profile> profiles(Collection<Long> accountIds) {
+        Map<Long, Profile> people = new HashMap<>();
+        profiles.getUserSummaries(accountIds).forEach((id, profile) -> {
+            if (profile == null) return;
+            String name = profile.displayName();
+            people.put(id, new Profile(name, profile.getAvatarUrl()));
+        });
+        return people;
     }
 
     @Override

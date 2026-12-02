@@ -311,4 +311,39 @@ describe('ThreadDetailSummary task ownership', () => {
     expect(view.text()).toContain('公开摘要')
     expect(view.findAll('button')).toHaveLength(0)
   })
+
+  it('hides an empty idle summary for viewers without a useful action', async () => {
+    apiMocks.getSummary.mockResolvedValueOnce(summary({ canManage: false }))
+    const view = await mountSummary()
+
+    expect(view.find('section[aria-label="AI 智能摘要"]').exists()).toBe(false)
+  })
+
+  it('also hides a completed response when its summary is empty', async () => {
+    apiMocks.getSummary.mockResolvedValueOnce(summary({ status: 'COMPLETED', canManage: false }))
+    const view = await mountSummary()
+
+    expect(view.find('section[aria-label="AI 智能摘要"]').exists()).toBe(false)
+  })
+
+  it('keeps failed viewer status visible as a compact inline message', async () => {
+    apiMocks.getSummary.mockResolvedValueOnce(summary({ status: 'FAILED', canManage: false }))
+    const view = await mountSummary()
+
+    expect(view.get('.thread-detail-summary--compact').text()).toContain('摘要生成失败')
+    expect(view.get('.thread-detail-summary--compact').findAll('button')).toHaveLength(0)
+  })
+
+  it('keeps a pending viewer status compact while polling', async () => {
+    const pendingPoll = deferred<AiSummary>()
+    apiMocks.getSummary.mockResolvedValueOnce(summary({ status: 'PENDING', taskId: 'task-1', canManage: false }))
+    apiMocks.getSummaryTask.mockReturnValueOnce(pendingPoll.promise)
+    const view = await mountSummary()
+
+    expect(view.get('.thread-detail-summary--compact').text()).toContain('摘要任务已排队')
+    expect(apiMocks.getSummaryTask).toHaveBeenCalledWith('task-1', expect.any(AbortSignal))
+
+    pendingPoll.resolve(summary({ status: 'PENDING', taskId: 'task-1', canManage: false }))
+    await flushPromises()
+  })
 })

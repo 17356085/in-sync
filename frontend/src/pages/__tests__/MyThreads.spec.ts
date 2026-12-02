@@ -134,7 +134,7 @@ describe('MyThreads request ordering', () => {
     const wrapper = createWrapper()
     await settle()
     await wrapper.get('input[aria-label="搜索我的帖子"]').setValue('new')
-    await wrapper.get('button.ui-button-primary').trigger('click')
+    await wrapper.get('form').trigger('submit')
     expect(mocks.listMyThreads).toHaveBeenCalledTimes(2)
 
     newRequest.resolve(result([thread(2, '最新帖子')]))
@@ -155,7 +155,7 @@ describe('MyThreads request ordering', () => {
     const wrapper = createWrapper()
     await settle()
     await wrapper.get('input[aria-label="搜索我的帖子"]').setValue('new')
-    await wrapper.get('button.ui-button-primary').trigger('click')
+    await wrapper.get('form').trigger('submit')
 
     oldRequest.reject(new Error('stale failure'))
     await settle()

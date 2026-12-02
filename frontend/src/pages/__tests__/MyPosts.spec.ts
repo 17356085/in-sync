@@ -135,7 +135,7 @@ describe('MyPosts request ordering', () => {
     const wrapper = createWrapper()
     await settle()
     await wrapper.get('input[aria-label="搜索我的评论"]').setValue('new')
-    await wrapper.get('button.ui-button-primary').trigger('click')
+    await wrapper.get('form').trigger('submit')
     expect(mocks.listMyPosts).toHaveBeenCalledTimes(2)
 
     newRequest.resolve(result([post(2, '最新评论')]))
@@ -156,7 +156,7 @@ describe('MyPosts request ordering', () => {
     const wrapper = createWrapper()
     await settle()
     await wrapper.get('input[aria-label="搜索我的评论"]').setValue('new')
-    await wrapper.get('button.ui-button-primary').trigger('click')
+    await wrapper.get('form').trigger('submit')
 
     oldRequest.reject(new Error('stale failure'))
     await settle()

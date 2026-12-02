@@ -86,7 +86,7 @@ describe('SidebarLeft admin visibility', () => {
 
     await flushPromises()
 
-    expect(wrapper.get('a[href="/my/reports"]').text()).toContain('我的举报')
+    expect(wrapper.get('a[href="/my/reports"]').attributes('aria-label')).toBe('我的举报')
     expect(wrapper.get('a[href="/admin/reports"]').text()).toContain('举报审核')
     expect(wrapper.get('a[href="/admin/community"]').text()).toContain('社区管理')
   })

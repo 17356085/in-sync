@@ -81,17 +81,13 @@
       </div>
     </div>
 
-    <div class="border border-gray-200 bg-[var(--ui-subtle)] px-3.5 py-2 text-xs ui-muted dark:border-gray-700">
-      已有账号？
-      <button type="button" class="text-[var(--ui-accent)] hover:underline" :disabled="submitting" @click="emit('switch-login')">返回登录</button>
-    </div>
-
     <AuthVerifyBlock v-if="verifyEnabled && showVerify" ref="verifyBlockRef" scene="register" />
 
-    <div class="flex items-center justify-end pt-0.5">
+    <div class="grid grid-cols-2 gap-3">
+      <button type="button" class="ui-button min-h-11" :disabled="submitting" @click="emit('switch-login')">返回登录</button>
       <button
         type="submit"
-        class="ui-button-primary disabled:opacity-60"
+        class="ui-button-primary min-h-11 disabled:opacity-60"
         :disabled="submitting"
       >
         {{ submitting ? '提交中…' : '注册' }}

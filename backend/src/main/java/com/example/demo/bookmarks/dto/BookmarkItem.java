@@ -5,6 +5,7 @@ import java.time.Instant;
 public record BookmarkItem(
         Long threadId,
         String title,
+        String content,
         String sectionName,
         Instant bookmarkedAt
 ) {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { createBaseMarkdownRenderer, renderInlineMarkdown } from '@/utils/markdownBase'
-import { formatRelativeTime } from '@/composables/time'
+import { formatAbsoluteTime, formatRelativeTime } from '@/composables/time'
 import { followUser, getUserProfile, unfollowUser } from '@/api/users'
 import { InteractionResponseError } from '@/api/interactionState'
 import { useAuthStore } from '@/stores/auth'
@@ -397,6 +397,19 @@ function renderTitleMarkdownHtml(text: string | undefined): string {
   return renderInlineMarkdown(titleRenderer, text)
 }
 
+const createdTimeLabel = computed(() => formatRelativeTime(props.thread.createdAt))
+const updatedTimeLabel = computed(() => formatRelativeTime(props.thread.updatedAt))
+const hasUpdatedTime = computed(() => Boolean(props.thread.updatedAt && props.thread.updatedAt !== props.thread.createdAt))
+const updatedTimeHasDistinctLabel = computed(() => hasUpdatedTime.value && createdTimeLabel.value !== updatedTimeLabel.value)
+const createdTimeTitle = computed(() => {
+  const exact = formatAbsoluteTime(props.thread.createdAt)
+  return exact ? `发布于 ${exact}` : undefined
+})
+const updatedTimeTitle = computed(() => {
+  const exact = formatAbsoluteTime(props.thread.updatedAt)
+  return exact ? `编辑于 ${exact}` : undefined
+})
+
 const stopAuthorWatch = watch(
   authorId,
   () => {
@@ -433,73 +446,90 @@ onBeforeUnmount(() => {
 <template>
   <header class="thread-detail-header border-b border-[var(--ui-border)]">
     <div class="thread-detail-header-inner">
+      <button
+        type="button"
+        aria-label="返回"
+        title="返回"
+        class="ui-icon-button thread-detail-back hidden shrink-0 text-[var(--ui-muted)] lg:inline-grid"
+        @click="$emit('back')"
+      >
+        <UiIcon name="back" />
+      </button>
       <div class="thread-detail-header-main">
-        <div class="thread-detail-meta mb-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--ui-muted)]">
-          <button
-            type="button"
-            aria-label="返回"
-            title="返回"
-            class="ui-icon-button thread-detail-back hidden shrink-0 text-[var(--ui-muted)] lg:inline-grid"
-            @click="$emit('back')"
-          >
-            <UiIcon name="back" />
-          </button>
+        <h1 class="thread-detail-title ui-title break-words" v-html="renderTitleMarkdownHtml(props.thread.title)" />
+
+        <div class="thread-detail-meta thread-detail-taxonomy-row text-xs text-[var(--ui-muted)]">
           <router-link
             :to="{ name: 'discover', query: { sectionId: props.thread.sectionId, page: 1 } }"
             class="ui-tag"
           >
             {{ props.thread.sectionName || props.thread.sectionId }}
           </router-link>
-          <span>·</span>
-          <span>{{ formatRelativeTime(props.thread.createdAt) }}</span>
-          <span v-if="props.thread.updatedAt && props.thread.updatedAt !== props.thread.createdAt" class="text-[var(--ui-muted)]">
-            (编辑于 {{ formatRelativeTime(props.thread.updatedAt) }})
-          </span>
-        </div>
-        <h1 class="thread-detail-title ui-title break-words" v-html="renderTitleMarkdownHtml(props.thread.title)" />
-
-        <div v-if="props.thread.tags?.length" class="mt-3 flex flex-wrap gap-2">
-          <router-link
-            v-for="tag in props.thread.tags"
-            :key="tag"
-            :to="{ name: 'discover', query: { q: tag, page: 1, sectionId: props.thread.sectionId } }"
-            class="ui-tag"
-          >
-            #{{ tag }}
-          </router-link>
+          <div v-if="props.thread.tags?.length" class="thread-detail-tags">
+            <router-link
+              v-for="tag in props.thread.tags"
+              :key="tag"
+              :to="{ name: 'discover', query: { q: tag, page: 1, sectionId: props.thread.sectionId } }"
+              class="ui-tag"
+            >
+              #{{ tag }}
+            </router-link>
+          </div>
         </div>
 
-        <div class="thread-detail-author-row mt-3 flex flex-wrap items-center gap-3">
-          <router-link :to="props.thread.authorId ? (`/users/${props.thread.authorId}`) : '/users'" class="group flex min-w-0 items-center gap-2">
-            <img
-              :src="props.displayAuthorAvatarUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${props.thread.authorNickname || props.thread.authorUsername || 'U'}`"
-              class="thread-detail-avatar h-8 w-8 rounded-full bg-[var(--ui-subtle)] object-cover"
-              alt=""
-            />
-            <span class="truncate text-sm font-semibold text-[var(--ui-ink)] group-hover:text-[var(--ui-accent)]">
-              {{ props.thread.authorNickname || props.thread.authorUsername || props.thread.authorId }}
-            </span>
-          </router-link>
-          <div v-if="showFollowButton" class="flex shrink-0 items-center gap-2">
-            <span v-if="followLoadError" class="text-xs text-rose-600 dark:text-rose-300" role="alert">{{ followLoadError }}</span>
-            <span v-else-if="followError" class="text-xs text-rose-600 dark:text-rose-300" role="alert">{{ followError }}</span>
-            <button
-              v-if="followLoadError"
-              type="button"
-              class="ui-button min-h-9 px-3 py-1 text-xs"
-              @click="retryFollowState"
+        <div class="thread-detail-author-row">
+          <div class="thread-detail-author-main">
+            <router-link :to="props.thread.authorId ? (`/users/${props.thread.authorId}`) : '/users'" class="group flex min-w-0 max-w-full items-center gap-2">
+              <img
+                :src="props.displayAuthorAvatarUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${props.thread.authorNickname || props.thread.authorUsername || 'U'}`"
+                class="thread-detail-avatar h-8 w-8 rounded-full bg-[var(--ui-subtle)] object-cover"
+                alt=""
+              />
+              <span class="truncate text-sm font-semibold text-[var(--ui-ink)] group-hover:text-[var(--ui-accent)]">
+                {{ props.thread.authorNickname || props.thread.authorUsername || props.thread.authorId }}
+              </span>
+            </router-link>
+            <div v-if="showFollowButton" class="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+              <span v-if="followLoadError" class="text-xs text-rose-600 dark:text-rose-300" role="alert">{{ followLoadError }}</span>
+              <span v-else-if="followError" class="text-xs text-rose-600 dark:text-rose-300" role="alert">{{ followError }}</span>
+              <button
+                v-if="followLoadError"
+                type="button"
+                class="ui-button min-h-9 px-3 py-1 text-xs"
+                @click="retryFollowState"
+              >
+                重试
+              </button>
+              <button
+                type="button"
+                class="ui-button min-h-9 px-3 py-1 text-xs disabled:opacity-60"
+                :class="followedByMe ? '' : 'ui-button-primary'"
+                :disabled="followButtonDisabled"
+                @click="toggleFollow"
+              >
+                {{ followLoading ? '处理中...' : (followStateLoading ? '加载中...' : (followedByMe ? '已关注' : '关注')) }}
+              </button>
+            </div>
+          </div>
+          <div class="thread-detail-publish-meta" aria-label="帖子时间">
+            <time
+              class="thread-detail-time"
+              :datetime="String(props.thread.createdAt || '')"
+              :aria-label="createdTimeTitle"
+              :title="createdTimeTitle"
             >
-              重试
-            </button>
-            <button
-              type="button"
-              class="ui-button min-h-9 px-3 py-1 text-xs disabled:opacity-60"
-              :class="followedByMe ? '' : 'ui-button-primary'"
-              :disabled="followButtonDisabled"
-              @click="toggleFollow"
+              发布于 {{ createdTimeLabel }}
+            </time>
+            <time
+              v-if="hasUpdatedTime"
+              class="thread-detail-time"
+              :datetime="String(props.thread.updatedAt || '')"
+              :aria-label="updatedTimeTitle"
+              :title="updatedTimeTitle"
             >
-              {{ followLoading ? '处理中...' : (followStateLoading ? '加载中...' : (followedByMe ? '已关注' : '关注')) }}
-            </button>
+              <template v-if="updatedTimeHasDistinctLabel">编辑于 {{ updatedTimeLabel }}</template>
+              <template v-else>已编辑</template>
+            </time>
           </div>
         </div>
       </div>
@@ -509,22 +539,88 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .thread-detail-header {
-  padding: .875rem var(--thread-reading-inset) 1.25rem;
+  padding: 1rem var(--thread-reading-inset) 1.5rem;
   background: var(--ui-surface);
 }
 
-.thread-detail-header-inner { min-width: 0; }
+.thread-detail-header-inner {
+  position: relative;
+  min-width: 0;
+}
 
-.thread-detail-back { margin-inline-start: -0.65rem; }
+.thread-detail-header-main { min-width: 0; }
+
+.thread-detail-back {
+  position: absolute;
+  inset-block-start: .125rem;
+  inset-inline-start: calc(.125rem - var(--thread-reading-inset));
+  width: max(1.5rem, calc(var(--thread-reading-inset) - .375rem));
+  height: 2.5rem;
+}
+
+.thread-detail-back svg { width: 1rem; height: 1rem; }
 
 .thread-detail-title {
+  margin: 0;
   font-size: clamp(1.5rem, 4vw, 2.125rem);
-  line-height: 1.25;
+  line-height: 1.2;
   letter-spacing: -0.025em;
+  text-wrap: balance;
 }
 
 .thread-detail-meta {
-  line-height: 1.4;
+  margin-top: 1rem;
+  line-height: 1.5;
+}
+
+.thread-detail-taxonomy-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem .75rem;
+}
+
+.thread-detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.thread-detail-author-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: .875rem 1.25rem;
+  min-width: 0;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--ui-border);
+}
+
+.thread-detail-author-main {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem 1rem;
+}
+
+.thread-detail-publish-meta {
+  display: flex;
+  min-width: 0;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .25rem .75rem;
+  color: var(--ui-muted);
+  font-size: .75rem;
+  line-height: 1.5;
+  text-align: right;
+}
+
+.thread-detail-time {
+  white-space: nowrap;
 }
 
 .thread-detail-avatar {
@@ -532,8 +628,29 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 639px) {
+  .thread-detail-header {
+    padding-top: .875rem;
+    padding-bottom: 1.25rem;
+  }
+
   .thread-detail-title {
     font-size: 1.5rem;
+  }
+
+  .thread-detail-meta {
+    margin-top: .75rem;
+  }
+
+  .thread-detail-author-row {
+    align-items: flex-start;
+    flex-direction: column;
+    margin-top: 1rem;
+    padding-top: .75rem;
+  }
+
+  .thread-detail-publish-meta {
+    justify-content: flex-start;
+    text-align: left;
   }
 }
 </style>

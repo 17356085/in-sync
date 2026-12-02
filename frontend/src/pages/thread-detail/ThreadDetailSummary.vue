@@ -46,7 +46,6 @@ const aiStatus = computed<AiSummaryStatus | ''>(() => aiData.value?.status || ''
 const canManage = computed(() => aiData.value?.canManage ?? canManageFallback.value)
 const isPending = computed(() => aiStatus.value === 'PENDING' || aiStatus.value === 'PROCESSING')
 const canCancel = computed(() => isPending.value && Boolean(activeTaskId.value || aiData.value?.taskId))
-const showSection = computed(() => Boolean(aiData.value || aiLoading.value || aiMessage.value))
 const mockProvider = computed(() => aiData.value?.provider?.toLowerCase() === 'mock')
 const stateMessage = computed(() => {
   if (aiStatus.value === 'PENDING') return '摘要任务已排队，完成后会自动更新。'
@@ -63,7 +62,18 @@ const stateMessage = computed(() => {
   return ''
 })
 const hasSummary = computed(() => aiStatus.value === 'COMPLETED' && Boolean(aiSummary.value))
-const compactSummary = computed(() => !hasSummary.value && !canManage.value && !pollingPaused.value && !mockProvider.value)
+const hasMeaningfulStatus = computed(() => aiStatus.value === 'PENDING'
+  || aiStatus.value === 'PROCESSING'
+  || aiStatus.value === 'FAILED'
+  || aiStatus.value === 'CANCELLED'
+  || aiStatus.value === 'SUPERSEDED')
+const showSection = computed(() => hasSummary.value
+  || canManage.value
+  || pollingPaused.value
+  || Boolean(aiLoading.value)
+  || Boolean(aiMessage.value)
+  || hasMeaningfulStatus.value)
+const compactSummary = computed(() => !hasSummary.value && !canManage.value && !pollingPaused.value)
 
 let epoch = 0
 let disposed = false
@@ -580,8 +590,27 @@ onBeforeUnmount(() => {
   gap: .25rem .75rem;
 }
 
+.thread-detail-summary--compact {
+  padding-block: .375rem .25rem;
+  border-bottom-color: transparent;
+  background: transparent;
+}
+
+.thread-detail-summary--compact .summary-heading {
+  display: inline-flex;
+  flex: none;
+}
+
+.thread-detail-summary--compact .summary-body {
+  max-width: none;
+}
+
+.thread-detail-summary--compact .summary-body p {
+  display: inline;
+}
+
 .thread-detail-summary-empty {
-  padding: .5rem var(--thread-reading-inset) .75rem;
+  padding: .375rem var(--thread-reading-inset) .5rem;
   background: var(--ui-surface);
 }
 

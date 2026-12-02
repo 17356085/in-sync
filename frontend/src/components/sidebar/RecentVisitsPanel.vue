@@ -1,29 +1,26 @@
 <template>
   <div v-if="!hideEmpty || scopeError || recentVisits.length" class="sidebar-section">
-    <div class="flex items-center justify-between px-4 py-3">
-      <span class="text-xs font-semibold ui-muted">最近浏览</span>
-      <div class="flex gap-2">
-        <button class="text-[10px] text-gray-400 hover:text-brandDay-600 dark:hover:text-brandNight-400" @click="refreshRecent">刷新</button>
-        <button class="text-[10px] text-gray-400 hover:text-red-500" :disabled="!hasValidDisplayedScope" @click="clearRecent">清除</button>
+    <div class="flex items-center justify-between px-2 py-1">
+      <router-link to="/history" class="ui-icon-button" aria-label="查看全部浏览" title="查看全部浏览"><UiIcon name="history" /></router-link>
+      <div class="flex gap-1">
+        <button type="button" class="ui-icon-button" aria-label="刷新" title="刷新" @click="refreshRecent"><UiIcon name="refresh" /><span class="sr-only">刷新</span></button>
+        <button type="button" class="ui-icon-button hover:!text-[var(--ui-danger)]" aria-label="清除" title="清除" :disabled="!hasValidDisplayedScope" @click="clearRecent"><UiIcon name="trash" /><span class="sr-only">清除</span></button>
       </div>
     </div>
 
     <div class="px-2 pb-2">
-      <div v-if="scopeError" class="py-4 text-center text-xs text-amber-600" role="alert">账号状态已变化，请点击“刷新”重试。</div>
+      <div v-if="scopeError" class="py-4 text-center text-xs text-[var(--ui-warning)]" role="alert">账号状态已变化，请点击“刷新”重试。</div>
       <template v-else>
-        <div v-if="recentVisits.length === 0" class="py-4 text-center text-xs text-gray-400">暂无浏览记录</div>
+        <div v-if="recentVisits.length === 0" class="py-4 text-center text-xs ui-muted">暂无浏览记录</div>
         <ul v-else class="space-y-0.5">
           <li v-for="visit in recentVisits" :key="visit.path">
-            <router-link :to="visit.path" class="group flex items-center justify-between rounded-md px-2 py-1.5 text-xs text-gray-600 transition-colors hover:bg-gray-50 hover:text-brandDay-700 dark:text-gray-400 dark:hover:bg-gray-700/50 dark:hover:text-brandNight-300">
+            <router-link :to="visit.path" class="group flex items-center justify-between rounded-md px-2 py-1.5 text-xs ui-muted transition-colors hover:bg-[var(--ui-subtle)] hover:text-[var(--ui-accent)]">
               <span class="truncate pr-2">{{ visit.title || visit.name || visit.path }}</span>
-              <span class="shrink-0 text-[10px] text-gray-400 opacity-0 transition-opacity group-hover:opacity-100">{{ formatRelativeShort(visit.ts) }}</span>
+              <span class="shrink-0 text-[10px] ui-muted opacity-0 transition-opacity group-hover:opacity-100">{{ formatRelativeShort(visit.ts) }}</span>
             </router-link>
           </li>
         </ul>
       </template>
-      <div class="mt-2 border-t border-gray-50 pt-2 text-center dark:border-gray-700/50">
-        <router-link to="/history" class="text-xs font-medium text-brandDay-700 hover:text-brandDay-800 dark:text-brandNight-400 dark:hover:text-brandNight-300">查看全部浏览</router-link>
-      </div>
     </div>
   </div>
 </template>
@@ -37,6 +34,7 @@ import {
   isRecentVisitsScopeCurrent,
 } from '@/composables/useRecentVisits'
 import { useAuthStore } from '@/stores/auth'
+import UiIcon from '@/components/UiIcon.vue'
 import type { RecentVisit } from '@/types'
 import type { RecentVisitsIdentity, RecentVisitsScope } from '@/composables/useRecentVisits'
 

@@ -2,11 +2,7 @@
   <section class="ui-page admin-page admin-reports-page">
     <header class="admin-heading">
       <div>
-        <p class="admin-kicker">社区协作</p>
         <h1 class="ui-title">举报审核</h1>
-        <p class="ui-description admin-description">
-          {{ roleDescription }}举报内容会按服务器确认的分区范围显示；每次处理都需要留下理由。
-        </p>
       </div>
       <button v-if="adminState === 'allowed'" type="button" class="ui-icon-button admin-refresh" aria-label="刷新列表" title="刷新列表" :disabled="loading || pendingReportId !== null" @click="refreshReports">
         <UiIcon name="refresh" />
@@ -38,7 +34,6 @@
         <form class="admin-filter-bar" @submit.prevent="submitFilters">
           <div class="admin-filter-label">
             <label for="report-status">显示状态</label>
-            <span>按审核队列筛选</span>
           </div>
           <select id="report-status" v-model="selectedStatus" class="ui-field admin-filter-select" :disabled="loading || pendingReportId !== null">
             <option v-for="status in statusOptions" :key="status.value" :value="status.value">{{ status.label }}</option>
@@ -57,7 +52,6 @@
 
         <div v-else-if="reports.length === 0" class="ui-empty" role="status" aria-live="polite">
           <h2>{{ selectedStatus === 'PENDING' ? '当前没有待处理举报' : '没有符合条件的举报' }}</h2>
-          <p>{{ selectedStatus === 'PENDING' ? '新的举报会在这里出现。' : '可以切换状态查看其他审核记录。' }}</p>
         </div>
 
         <ul v-else class="admin-record-list">
@@ -109,9 +103,9 @@
         <nav v-if="!loading && !reportsError && totalPages > 1" class="flex flex-col gap-3 border-t border-[var(--ui-border)] px-4 py-4 text-sm sm:flex-row sm:items-center sm:justify-between" aria-label="举报列表分页">
           <span class="text-[var(--ui-muted)]">共 {{ total }} 条举报</span>
           <div class="ui-pagination-controls">
-            <button type="button" class="ui-button" :disabled="currentPage <= 1 || loading || pendingReportId !== null" @click="goToPage(currentPage - 1)">上一页</button>
+            <button type="button" class="ui-icon-button" aria-label="上一页" title="上一页" :disabled="currentPage <= 1 || loading || pendingReportId !== null" @click="goToPage(currentPage - 1)"><UiIcon name="previous" /><span class="sr-only">上一页</span></button>
             <span class="ui-page-position ui-muted">第 {{ currentPage }} / {{ totalPages }} 页</span>
-            <button type="button" class="ui-button" :disabled="currentPage >= totalPages || loading || pendingReportId !== null" @click="goToPage(currentPage + 1)">下一页</button>
+            <button type="button" class="ui-icon-button" aria-label="下一页" title="下一页" :disabled="currentPage >= totalPages || loading || pendingReportId !== null" @click="goToPage(currentPage + 1)"><UiIcon name="next" /><span class="sr-only">下一页</span></button>
           </div>
         </nav>
       </section>
@@ -170,7 +164,6 @@ const resolutionReason = ref('')
 const reasonError = ref('')
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize.value)))
-const roleDescription = computed(() => role.value === 'admin' ? '你是管理员。' : role.value === 'moderator' ? '你是版主。' : '')
 const roleSummary = computed(() => {
   if (role.value === 'admin') return '管理员可以按服务器返回的权限处理举报；处理理由会进入社区审核记录。'
   const count = governance.value?.moderatedSectionIds.length || 0
@@ -451,8 +444,6 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .admin-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
-.admin-kicker { margin-bottom: 7px; color: var(--ui-accent); font-size: .75rem; font-weight: 700; }
-.admin-description { max-width: 70ch; }
 .admin-refresh { flex: none; }
 .admin-scope-note { margin-bottom: 12px; padding: 11px 14px; border: 1px solid var(--ui-border); border-radius: 8px; color: var(--ui-muted); background: color-mix(in srgb, var(--ui-subtle) 46%, var(--ui-surface)); font-size: .8125rem; line-height: 1.55; }
 .admin-feedback { margin-bottom: 12px; padding: 11px 14px; border: 1px solid #86efac; border-radius: 8px; color: #166534; background: #f0fdf4; font-size: .8125rem; line-height: 1.55; }
@@ -462,7 +453,6 @@ onBeforeUnmount(() => {
 .admin-filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--ui-border); background: color-mix(in srgb, var(--ui-subtle) 40%, var(--ui-surface)); }
 .admin-filter-label { display: grid; gap: 2px; margin-right: auto; }
 .admin-filter-label label { color: var(--ui-ink); font-size: .8125rem; font-weight: 700; }
-.admin-filter-label span { color: var(--ui-muted); font-size: .7rem; }
 .admin-filter-select { width: auto; min-width: 150px; min-height: 38px; font-size: .8125rem; }
 .admin-filter-submit { min-height: 38px; }
 .admin-record-list { min-width: 0; }

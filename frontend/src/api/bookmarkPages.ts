@@ -7,6 +7,7 @@ export interface BookmarkItem {
   title: string
   sectionName: string
   bookmarkedAt: string
+  content?: string
 }
 
 export type BookmarkPage = PageResult<BookmarkItem> & {
@@ -48,12 +49,14 @@ function decodeBookmarkItem(value: unknown, index: number, endpoint: string): Bo
     throw new PageResponseError(`Invalid paginated response for ${endpoint}: bookmark item ${index} has invalid presentation fields`)
   }
 
+  const { content, ...fields } = record
   return {
-    ...record,
+    ...fields,
     threadId: threadId as Id,
     title: record.title,
     sectionName,
     bookmarkedAt,
+    ...(typeof content === 'string' ? { content } : {}),
   }
 }
 

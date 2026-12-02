@@ -1,7 +1,11 @@
+<script setup lang="ts">
+defineProps<{ scene: 'community' | 'personal' | 'reading' }>()
+</script>
+
 <template>
-  <div class="community-artwork" aria-hidden="true">
-    <span class="community-artwork-left"></span>
-    <span class="community-artwork-right"></span>
+  <div class="community-artwork" :data-scene="scene" aria-hidden="true">
+    <span class="community-artwork__window"></span>
+    <span v-if="scene !== 'personal'" class="community-artwork__notebook"></span>
   </div>
 </template>
 
@@ -14,32 +18,38 @@
     position: fixed;
     inset: 0;
     pointer-events: none;
-    opacity: .32;
+    --artwork-gutter: max(0px, (100vw - var(--ui-shell-width)) / 2);
+    --artwork-end-gutter: var(--artwork-gutter);
   }
 
-  .community-artwork span {
+  .community-artwork[data-scene='reading'] {
+    --artwork-end-gutter: max(var(--ui-reading-end-inset), 100vw - var(--artwork-gutter) - var(--ui-reading-shell-width));
+  }
+
+  .community-artwork__window {
     position: absolute;
     bottom: 0;
-    width: min(310px, calc((100vw - var(--ui-shell-width)) / 2));
-    aspect-ratio: 320 / 570;
-    background: bottom / contain no-repeat;
-  }
-
-  .community-artwork .community-artwork-left {
     left: 0;
-    mask-image: linear-gradient(to right, #000 30%, transparent);
-    background-image: url('@/assets/brand/shore-left-light.webp');
+    width: min(235px, var(--artwork-gutter));
+    aspect-ratio: .47;
+    max-height: 65vh;
+    background: url('@/assets/brand/window-paper-plane.webp') left bottom / auto 100% no-repeat;
+    mask-image: linear-gradient(to right, #000 52%, transparent);
+    opacity: .53;
   }
 
-  .community-artwork .community-artwork-right {
+  .community-artwork__notebook {
+    position: absolute;
     right: 0;
-    width: min(210px, calc((100vw - var(--ui-shell-width)) / 2));
-    mask-image: linear-gradient(to left, #000 24%, transparent);
-    background-image: url('@/assets/brand/shore-right-light.webp');
+    bottom: clamp(62px, 11dvh, 112px);
+    width: min(285px, var(--artwork-end-gutter));
+    aspect-ratio: 1;
+    background: url('@/assets/brand/notebook-gingko.webp') right bottom / contain no-repeat;
+    opacity: .4;
   }
 
-  .dark .community-artwork { opacity: .24; }
-  .dark .community-artwork-left { background-image: url('@/assets/brand/shore-left-dark.webp'); }
-  .dark .community-artwork-right { background-image: url('@/assets/brand/shore-right-dark.webp'); }
+  .community-artwork[data-scene='reading'] .community-artwork__notebook { opacity: .32; }
+  .dark .community-artwork .community-artwork__window,
+  .dark .community-artwork .community-artwork__notebook { opacity: .22; }
 }
 </style>

@@ -77,6 +77,10 @@ $env:SMTP_STARTTLS = 'false'
 
 在 [本地收件箱](http://127.0.0.1:8025) 查看验证码。邮件不会离开本机。演练结束后可用 `docker stop insync-recovery-mail` 停止收件箱。
 
+登录弹窗通过 `GET /api/v1/auth/login-options` 读取可用方式。Cognito App Client 配置后可展示验证码渠道，若池中只开放一种渠道，可将另一种对应的 `COGNITO_PHONE_OTP_ADVERTISED` 或 `COGNITO_EMAIL_OTP_ADVERTISED` 设为 `false`。
+
+GitHub、Google、微信、Apple 的按钮由服务端配置启用。常规 Compose 从根目录 `.env` 读取 OAuth 配置，`Start-Local.ps1` 从 `test-artifacts/local-runtime/runtime.env` 读取。服务商登记的回调应指向网关的 `/api/v1/auth/oauth/callback/<provider>`，微信需使用微信开放平台认可的可访问回调域名。`APP_AUTH_OAUTH_FRONTEND_CALLBACK_URL` 应与打开登录弹窗时的浏览器源一致，以便原浏览器完成登录校验。`Start-Local.ps1` 默认使用 `http://127.0.0.1:5173/auth/oauth/callback`。
+
 ## 管理员初始化
 
 管理员初始化默认关闭。先用可信账号登录，通过当前用户接口读回持久化 ID。在 PowerShell 模式的私有 `test-artifacts/local-runtime/runtime.env`，或 Compose 模式的私有 `.env` 中设置 `APP_ADMIN_USER_ID`，再重启后端。可用 `APP_ADMIN_EMAIL` 核对邮箱一致性。仅配置邮箱时，邮箱必须已经验证，后端才会接受配置。

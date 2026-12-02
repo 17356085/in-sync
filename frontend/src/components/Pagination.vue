@@ -1,6 +1,6 @@
 <template>
   <div class="flex flex-wrap items-center justify-between gap-4">
-    <div class="text-xs text-gray-500 dark:text-gray-400">
+    <div class="text-xs ui-muted">
       <span v-if="total != null">共 {{ total }} 条 · 每页 {{ size }} 条</span>
     </div>
     <div class="ui-pagination-controls">

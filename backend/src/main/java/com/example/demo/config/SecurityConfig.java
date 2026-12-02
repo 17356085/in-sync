@@ -86,6 +86,7 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                 .requestMatchers("/api/v1/users/register", "/api/v1/users/availability").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.GET,
+                        "/api/v1/auth/login-options",
                         "/api/v1/users",
                         "/api/v1/users/*/profile",
                         "/api/v1/users/*/threads",

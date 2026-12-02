@@ -18,7 +18,7 @@ vi.mock('@/utils/image', () => ({
   normalizeImageUrl: (url: string | undefined) => url || '',
 }))
 vi.mock('@/utils/markdownBase', () => ({
-  createBaseMarkdownRenderer: () => ({}),
+  createBaseMarkdownRenderer: () => ({ renderer: { rules: {} } }),
   renderInlineMarkdown: (_renderer: unknown, text: string | undefined) => text || '',
   renderMarkdown: (_renderer: unknown, text: string | undefined) => text || '',
 }))
@@ -88,8 +88,10 @@ describe('Discover', () => {
     expect(wrapper.text()).not.toContain('正在加载...')
     expect(wrapper.text()).toContain('DTO nickname')
     expect(wrapper.text()).toContain('fallback-user')
-    expect(wrapper.text()).toContain('搜索关键字：search')
-    expect(wrapper.text()).toContain('标签：#tag')
+    expect(wrapper.text()).toContain('search')
+    expect(wrapper.text()).toContain('#tag')
+    expect(wrapper.text()).not.toContain('搜索关键字：')
+    expect(wrapper.text()).not.toContain('标签：')
     expect(wrapper.findAll('img')[0].attributes('src')).toBe('/avatar.png')
     expect(wrapper.findAll('img')[1].attributes('src')).toBe('https://api.dicebear.com/7.x/initials/svg?seed=fallback-user')
     expect(mocks.listThreads).toHaveBeenCalledWith({

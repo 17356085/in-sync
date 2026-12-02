@@ -33,9 +33,9 @@
           <UiIcon :name="isDark ? 'moon' : 'sun'" />
         </button>
         <!-- 发帖：未登录时直接拉起登录弹窗，已登录时进入发帖页 -->
-        <router-link to="/threads/new" class="header-create hidden h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-lg lg:inline-flex lg:w-auto lg:px-4" aria-label="发帖" title="发帖" @click="onCreateThreadClick">
+        <router-link to="/threads/new" class="header-create ui-icon-button hidden lg:inline-grid" aria-label="发帖" title="发帖" @click="onCreateThreadClick">
           <UiIcon name="plus" />
-          <span class="hidden font-semibold lg:inline">发帖</span>
+          <span class="sr-only">发帖</span>
         </router-link>
         <NotificationsMenu :is-logged-in="isLoggedIn" @open-login="showLogin = true" />
         <span v-if="!isLoggedIn" class="hidden lg:inline-flex">
@@ -57,12 +57,11 @@
   <div v-if="showLogoutConfirm" class="ui-dialog-layer fixed inset-0 flex items-center justify-center p-4">
     <div class="absolute inset-0 bg-black/30" @click="showLogoutConfirm = false"></div>
     <div class="ui-panel relative z-10 w-full max-w-sm">
-      <div class="flex items-center justify-between border-b border-gray-200 px-4 py-3 dark:border-gray-700">
-        <h3 class="text-base font-semibold">确认登出</h3>
+      <div class="flex items-center justify-between border-b border-[var(--ui-border)] px-4 py-3">
+        <h3 class="text-base font-semibold">退出登录？</h3>
         <button type="button" class="ui-icon-button" @click="showLogoutConfirm = false" aria-label="关闭" title="关闭"><UiIcon name="close" /></button>
       </div>
-      <div class="px-4 py-4 text-sm text-gray-700 dark:text-gray-200">确定要退出登录吗？</div>
-      <div class="px-4 pb-4 flex items-center justify-end gap-2">
+      <div class="p-4 flex items-center justify-end gap-2">
         <button class="ui-button" @click="showLogoutConfirm = false">取消</button>
           <button class="ui-button-primary" @click="confirmLogout">确认</button>
       </div>
@@ -210,13 +209,13 @@ onMounted((): void => {
   window.addEventListener('profile-updated', onProfileUpdated)
   window.addEventListener('open-login-modal', onOpenLoginModal)
   window.addEventListener('auth-state-changed', onAuthStateChanged)
-  if (!isLoggedIn.value && route.query.login === '1') {
-    showLogin.value = true
-    try {
-      router.replace({ name: 'discover', query: { ...route.query, login: undefined } })
-    } catch (_) {}
-  }
 })
+
+watch(() => route.query.login, (login) => {
+  if (login !== '1' || isLoggedIn.value) return
+  showLogin.value = true
+  void router.replace({ name: 'discover', query: { ...route.query, login: undefined } })
+}, { immediate: true })
 
 onBeforeUnmount(() => {
   suggestionsDisposed = true

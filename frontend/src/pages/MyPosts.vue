@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import UiIcon from '@/components/UiIcon.vue'
+import ThreadListRow from '@/components/ThreadListRow.vue'
 import { onMounted } from 'vue'
 import { listMyPosts, deletePost } from '@/api/my'
 import { formatRelativeTime } from '@/composables/time'
@@ -7,6 +8,7 @@ import { useSectionOptions } from '@/composables/useSectionOptions'
 import { useOwnedContentList } from '@/composables/useOwnedContentList'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { markdownExcerpt } from '@/utils/markdownExcerpt'
+import { firstContentImage } from '@/utils/contentImage'
 import type { Id, Post } from '@/types'
 
 interface MyPostItem extends Post {
@@ -67,13 +69,11 @@ function contextLink(item: MyPostItem): string {
 
 <template>
   <section class="ui-page owned-content owned-content--posts">
-    <header class="ui-page-header owned-content__header">
-      <div>
-        <p class="owned-content__eyebrow">个人内容</p>
-        <h1 class="ui-title">我的评论</h1>
-        <p class="ui-description">回看你参与过的讨论，并快速定位上下文。</p>
-      </div>
-      <div class="owned-content__filters">
+    <h1 class="sr-only">我的评论</h1>
+    <section class="ui-panel owned-content__panel overflow-hidden">
+      <form class="ui-toolbar owned-content__tools" @submit.prevent="query.page=1; load()">
+        <input v-model="query.q" class="ui-field owned-content__search" placeholder="搜索我的评论" aria-label="搜索我的评论" />
+        <button type="submit" class="ui-icon-button owned-content__submit" aria-label="搜索" title="搜索"><UiIcon name="search" /></button>
         <select v-model="query.sort" class="ui-field w-auto" aria-label="评论排序" @change="query.page=1; load()">
           <option value="createdAt">最新发布</option>
           <option value="updatedAt">最近更新</option>
@@ -82,23 +82,12 @@ function contextLink(item: MyPostItem): string {
           <option value="">全部分区</option>
           <option v-for="s in sections" :key="s.id" :value="String(s.id)">{{ s.name || ('#' + s.id) }}</option>
         </select>
-        <span v-if="sectionsLoading" class="ui-muted text-xs" role="status" aria-live="polite">正在加载分区...</span>
+        <span v-if="sectionsLoading" class="sr-only" role="status">正在加载分区...</span>
         <div v-else-if="sectionsError" class="ui-error flex flex-wrap items-center gap-2 text-xs" role="alert" aria-live="assertive">
           <span>{{ sectionsError }}</span>
-          <button type="button" class="ui-button min-h-11 px-3 py-1 text-xs" @click="loadSections">重试加载分区</button>
+          <button type="button" class="ui-button min-h-11 px-3 py-1 text-xs" @click="loadSections">重试</button>
         </div>
-      </div>
-    </header>
-
-    <section class="ui-panel owned-content__panel overflow-hidden">
-      <div class="ui-toolbar">
-        <label class="owned-content__search">
-          <span class="sr-only">搜索我的评论</span>
-          <UiIcon name="search" class="owned-content__search-icon" />
-          <input v-model="query.q" class="ui-field" placeholder="搜索我的评论..." aria-label="搜索我的评论" @keyup.enter="query.page=1; load()" />
-        </label>
-        <button type="button" class="ui-button-primary" aria-label="搜索" title="搜索" @click="query.page=1; load()"><UiIcon name="search" class="owned-content__button-icon" /><span class="sr-only">搜索</span></button>
-      </div>
+      </form>
 
       <div v-if="loading" class="ui-empty" role="status">正在加载...</div>
       <template v-else>
@@ -109,36 +98,29 @@ function contextLink(item: MyPostItem): string {
       </template>
       <div v-if="!loading && !error && (list.items || []).length === 0" class="ui-empty" role="status">
         <h2>暂无评论</h2>
-        <p>发表评论后，你的回复会出现在这里。</p>
         <router-link to="/discover" class="ui-button-primary mt-4">去发现帖子</router-link>
       </div>
       <ul v-else-if="!loading && (list.items || []).length > 0">
-        <li v-for="item in (list.items||[])" :key="item.id" class="ui-list-row">
-          <div class="min-w-0">
-            <div class="mb-2 flex flex-wrap items-center gap-2 text-xs text-[var(--ui-muted)]">
-              <span v-if="item.sectionName || item.sectionId" class="ui-tag">{{ item.sectionName || ('#' + item.sectionId) }}</span>
-              <span>发布 {{ formatRelativeTime(item.createdAt) }}</span>
-              <span v-if="item.updatedAt && item.updatedAt !== item.createdAt">编辑 {{ formatRelativeTime(item.updatedAt) }}</span>
-            </div>
-            <router-link :to="contextLink(item)" class="block">
-              <h2 class="line-clamp-1 text-sm font-semibold text-[var(--ui-ink)] hover:text-[var(--ui-accent)]">RE: {{ item.threadTitle || ('#' + item.threadId) }}</h2>
-            </router-link>
-            <p class="mt-2 line-clamp-3 whitespace-pre-wrap break-words text-sm leading-6 text-[var(--ui-muted)]">{{ excerpt(item) }}</p>
-            <div class="mt-3 flex flex-wrap items-center gap-3 text-xs text-[var(--ui-muted)]">
-              <span v-if="item.replyToPostId">回复 #{{ item.replyToPostId }}</span>
-              <span v-if="item.parentAuthorNickname || item.parentAuthorUsername">回复 @{{ item.parentAuthorNickname || item.parentAuthorUsername }}</span>
-              <span>点赞 {{ Number(item.likeCount || 0) }}</span>
-            </div>
-          </div>
-          <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ui-border)] pt-3">
+        <ThreadListRow v-for="item in (list.items||[])" :key="item.id" :to="contextLink(item)"
+          :title="item.threadTitle || ('#' + item.threadId)" :excerpt="excerpt(item)"
+          :image-url="firstContentImage(item.content || item.contentMd) || firstContentImage(item.contentHtml)">
+          <template #meta>
+            <span v-if="item.sectionName || item.sectionId" class="ui-tag">{{ item.sectionName || ('#' + item.sectionId) }}</span>
+            <time :datetime="item.createdAt">发布 {{ formatRelativeTime(item.createdAt) }}</time>
+            <time v-if="item.updatedAt && item.updatedAt !== item.createdAt" :datetime="item.updatedAt">编辑 {{ formatRelativeTime(item.updatedAt) }}</time>
+            <span v-if="item.replyToPostId">回复 #{{ item.replyToPostId }}</span>
+            <span v-if="item.parentAuthorNickname || item.parentAuthorUsername">回复 @{{ item.parentAuthorNickname || item.parentAuthorUsername }}</span>
+            <span>点赞 {{ Number(item.likeCount || 0) }}</span>
+          </template>
+          <template #actions>
             <div class="text-xs text-[var(--ui-muted)]">ID: {{ item.id }}</div>
             <div class="flex flex-wrap items-center gap-2">
               <router-link :to="contextLink(item)" class="ui-icon-button" aria-label="查看评论上下文" title="查看评论上下文"><UiIcon name="reply" /><span class="sr-only">查看上下文</span></router-link>
               <router-link :to="'/threads/' + item.threadId" class="ui-icon-button" aria-label="查看帖子" title="查看帖子"><UiIcon name="eye" /><span class="sr-only">查看帖子</span></router-link>
-              <button type="button" class="ui-button border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900/60 dark:text-red-300 dark:hover:bg-red-950/30" @click="askRemove(item.id)">删除</button>
+              <button type="button" class="ui-icon-button text-[var(--ui-danger)] hover:bg-[var(--ui-danger-soft)]" aria-label="删除" title="删除" @click="askRemove(item.id)"><UiIcon name="trash" /><span class="sr-only">删除</span></button>
             </div>
-          </div>
-        </li>
+          </template>
+        </ThreadListRow>
       </ul>
 
       <footer class="flex flex-col gap-3 border-t border-[var(--ui-border)] px-4 py-4 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6">
@@ -175,51 +157,15 @@ function contextLink(item: MyPostItem): string {
 </template>
 
 <style scoped>
-.owned-content__header { align-items: flex-end; }
-
-.owned-content__eyebrow {
-  margin-bottom: 2px;
-  color: var(--ui-accent);
-  font-size: .75rem;
-  font-weight: 700;
-  letter-spacing: .08em;
-}
-
-.owned-content__filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.owned-content__panel .ui-toolbar { align-items: center; }
-
-.owned-content__search {
-  position: relative;
-  display: flex;
-  min-width: min(100%, 18rem);
-  flex: 1;
-  align-items: center;
-}
-
-.owned-content__search .ui-field { padding-left: 38px; }
-
-.owned-content__search-icon {
-  position: absolute;
-  left: 12px;
-  z-index: 1;
-  width: 18px;
-  height: 18px;
-  color: var(--ui-muted);
-}
-
-.owned-content__button-icon { width: 17px; height: 17px; flex: 0 0 auto; }
-.owned-content__panel .ui-list-row { padding-block: 18px; }
+.owned-content__tools { gap: 8px; }
+.owned-content__search { min-width: min(100%, 11rem); flex: 1; }
+.owned-content__submit { flex: none; }
 
 @media (max-width: 640px) {
-  .owned-content__header { align-items: flex-start; }
-  .owned-content__filters { width: 100%; justify-content: flex-start; }
-  .owned-content__filters .ui-field { flex: 1; }
+  .owned-content__tools { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .owned-content__search { grid-area: 1 / 1 / 2 / -1; padding-right: 44px; }
+  .owned-content__submit { grid-area: 1 / 2; justify-self: end; }
+  .owned-content__tools select { width: 100%; min-width: 0; }
+  .owned-content__tools [role="alert"] { grid-column: 1 / -1; }
 }
 </style>

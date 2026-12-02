@@ -2,30 +2,22 @@
   <section class="ui-page auth-focused-page qr-confirm-page">
     <div class="ui-panel auth-panel">
       <header class="auth-heading">
-        <div>
-          <p class="auth-kicker">安全登录</p>
-          <h1 class="ui-title">移动端确认登录</h1>
-          <p class="ui-description">先扫码，再确认将当前账号用于桌面端登录。</p>
-        </div>
+        <h1 class="ui-title">确认扫码登录</h1>
       </header>
 
-      <div class="qr-session-summary">
-        <div class="qr-session-id"><span>会话</span><strong>{{ qrId || '缺少 qrId' }}</strong></div>
-        <div class="qr-session-status">
-          <span class="ui-tag" :class="statusClass">{{ statusLabel }}</span>
-          <span v-if="countdownLabel" class="ui-muted">{{ countdownLabel }}</span>
-        </div>
+      <div v-if="qrId" class="qr-session-status">
+        <span class="ui-tag" :class="statusClass">{{ statusLabel }}</span>
+        <span v-if="countdownLabel" class="ui-muted">{{ countdownLabel }}</span>
       </div>
 
-      <p v-if="message" class="qr-message" :class="messageClass" role="status" aria-live="polite">{{ message }}</p>
+      <p v-if="qrId && message" class="qr-message" :class="messageClass" role="status" aria-live="polite">{{ message }}</p>
 
       <div v-if="!qrId" class="ui-error mt-5 text-sm" role="alert">
-        当前链接缺少二维码会话参数，无法继续确认。
+        此链接无效，请重新扫描二维码。
       </div>
 
       <div v-else-if="!isLoggedIn" class="qr-login-required">
         <div class="qr-state-title">请先登录移动端账号</div>
-        <p>登录后会继续停留在当前确认页。</p>
         <div class="mt-4">
           <button type="button" class="ui-button-primary" @click="openLogin">
             先登录
@@ -35,8 +27,7 @@
 
       <div v-else class="qr-actions-section">
         <div>
-          <div class="qr-state-title">扫码确认</div>
-          <p class="ui-muted mt-1 text-sm">确认后，桌面端会收到当前账号的扫码状态。</p>
+          <p class="text-sm">在另一台设备登录 <strong>{{ accountName }}</strong></p>
           <div class="qr-action-row">
             <button
               type="button"
@@ -69,25 +60,18 @@
 .auth-focused-page { max-width: 560px; margin-inline: auto; }
 .auth-panel { display: grid; gap: 22px; padding: 26px 28px; }
 .auth-heading { display: flex; align-items: flex-start; gap: 12px; }
-.auth-kicker { margin-bottom: 7px; color: var(--ui-accent); font-size: .75rem; font-weight: 700; }
-.qr-session-summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 14px; border: 1px solid var(--ui-border); border-radius: 8px; background: color-mix(in srgb, var(--ui-subtle) 46%, var(--ui-surface)); font-size: .8125rem; }
-.qr-session-id { display: flex; min-width: 0; align-items: baseline; gap: 7px; }
-.qr-session-id span { color: var(--ui-muted); flex: none; }
-.qr-session-id strong { overflow-wrap: anywhere; color: var(--ui-ink); font-weight: 650; }
-.qr-session-status { display: flex; flex: none; align-items: center; gap: 8px; }
+.qr-session-status { display: flex; align-items: center; gap: 8px; font-size: .8125rem; }
 .qr-message { font-size: .8125rem; line-height: 1.55; }
 .qr-login-required { padding: 14px; border: 1px solid #fcd34d; border-radius: 8px; color: #92400e; background: #fffbeb; }
 .dark .qr-login-required { border-color: #854d0e; color: #fde68a; background: #422006; }
 .qr-state-title { color: var(--ui-ink); font-size: .875rem; font-weight: 700; }
 .qr-login-required .qr-state-title { color: inherit; }
-.qr-login-required p { margin-top: 4px; color: inherit; font-size: .8125rem; }
 .qr-actions-section { padding-top: 20px; border-top: 1px solid var(--ui-border); }
 .qr-action-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .qr-success-state { margin-top: 16px; padding: 12px 14px; border: 1px solid #86efac; border-radius: 8px; color: #166534; background: #f0fdf4; font-size: .8125rem; line-height: 1.55; }
 .dark .qr-success-state { border-color: #166534; color: #bbf7d0; background: #052e16; }
 @media (max-width: 560px) {
   .auth-panel { padding: 22px 16px; }
-  .qr-session-summary { align-items: flex-start; flex-direction: column; gap: 8px; }
   .qr-session-status { flex-wrap: wrap; }
   .qr-action-row > .ui-button, .qr-action-row > .ui-button-primary { flex: 1 1 auto; }
 }
@@ -105,6 +89,7 @@ import type { QrLoginStatus, QrLoginStatusResponse } from '@/types'
 const route = useRoute()
 const authStore = useAuthStore()
 const { isLoggedIn } = storeToRefs(authStore)
+const accountName = computed(() => authStore.user?.nickname || authStore.user?.username || '当前账号')
 
 const qrId = computed(() => {
   const raw = route.query.qrId

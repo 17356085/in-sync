@@ -146,14 +146,12 @@ function proof(token = 'proof-1'): VerifyResult {
 }
 
 async function useEmailCodeMode(wrapper: ReturnType<typeof mountLogin>): Promise<void> {
-  await wrapper.get('button').trigger('click')
-  const emailCodeButton = wrapper.findAll('button').find((button) => button.text() === '验证码登录')
-  await emailCodeButton!.trigger('click')
+  await wrapper.get('[data-testid="auth-login-channel-toggle"]').trigger('click')
+  await wrapper.get('[data-testid="auth-login-code-method"]').trigger('click')
 }
 
 async function usePhoneCodeMode(wrapper: ReturnType<typeof mountLogin>): Promise<void> {
-  const phoneCodeButton = wrapper.findAll('button').find((button) => button.text() === '验证码登录')
-  await phoneCodeButton!.trigger('click')
+  await wrapper.get('[data-testid="auth-login-code-method"]').trigger('click')
 }
 
 describe('AuthLoginForm async lifecycle', () => {

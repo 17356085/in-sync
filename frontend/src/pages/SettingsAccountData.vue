@@ -391,9 +391,7 @@ onBeforeUnmount(() => {
     <div class="ui-panel settings-focused-panel">
       <header class="settings-route-heading">
         <div>
-          <p class="settings-route-kicker">账户与隐私</p>
         <h1 class="ui-title">导出账户数据</h1>
-        <p class="ui-description">下载属于你的 InSync 账户数据副本，并在本地保存。</p>
         </div>
       </header>
 
@@ -401,7 +399,6 @@ onBeforeUnmount(() => {
         <div class="settings-section-heading">
           <div>
             <h2 id="settings-account-data-scope-title">导出范围</h2>
-            <p>文件会合并三个服务返回的账户数据。</p>
           </div>
         </div>
         <ul class="settings-scope-list">
@@ -508,7 +505,6 @@ onBeforeUnmount(() => {
 .settings-focused-page { max-width: 1320px; margin-inline: 0 auto; }
 .settings-focused-panel { display: grid; gap: 28px; padding: 24px 28px; }
 .settings-route-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-.settings-route-kicker { margin-bottom: 7px; color: var(--ui-accent); font-size: .75rem; font-weight: 700; }
 .settings-route-section { display: grid; gap: 14px; }
 .settings-route-section-separated { padding-top: 24px; border-top: 1px solid var(--ui-border); }
 .settings-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }

@@ -490,6 +490,15 @@ describe('UserProfile request ordering', () => {
     expect(mocks.renderMarkdown).not.toHaveBeenCalled()
   })
 
+  it('does not repeat the username when it is already the profile heading', async () => {
+    mocks.getUserProfile.mockResolvedValueOnce(profile('1', 'user1'))
+    const wrapper = createWrapper()
+    await flushPromises()
+
+    expect(wrapper.get('h1').text()).toBe('user1')
+    expect(wrapper.find('.ui-description').exists()).toBe(false)
+  })
+
   it('initializes and renders the optional bio renderer after mounting a nonblank bio', async () => {
     mocks.getUserProfile.mockResolvedValueOnce({ ...profile('1'), bio: '**你好**' })
     const wrapper = createWrapper()

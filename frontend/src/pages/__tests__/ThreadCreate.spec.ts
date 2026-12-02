@@ -72,6 +72,14 @@ describe('ThreadCreate', () => {
     wrapper.unmount()
   })
 
+  it('keeps one publish action in the writing footer instead of the sticky heading', () => {
+    const wrapper = createWrapper()
+    expect(wrapper.findAll('.thread-write-submit')).toHaveLength(1)
+    expect(wrapper.find('.thread-write-header .thread-write-submit').exists()).toBe(false)
+    expect(wrapper.find('.thread-write-submit-row .thread-write-submit').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
   it('keeps the tag preview and create payload in sync', async () => {
     useAuthStore().applyAuthState({ accessToken: 'real-token', user: { id: 9, username: 'test-user' } })
     createThreadMock.mockResolvedValueOnce({ id: 42, title: '带标签的新帖子' })

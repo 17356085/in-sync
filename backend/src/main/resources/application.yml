@@ -159,13 +159,15 @@ app:
       wechat:
         app-id: ${WECHAT_OAUTH_APP_ID:}
         app-secret: ${WECHAT_OAUTH_APP_SECRET:}
-        redirect-uri: ${WECHAT_OAUTH_REDIRECT_URI:http://localhost:9000/api/v1/auth/oauth/callback/wechat}
+        redirect-uri: ${WECHAT_OAUTH_REDIRECT_URI:}
         scope: ${WECHAT_OAUTH_SCOPE:snsapi_login}
     cognito:
       region: ${COGNITO_REGION:ap-southeast-1}
       user-pool-id: ${COGNITO_USER_POOL_ID:}
       app-client-id: ${COGNITO_APP_CLIENT_ID:}
       app-client-secret: ${COGNITO_APP_CLIENT_SECRET:}
+      phone-otp-advertised: ${COGNITO_PHONE_OTP_ADVERTISED:true}
+      email-otp-advertised: ${COGNITO_EMAIL_OTP_ADVERTISED:true}
       email-otp-expire-seconds: ${COGNITO_EMAIL_OTP_EXPIRE_SECONDS:300}
       phone-otp-expire-seconds: ${COGNITO_PHONE_OTP_EXPIRE_SECONDS:300}
       send-cooldown-seconds: ${COGNITO_SEND_COOLDOWN_SECONDS:60}

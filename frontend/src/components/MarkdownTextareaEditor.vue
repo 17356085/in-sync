@@ -9,6 +9,7 @@ const props = withDefaults(defineProps<{
   modelValue: string
   live?: boolean
   id?: string
+  label?: string
   rows?: number
   maxLength?: number
   placeholder?: string
@@ -83,89 +84,100 @@ watch(showPreview, (isPreviewVisible) => {
 <template>
   <div ref="rootRef" class="markdown-editor" :class="{ 'markdown-editor--writing': live }">
     <div class="markdown-editor-toolbar" role="toolbar" aria-label="编辑工具">
-      <div
-        :class="mobilePreviewExclusive && showPreview ? 'hidden lg:flex' : 'markdown-editor-primary-tools'"
-        class="min-w-0"
-        aria-label="常用格式"
-      >
-        <button type="button" class="markdown-editor-tool ui-icon-button" title="粗体" :disabled="disabled" @click="insertMarkdown('bold')">
-          <UiIcon name="bold" />
-          <span class="sr-only">粗体</span>
-        </button>
-        <button type="button" class="markdown-editor-tool ui-icon-button" title="插入链接" :disabled="disabled" @click="insertMarkdown('link')">
-          <UiIcon name="link" />
-          <span class="sr-only">链接</span>
-        </button>
-        <button type="button" class="markdown-editor-tool ui-icon-button" title="插入图片" :disabled="disabled" @click="insertMarkdown('image')">
-          <UiIcon name="image" />
-          <span class="sr-only">图片</span>
-        </button>
-        <button
-          type="button"
-          class="markdown-editor-tool ui-icon-button lg:hidden"
-          :disabled="disabled"
-          :title="showMoreFormats ? '收起更多格式' : '更多格式'"
-          :aria-expanded="showMoreFormats"
-          :aria-controls="moreFormatsId"
-          @click="showMoreFormats = !showMoreFormats"
-        >
-          <UiIcon name="more" />
-          <span class="sr-only">{{ showMoreFormats ? '收起' : '更多' }}</span>
-        </button>
-      </div>
-      <div
-        :id="moreFormatsId"
-        class="markdown-editor-more-tools"
-        :class="mobilePreviewExclusive && showPreview ? 'hidden lg:flex' : (showMoreFormats ? 'flex' : 'hidden lg:flex')"
-        aria-label="更多格式"
-      >
-        <button type="button" class="markdown-editor-tool ui-icon-button" title="斜体" :disabled="disabled" @click="insertMarkdown('italic')">
-          <UiIcon name="italic" />
-          <span class="sr-only">斜体</span>
-        </button>
-        <button type="button" class="markdown-editor-tool ui-icon-button" title="标题" :disabled="disabled" @click="insertMarkdown('heading')">
-          <UiIcon name="heading" />
-          <span class="sr-only">标题</span>
-        </button>
-        <button type="button" class="markdown-editor-tool ui-icon-button" title="引用" :disabled="disabled" @click="insertMarkdown('quote')">
-          <UiIcon name="quote" />
-          <span class="sr-only">引用</span>
-        </button>
-        <button type="button" class="markdown-editor-tool ui-icon-button" title="代码块" :disabled="disabled" @click="insertMarkdown('code')">
-          <UiIcon name="code" />
-          <span class="sr-only">代码块</span>
-        </button>
-        <button type="button" class="markdown-editor-tool ui-icon-button" title="列表" :disabled="disabled" @click="insertMarkdown('list')">
-          <UiIcon name="list" />
-          <span class="sr-only">列表</span>
-        </button>
-        <button type="button" class="markdown-editor-tool ui-icon-button" title="有序列表" :disabled="disabled" @click="insertMarkdown('ordered-list')">
-          <UiIcon name="orderedList" />
-          <span class="sr-only">有序列表</span>
-        </button>
+      <div class="markdown-editor-format-tools" aria-label="Markdown 格式">
+          <div
+            :class="mobilePreviewExclusive && showPreview ? 'hidden lg:flex' : 'markdown-editor-primary-tools'"
+            class="min-w-0"
+            aria-label="常用格式"
+          >
+            <button type="button" class="markdown-editor-tool ui-icon-button" title="粗体" :disabled="disabled" @click="insertMarkdown('bold')">
+              <UiIcon name="bold" />
+              <span class="sr-only">粗体</span>
+            </button>
+            <button type="button" class="markdown-editor-tool ui-icon-button" title="插入链接" :disabled="disabled" @click="insertMarkdown('link')">
+              <UiIcon name="link" />
+              <span class="sr-only">链接</span>
+            </button>
+            <button type="button" class="markdown-editor-tool ui-icon-button" title="插入图片" :disabled="disabled" @click="insertMarkdown('image')">
+              <UiIcon name="image" />
+              <span class="sr-only">图片</span>
+            </button>
+            <button
+              type="button"
+              class="markdown-editor-tool ui-icon-button lg:hidden"
+              :disabled="disabled"
+              :title="showMoreFormats ? '收起更多格式' : '更多格式'"
+              :aria-expanded="showMoreFormats"
+              :aria-controls="moreFormatsId"
+              @click="showMoreFormats = !showMoreFormats"
+            >
+              <UiIcon name="more" />
+              <span class="sr-only">{{ showMoreFormats ? '收起' : '更多' }}</span>
+            </button>
+          </div>
+          <div
+            :id="moreFormatsId"
+            class="markdown-editor-more-tools"
+            :class="mobilePreviewExclusive && showPreview ? 'hidden lg:flex' : (showMoreFormats ? 'flex' : 'hidden lg:flex')"
+            aria-label="更多格式"
+          >
+            <button type="button" class="markdown-editor-tool ui-icon-button" title="斜体" :disabled="disabled" @click="insertMarkdown('italic')">
+              <UiIcon name="italic" />
+              <span class="sr-only">斜体</span>
+            </button>
+            <button type="button" class="markdown-editor-tool ui-icon-button" title="标题" :disabled="disabled" @click="insertMarkdown('heading')">
+              <UiIcon name="heading" />
+              <span class="sr-only">标题</span>
+            </button>
+            <button type="button" class="markdown-editor-tool ui-icon-button" title="引用" :disabled="disabled" @click="insertMarkdown('quote')">
+              <UiIcon name="quote" />
+              <span class="sr-only">引用</span>
+            </button>
+            <button type="button" class="markdown-editor-tool ui-icon-button" title="代码块" :disabled="disabled" @click="insertMarkdown('code')">
+              <UiIcon name="code" />
+              <span class="sr-only">代码块</span>
+            </button>
+            <button type="button" class="markdown-editor-tool ui-icon-button" title="列表" :disabled="disabled" @click="insertMarkdown('list')">
+              <UiIcon name="list" />
+              <span class="sr-only">列表</span>
+            </button>
+            <button type="button" class="markdown-editor-tool ui-icon-button" title="有序列表" :disabled="disabled" @click="insertMarkdown('ordered-list')">
+              <UiIcon name="orderedList" />
+              <span class="sr-only">有序列表</span>
+            </button>
+          </div>
       </div>
       <div class="markdown-editor-mode">
-        <button
-          v-if="live"
-          type="button"
-          data-testid="markdown-source-toggle"
-          class="markdown-editor-mode-button ui-button"
-          :disabled="disabled"
-          :aria-pressed="sourceMode"
-          @click="toggleSourceMode"
-        >
-          <UiIcon name="code" />
-          <span>{{ sourceMode ? '返回编辑' : '源代码' }}</span>
-        </button>
-        <button v-if="!live" type="button" class="markdown-editor-mode-button ui-button" :disabled="disabled" :aria-pressed="showPreview" @click="showPreview = !showPreview">
-          <UiIcon name="eye" />
-          <span v-if="showPreview">
-            <span v-if="mobilePreviewExclusive" class="lg:hidden">返回编辑</span>
-            <span :class="mobilePreviewExclusive ? 'hidden lg:inline' : ''">隐藏预览</span>
-          </span>
-          <span v-else>{{ previewLabel }}</span>
-        </button>
-        <span class="markdown-editor-count ui-muted" aria-live="polite">字数：{{ contentLength }}<template v-if="typeof maxLength === 'number'">/{{ maxLength }}</template></span>
+          <button
+            v-if="live"
+            type="button"
+            data-testid="markdown-source-toggle"
+            class="markdown-editor-mode-button ui-icon-button"
+            :disabled="disabled"
+            :aria-label="sourceMode ? '返回排版编辑' : '编辑 Markdown 源码'"
+            :title="sourceMode ? '返回排版编辑' : '编辑 Markdown 源码'"
+            :aria-pressed="sourceMode"
+            @click="toggleSourceMode"
+          >
+            <UiIcon name="code" />
+            <span class="sr-only">{{ sourceMode ? '返回排版编辑' : '编辑 Markdown 源码' }}</span>
+          </button>
+          <button
+            v-if="!live"
+            type="button"
+            class="markdown-editor-mode-button ui-icon-button"
+            :disabled="disabled"
+            :aria-label="showPreview ? (mobilePreviewExclusive ? '返回编辑' : '隐藏预览') : previewLabel"
+            :title="showPreview ? (mobilePreviewExclusive ? '返回编辑' : '隐藏预览') : previewLabel"
+            :aria-pressed="showPreview"
+            @click="showPreview = !showPreview"
+          >
+            <UiIcon name="eye" />
+            <span class="sr-only">
+              {{ showPreview ? (mobilePreviewExclusive ? '返回编辑' : '隐藏预览') : previewLabel }}
+            </span>
+          </button>
+          <span class="markdown-editor-count ui-muted" aria-live="polite">字数：{{ contentLength }}<template v-if="typeof maxLength === 'number'">/{{ maxLength }}</template></span>
       </div>
     </div>
 
@@ -261,6 +273,7 @@ watch(showPreview, (isPreviewVisible) => {
       <LiveMarkdownSurface
         ref="liveSurfaceRef"
         :id="id"
+        :label="label"
         :model-value="modelValue"
         :disabled="disabled"
         :max-length="maxLength"
@@ -278,6 +291,8 @@ watch(showPreview, (isPreviewVisible) => {
       <div :class="['relative', mobilePreviewExclusive && showPreview ? 'hidden lg:block' : '']">
         <textarea
           ref="textareaRef"
+          :id="id"
+          :aria-label="label"
           :value="modelValue"
           :rows="mobilePreviewExclusive ? Math.min(rows, 7) : rows"
           :maxlength="maxLength"
@@ -313,38 +328,50 @@ watch(showPreview, (isPreviewVisible) => {
 .markdown-editor-toolbar {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0.375rem;
   min-height: 3rem;
-  padding: 0.5rem 0;
+  padding: 0.25rem 0;
   border-bottom: 1px solid var(--ui-border);
+}
+
+.markdown-editor-format-tools {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 1 1 auto;
+  gap: 0.375rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.markdown-editor-format-tools::-webkit-scrollbar {
+  display: none;
 }
 
 .markdown-editor-primary-tools,
 .markdown-editor-mode {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 0.375rem;
 }
 
 .markdown-editor-more-tools {
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 0.375rem;
   min-width: 0;
 }
 
 .markdown-editor-mode {
+  flex: none;
   margin-left: auto;
 }
 
 .markdown-editor-mode-button {
-  min-height: 2.5rem;
-  min-width: 2.5rem;
-  padding: 0.5rem 0.625rem;
-  font-size: 0.8125rem;
-  gap: 0.375rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
 }
 
 .markdown-editor-tool svg,
@@ -449,25 +476,15 @@ watch(showPreview, (isPreviewVisible) => {
 
 @media (max-width: 639px) {
   .markdown-editor-toolbar {
-    align-items: stretch;
-  }
-
-  .markdown-editor-primary-tools,
-  .markdown-editor-more-tools {
-    width: 100%;
-  }
-
-  .markdown-editor-mode {
-    width: 100%;
-    margin-left: 0;
+    min-width: 0;
   }
 
   .markdown-editor-mode-button {
-    flex: 1 1 0;
+    flex: none;
   }
 
   .markdown-editor-count {
-    margin-left: auto;
+    margin-left: 0;
     align-self: center;
   }
 

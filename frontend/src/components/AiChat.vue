@@ -1,141 +1,226 @@
 <template>
   <div :class="{ 'settings-mobile-hidden': isSettingsRoute, 'chat-open': isOpen }" class="chat-widget fixed bottom-4 right-4 flex flex-col items-end">
-    <!-- 聊天主窗口 -->
-    <div v-if="isOpen" class="chat-window ui-panel mb-4 flex flex-col overflow-hidden transition-all duration-300" role="dialog" aria-label="小祥聊天" @keydown.esc.stop.prevent="close">
-      <!-- 头部：适配模式 -->
-      <div class="p-3 bg-indigo-600 dark:bg-indigo-900 text-white flex justify-between items-center shadow-sm">
-        <div class="flex items-center gap-2">
-          <div class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></div>
-          <span class="font-medium text-sm">客服小祥</span>
+    <section
+      v-if="isOpen"
+      class="chat-window ui-panel mb-4 flex flex-col overflow-hidden"
+      role="dialog"
+      aria-labelledby="ai-chat-title"
+      aria-describedby="ai-chat-description"
+      tabindex="-1"
+      @keydown.esc.stop.prevent="close"
+    >
+      <header class="chat-window__header">
+        <div class="chat-window__heading">
+          <span class="chat-window__mark" aria-hidden="true"><UiIcon name="activity" /></span>
+          <h2 id="ai-chat-title" class="chat-window__title">同频助手</h2>
         </div>
-        <button @click="close" class="inline-flex min-h-11 min-w-11 items-center justify-center text-indigo-100 hover:text-white dark:text-indigo-300 dark:hover:text-indigo-100" aria-label="关闭聊天">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-5 h-5">
-            <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd" />
-          </svg>
+        <button
+          type="button"
+          class="ui-icon-button chat-window__close"
+          ref="closeButtonRef"
+          aria-label="关闭同频助手"
+          title="关闭同频助手"
+          data-testid="chat-close"
+          @click="close"
+        >
+          <UiIcon name="close" />
+          <span class="sr-only">关闭同频助手</span>
         </button>
-      </div>
-      
-      <!-- 消息列表：背景与气泡适配 -->
-      <div class="flex-1 ui-scroll overflow-y-auto p-3 space-y-4 bg-gray-50 dark:bg-gray-900" ref="msgListRef">
-        <div v-for="(msg, idx) in history" :key="idx" class="flex gap-2" :class="msg.role === 'user' ? 'flex-row-reverse' : 'flex-row'">
-          <!-- 头像：仅 Assistant 显示 -->
-          <div v-if="msg.role === 'assistant'" class="flex-shrink-0 w-8 h-8 rounded-full overflow-hidden border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
-            <img 
-              src="https://storage.moegirl.org.cn/moegirl/commons/f/f2/BanG_Dream%21_It%27s_MyGO%21%21%21%21%21_03091601.jpg!/fw/300/watermark/url/L21vZWdpcmwvd2F0ZXJtYXJrLnBuZw==/align/southeast/margin/10x10/opacity/50?v=20231118074914" 
-              alt="小祥" 
-              class="w-full h-full object-cover"
-            />
-          </div>
-          
-          <!-- 气泡 -->
-          <div class="flex flex-col gap-1 max-w-[85%]" :class="msg.role === 'user' ? 'items-end' : 'items-start'">
-            <span v-if="msg.role === 'assistant'" class="text-[10px] text-gray-400 dark:text-gray-500 ml-1">小祥</span>
-            <div 
-              class="px-3 py-2 rounded-lg text-sm shadow-sm transition-colors"
-              :class="msg.role === 'user' 
-                ? 'bg-indigo-600 dark:bg-indigo-700 text-white rounded-tr-none' 
-                : 'bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200 rounded-tl-none border border-gray-100 dark:border-gray-700'"
-            >
-              {{ msg.content }}
-            </div>
+      </header>
+
+      <div ref="msgListRef" class="chat-messages ui-scroll" role="log" aria-live="polite">
+        <div
+          v-for="(msg, idx) in history"
+          :key="idx"
+          class="chat-message"
+          :class="msg.role === 'user' ? 'chat-message--user' : 'chat-message--assistant'"
+        >
+          <span v-if="msg.role === 'assistant'" class="chat-message__mark" aria-hidden="true"><UiIcon name="activity" /></span>
+          <div class="chat-message__body">
+            <span class="sr-only">{{ msg.role === 'assistant' ? '同频助手' : '你' }}</span>
+            <div class="chat-message__bubble">{{ msg.content }}</div>
           </div>
         </div>
-        <!-- 正在输入状态 -->
-        <div v-if="isTyping" class="flex gap-2">
-          <div class="flex-shrink-0 w-8 h-8 rounded-full overflow-hidden border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
-            <img 
-              src="https://storage.moegirl.org.cn/moegirl/commons/f/f2/BanG_Dream%21_It%27s_MyGO%21%21%21%21%21_03091601.jpg!/fw/300/watermark/url/L21vZWdpcmwvd2F0ZXJtYXJrLnBuZw==/align/southeast/margin/10x10/opacity/50?v=20231118074914" 
-              alt="小祥" 
-              class="w-full h-full object-cover"
-            />
-          </div>
-          <div class="bg-white dark:bg-gray-800 px-3 py-2 rounded-lg rounded-tl-none text-sm text-gray-500 dark:text-gray-400 border border-gray-100 dark:border-gray-700">
-            <span class="animate-pulse">...</span>
+
+        <div v-if="isTyping" class="chat-message chat-message--assistant" role="status" aria-label="同频助手正在生成回复">
+          <span class="chat-message__mark" aria-hidden="true"><UiIcon name="activity" /></span>
+          <div class="chat-message__body">
+            <div class="chat-message__bubble chat-message__bubble--typing"><span aria-hidden="true">···</span><span class="sr-only">正在生成回复</span></div>
           </div>
         </div>
       </div>
-      
-      <!-- 输入框：背景与边框适配 -->
-      <div class="p-3 bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700">
-        <div class="flex gap-2">
-          <input 
+
+      <form class="chat-composer" @submit.prevent="send">
+        <label class="sr-only" for="ai-chat-message">聊天消息</label>
+        <div class="chat-composer__row">
+          <input
+            id="ai-chat-message"
             ref="chatInputRef"
-            v-model="inputMsg" 
-            @keydown.enter.prevent="send"
-            type="text" 
-            placeholder="和我说说话吧..." 
-            class="ui-field flex-1 text-sm" aria-label="聊天消息"
+            v-model="inputMsg"
+            type="text"
+            :placeholder="isGuest ? '登录后可发消息' : '输入消息…'"
+            class="ui-field chat-composer__input"
+            aria-label="聊天消息"
             :disabled="isGuest || isTyping"
           />
-          <button 
+          <button
             v-if="!isGuest"
-            @click="send" 
+            type="submit"
+            class="ui-button-primary chat-composer__send"
+            aria-label="发送消息"
+            title="发送消息"
+            data-testid="chat-send"
             :disabled="!inputMsg.trim() || isTyping"
-            class="ui-button-primary disabled:opacity-50 whitespace-nowrap"
           >
-            发送
+            <UiIcon name="send" />
+            <span class="sr-only">发送消息</span>
           </button>
           <button
             v-else
             type="button"
+            class="ui-button-primary chat-composer__login"
+            aria-label="登录后使用同频助手"
+            data-testid="chat-login"
             @click="requestLogin"
-            class="ui-button-primary whitespace-nowrap"
-            aria-label="登录后聊天"
           >
-            登录后聊天
+            登录
           </button>
           <button
             v-if="isTyping"
+            type="button"
+            class="ui-button chat-composer__stop"
+            aria-label="停止生成"
+            data-testid="chat-stop"
             @click="stop"
-            class="px-3 py-1 bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-100 rounded-md hover:bg-gray-300 dark:hover:bg-gray-500 text-sm font-medium whitespace-nowrap"
           >
-            停止
+            停止生成
           </button>
         </div>
-        <p v-if="isGuest" class="mt-2 text-xs text-gray-500 dark:text-gray-400" role="status">
-          登录后才能和小祥聊天
+        <p id="ai-chat-description" class="chat-composer__disclaimer">
+          AI 生成的回答可能有误。
         </p>
-        <div class="mt-1 text-[10px] text-gray-400 dark:text-gray-500 text-center">
-          内容由 AI 生成，仅供娱乐
-        </div>
-      </div>
-    </div>
-  
-    <button v-if="!isOpen" type="button" @click="openFromLauncher" class="chat-launcher flex h-12 w-12 items-center justify-center rounded-xl" title="找小祥聊天" aria-label="找小祥聊天">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="h-6 w-6" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 3v-3a2 2 0 0 1-2-2V6a2 2 0 0 1 3-2Z" stroke-linejoin="round"/><path d="M7 9h10M7 13h6" stroke-linecap="round"/></svg>
+      </form>
+    </section>
+
+    <button
+      v-if="!isOpen"
+      type="button"
+      class="chat-launcher ui-icon-button"
+      title="打开同频助手"
+      aria-label="打开同频助手"
+      data-testid="chat-launcher"
+      @click="openFromLauncher"
+    >
+      <UiIcon name="activity" />
+      <span class="sr-only">打开同频助手</span>
     </button>
   </div>
 </template>
 
 <style scoped>
 .chat-widget { z-index: var(--ui-z-floating); }
-.chat-window { width: min(360px, calc(100vw - 32px)); height: min(480px, calc(100dvh - 144px)); }
-.chat-launcher { color: var(--ui-accent); background: var(--ui-surface); border: 1px solid var(--ui-border); }
-.chat-launcher:hover { background: var(--ui-accent-soft); }
+.chat-window {
+  width: min(380px, calc(100vw - 32px));
+  height: min(520px, calc(100dvh - 144px));
+  color: var(--ui-ink);
+  box-shadow: 0 16px 36px color-mix(in srgb, var(--ui-ink) 12%, transparent);
+}
+.chat-window__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--ui-border);
+  background: color-mix(in srgb, var(--ui-accent-soft) 44%, var(--ui-surface));
+}
+.chat-window__heading { display: flex; min-width: 0; align-items: center; gap: 10px; }
+.chat-window__mark,
+.chat-message__mark {
+  display: inline-grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 28%, var(--ui-border));
+  border-radius: 9px;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+}
+.chat-window__mark :deep(svg), .chat-message__mark :deep(svg) { width: 18px; height: 18px; }
+.chat-window__title { margin: 0; color: var(--ui-ink); font-size: .95rem; font-weight: 700; line-height: 1.35; }
+.chat-window__close { color: var(--ui-muted); }
+.chat-messages {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  padding: 16px;
+  background: color-mix(in srgb, var(--ui-subtle) 36%, var(--ui-surface));
+}
+.chat-message { display: flex; max-width: 92%; align-items: flex-start; gap: 8px; }
+.chat-message--user { align-self: flex-end; justify-content: flex-end; }
+.chat-message--user .chat-message__body { align-items: flex-end; }
+.chat-message__body { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; gap: 3px; }
+.chat-message__bubble {
+  padding: 9px 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font-size: .875rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.chat-message--assistant .chat-message__bubble { border-top-left-radius: 4px; }
+.chat-message--user .chat-message__bubble {
+  border-color: transparent;
+  border-top-right-radius: 4px;
+  background: var(--ui-primary);
+  color: #fff;
+}
+.chat-message__bubble--typing { color: var(--ui-muted); letter-spacing: .18em; }
+.chat-composer { padding: 12px; border-top: 1px solid var(--ui-border); background: var(--ui-surface); }
+.chat-composer__row { display: flex; align-items: center; gap: 8px; }
+.chat-composer__input { flex: 1 1 auto; }
+.chat-composer__send, .chat-composer__login, .chat-composer__stop { flex: 0 0 auto; white-space: nowrap; }
+.chat-composer__send :deep(svg) { width: 17px; height: 17px; }
+.chat-composer__disclaimer { margin: 6px 0 0; color: var(--ui-muted); text-align: center; font-size: .68rem; line-height: 1.45; }
+.chat-launcher {
+  width: 48px;
+  height: 48px;
+  color: var(--ui-accent);
+  background: color-mix(in srgb, var(--ui-surface) 88%, var(--ui-accent-soft));
+  border-color: var(--ui-border);
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--ui-ink) 10%, transparent);
+  opacity: .88;
+}
+.chat-launcher:hover { opacity: 1; background: var(--ui-accent-soft); color: var(--ui-accent); }
+.chat-launcher :deep(svg) { width: 22px; height: 22px; }
 @media (max-width: 1023px) {
   .chat-launcher { display: none; }
-  .chat-widget.chat-open { inset-inline: 12px; bottom: calc(12px + var(--mobile-viewport-bottom, 0px)); }
+  /* Leave room for the fixed 64px navigation and its safe-area padding. */
+  .chat-widget.chat-open {
+    inset-inline: 12px;
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px) + var(--mobile-viewport-bottom, 0px));
+  }
+  /* App hides the navigation while a text field owns the keyboard. */
+  :global(.community-app.mobile-input-active) .chat-widget.chat-open {
+    bottom: calc(12px + var(--mobile-viewport-bottom, 0px));
+  }
   .chat-window { width: 100%; margin-bottom: 0; height: min(560px, calc(var(--mobile-viewport-height, 100dvh) - 88px)); }
 }
 
 /* Settings controls stay reachable on phones and tablets; chat remains available elsewhere. */
 @media (max-width: 1023px) {
-  .settings-mobile-hidden {
-    display: none !important;
-  }
-}
-
-/* 定义缓慢旋转动画 */
-@keyframes spin-slow {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-.animate-spin-slow {
-  animation: spin-slow 8s linear infinite;
+  .settings-mobile-hidden { display: none !important; }
 }
 </style>
 
 <script setup lang="ts">
+import UiIcon from '@/components/UiIcon.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { createChatStream } from '@/api/ai'
@@ -152,10 +237,11 @@ const isTyping = ref(false)
 const msgListRef = ref<HTMLElement | null>(null)
 const streamHandle = ref<ChatStreamHandle | null>(null)
 const chatInputRef = ref<HTMLInputElement | null>(null)
+const closeButtonRef = ref<HTMLButtonElement | null>(null)
 let opener: HTMLElement | null = null
 let disposed = false
 
-const WELCOME_MESSAGE = '……你是谁？如果是无关紧要的事，请不要打扰我。'
+const WELCOME_MESSAGE = '想梳理什么问题？'
 type OwnerKey = string | null
 
 interface ActorContext {
@@ -282,17 +368,30 @@ function snapshotMessages(messages: readonly AiChatMessage[]): AiChatMessage[] {
   }) as AiChatMessage)
 }
 
-function openFromAccount(): void {
-  syncActorContext()
-  opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
-  isOpen.value = true
-  void nextTick(() => chatInputRef.value?.focus())
+function isVisibleFocusable(element: HTMLElement | null): element is HTMLElement {
+  if (!element || !element.isConnected || element === document.body || element === document.documentElement) return false
+  if (element.hasAttribute('disabled') || element.getAttribute('aria-hidden') === 'true') return false
+  const styles = window.getComputedStyle(element)
+  return styles.display !== 'none' && styles.visibility !== 'hidden'
 }
 
-function openFromLauncher(): void {
+function openChat(): void {
   syncActorContext()
+  const activeElement = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  opener = isVisibleFocusable(activeElement) ? activeElement : null
   isOpen.value = true
+  void nextTick(() => {
+    if (chatInputRef.value && !chatInputRef.value.disabled) {
+      chatInputRef.value.focus()
+      return
+    }
+    closeButtonRef.value?.focus()
+  })
 }
+
+function openFromAccount(): void { openChat() }
+
+function openFromLauncher(): void { openChat() }
 
 function scrollToBottom(): void {
   nextTick(() => {
@@ -320,9 +419,19 @@ function stop(): void {
 
 function close(): void {
   stop()
+  const previousOpener = opener
   isOpen.value = false
-  if (opener?.isConnected) opener.focus()
   opener = null
+  void nextTick(() => {
+    if (isVisibleFocusable(previousOpener)) {
+      previousOpener.focus()
+      return
+    }
+    // The floating launcher is replaced while the dialog is open. Restore
+    // focus to its new visible DOM node when it is the originating control.
+    const launcher = document.querySelector<HTMLElement>('[data-testid="chat-launcher"]')
+    if (isVisibleFocusable(launcher)) launcher.focus()
+  })
 }
 
 function requestLogin(): void {
@@ -374,7 +483,7 @@ function send(): void {
   const onError = (): void => {
     if (!isCurrentRequest(request)) return
     if (request.replyIndex === -1 || !history.value[request.replyIndex]?.content) {
-      history.value.push({ role: 'assistant', content: '呜呜，连接出错了，请稍后再试...' })
+      history.value.push({ role: 'assistant', content: '暂时无法连接 AI 服务，请稍后再试。' })
       scrollToBottom()
     }
     isTyping.value = false
@@ -393,7 +502,7 @@ function send(): void {
   } catch (_) {
     if (isCurrentRequest(request)) {
       if (request.replyIndex === -1 || !history.value[request.replyIndex]?.content) {
-        history.value.push({ role: 'assistant', content: '呜呜，连接出错了，请稍后再试...' })
+        history.value.push({ role: 'assistant', content: '暂时无法连接 AI 服务，请稍后再试。' })
         scrollToBottom()
       }
       isTyping.value = false

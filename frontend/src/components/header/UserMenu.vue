@@ -4,21 +4,19 @@
       <img
         :src="resolvedAvatarUrl"
         alt="avatar"
-        class="w-8 h-8 rounded-full object-cover border border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-700"
+        class="h-8 w-8 rounded-full border border-[var(--ui-border)] bg-[var(--ui-subtle)] object-cover"
       />
-      <span class="max-w-28 truncate text-gray-700 dark:text-gray-200">{{ displayLabel }}</span>
+      <span class="max-w-28 truncate text-[var(--ui-ink)]">{{ displayLabel }}</span>
     </router-link>
-    <button class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded hover:bg-gray-100 dark:hover:bg-gray-700 sm:w-auto sm:px-3" aria-label="登出" title="登出" @click="$emit('logout')">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" class="w-5 h-5">
-        <path d="M12 4v7.5" stroke-width="1.8" stroke-linecap="round" />
-        <path d="M7.5 6.5a7 7 0 1 0 9 0" fill="none" stroke-width="1.8" stroke-linecap="round" />
-      </svg>
+    <button class="ui-icon-button shrink-0" aria-label="登出" title="登出" @click="$emit('logout')">
+      <UiIcon name="logout" />
       <span class="sr-only">登出</span>
     </button>
   </div>
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/UiIcon.vue'
 import { computed } from 'vue'
 import { normalizeImageUrl } from '@/utils/image'
 import type { User } from '@/types'

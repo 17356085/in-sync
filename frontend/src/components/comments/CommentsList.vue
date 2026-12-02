@@ -5,6 +5,7 @@ import { normalizeImageUrl } from '@/utils/image'
 import CommentBody from '@/components/comments/CommentBody.vue'
 import CommentsComposer from '@/components/comments/CommentsComposer.vue'
 import ReportDialog from '@/components/ReportDialog.vue'
+import UiIcon from '@/components/UiIcon.vue'
 import type { Id } from '@/types'
 import type { CommentGroup, SortKey, SortOrder } from './types'
 
@@ -149,7 +150,7 @@ function updateReportDialogVisibility(open: boolean): void {
           v-for="group in pagedGroups"
           :key="group.root.id"
           class="ui-list-row"
-          :class="isHighlighted(group.root.id) ? 'ring-2 ring-brandDay-400 bg-brandDay-50/70 dark:ring-brandNight-400 dark:bg-brandNight-900/20' : ''"
+          :class="isHighlighted(group.root.id) ? 'ring-2 ring-[var(--ui-primary)] bg-[var(--ui-accent-soft)]/70' : ''"
           :ref="(el) => setGroupRef(group.root.id, el as Element | null)"
         >
           <div :id="`post-${group.root.id}`">
@@ -173,13 +174,17 @@ function updateReportDialogVisibility(open: boolean): void {
               <button
                 type="button"
                 class="ui-button min-h-11 px-3 py-2 text-xs"
-                :class="{ 'text-rose-600 dark:text-rose-300': group.root.liked }"
+                :class="{ '!text-[var(--ui-accent)]': group.root.liked }"
+                :aria-pressed="Boolean(group.root.liked)"
+                :aria-label="`${group.root.liked ? '已赞' : '点赞'} ${Number(group.root.likeCount || 0)}`"
+                :title="group.root.liked ? '取消点赞' : '点赞'"
                 :disabled="Boolean(group.root._optimistic)"
                 @click="emit('toggle-like', group.root)"
               >
-                {{ group.root.liked ? '♥ 已赞' : '♡ 点赞' }} {{ Number(group.root.likeCount || 0) }}
+                <UiIcon name="heart" class="h-4 w-4" :class="{ 'fill-current': group.root.liked }" />
+                <span><span class="sr-only">{{ group.root.liked ? '已赞' : '点赞' }} </span>{{ Number(group.root.likeCount || 0) }}</span>
               </button>
-              <button type="button" class="ui-button min-h-11 px-3 py-2 text-xs" :disabled="isSubmitting || isUploading || Boolean(group.root._optimistic)" @click="emit('reply', group.root.id)">回复</button>
+              <button type="button" class="ui-icon-button min-h-11" aria-label="回复" title="回复" :disabled="isSubmitting || isUploading || Boolean(group.root._optimistic)" @click="emit('reply', group.root.id)"><UiIcon name="reply" /><span class="sr-only">回复</span></button>
               <button
                 v-if="!group.root._optimistic"
                 type="button"
@@ -216,7 +221,7 @@ function updateReportDialogVisibility(open: boolean): void {
               :key="comment.id"
               :id="`post-${comment.id}`"
               class="py-2"
-              :class="isHighlighted(comment.id) ? 'ring-2 ring-brandDay-400 bg-brandDay-50/80 dark:ring-brandNight-400 dark:bg-brandNight-900/20' : ''"
+              :class="isHighlighted(comment.id) ? 'ring-2 ring-[var(--ui-primary)] bg-[var(--ui-accent-soft)]/80' : ''"
               :style="{ paddingLeft: '24px' }"
             >
               <div class="flex flex-wrap items-center justify-between gap-2">
@@ -242,13 +247,17 @@ function updateReportDialogVisibility(open: boolean): void {
                 <button
                   type="button"
                   class="ui-button min-h-11 px-3 py-2 text-xs"
-                  :class="{ 'text-rose-600 dark:text-rose-300': comment.liked }"
+                  :class="{ '!text-[var(--ui-accent)]': comment.liked }"
+                  :aria-pressed="Boolean(comment.liked)"
+                  :aria-label="`${comment.liked ? '已赞' : '点赞'} ${Number(comment.likeCount || 0)}`"
+                  :title="comment.liked ? '取消点赞' : '点赞'"
                   :disabled="Boolean(comment._optimistic)"
                   @click="emit('toggle-like', comment)"
                 >
-                  {{ comment.liked ? '♥ 已赞' : '♡ 点赞' }} {{ Number(comment.likeCount || 0) }}
+                  <UiIcon name="heart" class="h-4 w-4" :class="{ 'fill-current': comment.liked }" />
+                  <span><span class="sr-only">{{ comment.liked ? '已赞' : '点赞' }} </span>{{ Number(comment.likeCount || 0) }}</span>
                 </button>
-                <button type="button" class="ui-button min-h-11 px-3 py-2 text-xs" :disabled="isSubmitting || isUploading || Boolean(comment._optimistic)" @click="emit('reply', comment.id, group.root.id)">回复</button>
+                <button type="button" class="ui-icon-button min-h-11" aria-label="回复" title="回复" :disabled="isSubmitting || isUploading || Boolean(comment._optimistic)" @click="emit('reply', comment.id, group.root.id)"><UiIcon name="reply" /><span class="sr-only">回复</span></button>
                 <button
                   v-if="!comment._optimistic"
                   type="button"
@@ -312,7 +321,7 @@ function updateReportDialogVisibility(open: boolean): void {
       </ul>
 
       <div v-if="hasPagination" class="ui-pagination-controls justify-end border-t border-[var(--ui-border)] px-4 py-4 sm:px-6">
-        <button type="button" class="ui-button min-h-11 px-3 py-2 text-xs disabled:opacity-50" :disabled="page <= 1" @click="emit('go-prev-page')">上一页</button>
+        <button type="button" class="ui-icon-button" aria-label="上一页" title="上一页" :disabled="page <= 1" @click="emit('go-prev-page')"><UiIcon name="previous" /><span class="sr-only">上一页</span></button>
         <label class="ui-page-position ui-muted text-sm">
           <span>第</span>
           <input
@@ -327,7 +336,7 @@ function updateReportDialogVisibility(open: boolean): void {
           />
           <span>/ {{ pageCount }} 页</span>
         </label>
-        <button type="button" class="ui-button min-h-11 px-3 py-2 text-xs disabled:opacity-50" :disabled="page >= pageCount" @click="emit('go-next-page')">下一页</button>
+        <button type="button" class="ui-icon-button" aria-label="下一页" title="下一页" :disabled="page >= pageCount" @click="emit('go-next-page')"><UiIcon name="next" /><span class="sr-only">下一页</span></button>
       </div>
     </div>
     <ReportDialog

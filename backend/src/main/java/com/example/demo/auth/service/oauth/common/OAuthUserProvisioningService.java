@@ -125,6 +125,30 @@ public class OAuthUserProvisioningService {
         return user;
     }
 
+    public User resolveOrCreateWechatUser(String externalId) {
+        return provision("wechat", externalId, () -> {
+            Long existingId = userConnectedAccountsService.findUserIdByExternalAccount("wechat", externalId);
+            if (existingId != null) {
+                return userRepository.findById(existingId)
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "OAuth 绑定用户不存在"));
+            }
+
+            User user = new User();
+            user.setUsername(ensureAvailableUsername("wechat_" + UUID.randomUUID().toString().substring(0, 8)));
+            user.setEmailVerified(false);
+            user.setPhoneVerified(false);
+            user.setPasswordHash(passwordEncoder.encode("oauth_" + UUID.randomUUID()));
+            User saved = userRepository.save(user);
+            userConnectedAccountsService.bindExternalAccount(saved.getId(), "wechat", externalId, "微信用户");
+
+            UserProfile profile = new UserProfile();
+            profile.setUserId(saved.getId());
+            profile.setNickname("微信用户");
+            userProfileRepository.save(profile);
+            return saved;
+        });
+    }
+
     private User provision(String provider, String externalId, java.util.function.Supplier<User> action) {
         // Tests may use the four-argument constructor; application beans always receive a real transaction manager.
         if (transactions == null) return action.get();

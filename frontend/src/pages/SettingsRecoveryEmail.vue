@@ -183,9 +183,7 @@ onBeforeUnmount(() => {
     <div class="ui-panel settings-focused-panel">
       <header class="settings-route-heading">
         <div>
-          <p class="settings-route-kicker">账号安全</p>
         <h1 class="ui-title">验证找回邮箱</h1>
-        <p class="ui-description">验证当前保存的邮箱后，它才能用于找回密码。</p>
         </div>
       </header>
 
@@ -277,7 +275,6 @@ onBeforeUnmount(() => {
 .settings-focused-page { max-width: 760px; margin-inline: 0 auto; }
 .settings-focused-panel { display: grid; gap: 24px; padding: 24px 28px; }
 .settings-route-heading { display: flex; align-items: flex-start; gap: 16px; }
-.settings-route-kicker { margin-bottom: 7px; color: var(--ui-accent); font-size: .75rem; font-weight: 700; }
 .settings-field { display: grid; gap: 6px; }
 .settings-field > label { color: var(--ui-ink); font-size: .8125rem; font-weight: 650; }
 .settings-contact-summary { color: var(--ui-muted); font-size: .8125rem; line-height: 1.55; }

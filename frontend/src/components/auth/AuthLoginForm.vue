@@ -1,141 +1,161 @@
 <template>
-  <form class="space-y-4 p-4 sm:p-5" :aria-busy="submitting || sendingCode" @submit.prevent="onSubmitLogin">
-    <AuthLoginIdentityField
-      v-if="mode === 'phone-password'"
-      v-model="form.phone"
-      id="auth-login-phone"
-      error-id="auth-login-phone-error"
-      label="手机号"
-      type="tel"
-      placeholder="请输入手机号"
-      :error="errors.phone"
-    />
-
-    <AuthLoginIdentityField
-      v-else-if="mode === 'email-password' || mode === 'email-code'"
-      v-model="form.email"
-      id="auth-login-email"
-      error-id="auth-login-email-error"
-      label="邮箱"
-      type="email"
-      placeholder="name@example.com"
-      :error="errors.email"
-    />
-
-    <AuthLoginIdentityField
-      v-else
-      v-model="form.phone"
-      id="auth-login-phone-code"
-      error-id="auth-login-phone-error"
-      label="手机号"
-      type="tel"
-      placeholder="请输入手机号"
-      :error="errors.phone"
-    />
-
-    <div v-if="mode === 'phone-password' || mode === 'email-password'">
-      <label for="auth-login-password" class="mb-1 block text-sm font-medium">密码</label>
-      <input
-        v-model="form.password"
-        id="auth-login-password"
-        type="password"
-        autocomplete="current-password"
-        placeholder="请输入密码"
-        :aria-invalid="Boolean(errors.password)"
-        :aria-describedby="errors.password ? 'auth-login-password-error' : undefined"
-        class="ui-field text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]"
-      />
-      <p v-if="errors.password" id="auth-login-password-error" role="alert" class="mt-1 text-xs text-red-600">{{ errors.password }}</p>
-    </div>
-
-    <div v-else class="space-y-2">
-      <div class="flex items-end gap-2">
-        <div class="min-w-0 flex-1">
-          <label for="auth-login-code" class="mb-1 block text-sm font-medium">验证码</label>
-          <input
-            v-model.trim="form.code"
-            id="auth-login-code"
-            type="text"
-            inputmode="numeric"
-            :placeholder="mode === 'email-code' ? '请输入邮箱验证码' : '请输入手机验证码'"
-            :aria-invalid="Boolean(errors.code)"
-            :aria-describedby="errors.code ? 'auth-login-code-error' : undefined"
-            class="ui-field text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]"
-          />
-        </div>
+  <form class="min-w-0 space-y-3" :aria-busy="submitting || sendingCode" @submit.prevent="onSubmitLogin">
+    <div class="flex flex-wrap items-center justify-between gap-x-2">
+      <div v-if="codeChannels.length" role="group" aria-label="登录方式" class="flex items-center gap-1">
         <button
           type="button"
-          class="ui-button h-auto shrink-0 px-3 py-2 text-xs disabled:cursor-not-allowed"
-          :disabled="sendingCode || submitting || codeCountdown > 0"
-          @click="mode === 'email-code' ? onSendEmailCode() : onSendPhoneCode()"
+          data-testid="auth-login-password-method"
+          :aria-pressed="isPasswordMode"
+          class="min-h-9 rounded-md px-2 py-1 text-sm font-semibold transition-colors"
+          :class="isPasswordMode
+            ? 'bg-[var(--ui-accent-soft)] text-[var(--ui-accent)]'
+            : 'text-[var(--ui-muted)] hover:bg-[var(--ui-surface)] hover:text-[var(--ui-ink)]'"
+          @click="switchLoginMethod('password')"
         >
-          {{ codeButtonLabel }}
+          密码登录
+        </button>
+        <button
+          type="button"
+          data-testid="auth-login-code-method"
+          :aria-pressed="!isPasswordMode"
+          class="min-h-9 rounded-md px-2 py-1 text-sm font-semibold transition-colors"
+          :class="!isPasswordMode
+            ? 'bg-[var(--ui-accent-soft)] text-[var(--ui-accent)]'
+            : 'text-[var(--ui-muted)] hover:bg-[var(--ui-surface)] hover:text-[var(--ui-ink)]'"
+          @click="switchLoginMethod('code')"
+        >
+          {{ codeMethodLabel }}
         </button>
       </div>
-      <p v-if="errors.code" id="auth-login-code-error" role="alert" class="text-xs text-red-600">{{ errors.code }}</p>
-      <p v-if="codeSession.maskedAddress" class="text-[11px] text-gray-500 dark:text-gray-400">
-        验证码已发送至 {{ codeSession.maskedAddress }}
-      </p>
-    </div>
+      <span v-else class="flex min-h-9 items-center px-2 text-sm font-semibold">密码登录</span>
 
-    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ui-accent)]">
       <button
-        v-if="mode === 'phone-password'"
+        v-if="isPasswordMode || codeChannels.length > 1"
         type="button"
-        class="hover:underline"
-        @click="switchMode('email-password')"
+        data-testid="auth-login-channel-toggle"
+        class="min-h-9 rounded-md px-2 text-xs font-medium text-[var(--ui-accent)] hover:underline"
+        @click="switchLoginChannel"
       >
-        切换到邮箱登录
-      </button>
-      <button
-        v-else-if="mode === 'email-password'"
-        type="button"
-        class="hover:underline"
-        @click="switchMode('phone-password')"
-      >
-        切换到手机号登录
-      </button>
-      <button v-else type="button" class="hover:underline" @click="switchMode(mode === 'email-code' ? 'email-password' : 'phone-password')">
-        返回密码登录
-      </button>
-      <button
-        v-if="mode === 'phone-password' || mode === 'email-password'"
-        id="auth-login-forgot-password"
-        type="button"
-        class="hover:underline"
-        @click="mode === 'email-password' ? switchMode('email-code') : switchMode('phone-code')"
-      >
-        验证码登录
-      </button>
-      <button
-        v-if="mode === 'phone-password' || mode === 'email-password'"
-        type="button"
-        class="hover:underline"
-        @click="emit('forgot-password')"
-      >
-        忘记密码？
-      </button>
-      <button
-        v-else
-        type="button"
-        class="hover:underline"
-        @click="mode === 'email-code' ? switchMode('phone-code') : switchMode('email-code')"
-      >
-        {{ mode === 'email-code' ? '手机验证码登录' : '邮箱验证码登录' }}
+        {{ channelSwitchLabel }}
       </button>
     </div>
 
-    <div class="border border-gray-200 bg-[var(--ui-subtle)] px-3.5 py-2 text-xs ui-muted dark:border-gray-700">
-      还没有账号？
-      <button type="button" class="text-[var(--ui-accent)] hover:underline" @click="emit('switch-register')">立即注册</button>
+    <fieldset class="auth-credentials min-w-0 rounded-xl border border-[var(--ui-border)] px-3 py-1 sm:px-4">
+      <legend class="sr-only">登录凭据</legend>
+      <div class="auth-credential-rows min-w-0">
+        <AuthLoginIdentityField
+          v-if="mode === 'phone-password'"
+          v-model="form.phone"
+          id="auth-login-phone"
+          error-id="auth-login-phone-error"
+          label="手机号"
+          type="tel"
+          placeholder="请输入手机号"
+          :error="errors.phone"
+        />
+
+        <AuthLoginIdentityField
+          v-else-if="mode === 'email-password' || mode === 'email-code'"
+          v-model="form.email"
+          id="auth-login-email"
+          error-id="auth-login-email-error"
+          label="邮箱"
+          type="email"
+          placeholder="name@example.com"
+          :error="errors.email"
+        />
+
+        <AuthLoginIdentityField
+          v-else
+          v-model="form.phone"
+          id="auth-login-phone-code"
+          error-id="auth-login-phone-error"
+          label="手机号"
+          type="tel"
+          placeholder="请输入手机号"
+          :error="errors.phone"
+        />
+
+        <div v-if="isPasswordMode" class="grid grid-cols-[3.25rem_minmax(0,1fr)] items-start gap-1.5">
+          <label for="auth-login-password" class="pt-2.5 text-sm font-medium">密码</label>
+          <div class="min-w-0">
+            <div class="relative">
+              <input
+                v-model="form.password"
+                id="auth-login-password"
+                :type="showPassword ? 'text' : 'password'"
+                autocomplete="current-password"
+                placeholder="请输入密码"
+                :aria-invalid="Boolean(errors.password)"
+                :aria-describedby="errors.password ? 'auth-login-password-error' : undefined"
+                class="ui-field pr-12 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]"
+              />
+              <button type="button" class="ui-icon-button absolute inset-y-0 right-0" :aria-label="passwordVisibilityLabel" :title="passwordVisibilityLabel" @click="showPassword = !showPassword">
+                <UiIcon :name="showPassword ? 'eyeOff' : 'eye'" />
+              </button>
+            </div>
+            <p v-if="errors.password" id="auth-login-password-error" role="alert" class="mt-1 text-xs text-red-600">{{ errors.password }}</p>
+            <div class="mt-1 flex justify-end">
+              <button
+                type="button"
+                id="auth-login-forgot-password"
+                class="min-h-9 rounded-md px-2 text-xs font-medium text-[var(--ui-accent)] hover:bg-[var(--ui-accent-soft)] hover:underline"
+                @click="emit('forgot-password')"
+              >
+                忘记密码？
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div v-else class="grid grid-cols-[3.25rem_minmax(0,1fr)] items-start gap-1.5">
+          <label for="auth-login-code" class="pt-2.5 text-sm font-medium">验证码</label>
+          <div class="min-w-0">
+            <div class="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start">
+              <input
+                v-model.trim="form.code"
+                id="auth-login-code"
+                type="text"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                :placeholder="mode === 'email-code' ? '请输入邮箱验证码' : '请输入手机验证码'"
+                :aria-invalid="Boolean(errors.code)"
+                :aria-describedby="errors.code ? 'auth-login-code-error' : undefined"
+                class="ui-field min-w-0 flex-1 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]"
+              />
+              <button
+                type="button"
+                class="ui-button min-h-[42px] w-full shrink-0 px-3 py-2 text-xs disabled:cursor-not-allowed sm:w-auto"
+                :disabled="sendingCode || submitting || codeCountdown > 0"
+                @click="mode === 'email-code' ? onSendEmailCode() : onSendPhoneCode()"
+              >
+                {{ codeButtonLabel }}
+              </button>
+            </div>
+            <p v-if="errors.code" id="auth-login-code-error" role="alert" class="mt-1 text-xs text-red-600">{{ errors.code }}</p>
+            <p v-if="codeSession.maskedAddress" class="mt-1 text-[11px] text-gray-500 dark:text-gray-400">
+              验证码已发送至 {{ codeSession.maskedAddress }}
+            </p>
+          </div>
+        </div>
+      </div>
+    </fieldset>
+
+    <div v-if="verifyEnabled && showVerify" class="min-w-0">
+      <AuthVerifyBlock ref="verifyBlockRef" scene="login" />
     </div>
 
-    <AuthVerifyBlock v-if="verifyEnabled && showVerify" ref="verifyBlockRef" scene="login" />
-
-    <div class="flex items-center justify-end pt-0.5">
+    <div class="grid grid-cols-2 gap-2">
+      <button
+        type="button"
+        class="ui-button w-full disabled:opacity-60"
+        @click="emit('switch-register')"
+      >
+        注册
+      </button>
       <button
         type="submit"
-        class="ui-button-primary disabled:opacity-60"
+        class="ui-button-primary w-full disabled:opacity-60"
         :disabled="submitting || sendingCode"
       >
         {{ submitting ? '登录中…' : '登录' }}
@@ -149,10 +169,12 @@ import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { isAuthOperationSuperseded, useAuthStore, type AuthOperationContext } from '@/stores/auth'
 import AuthLoginIdentityField from '@/components/auth/AuthLoginIdentityField.vue'
 import AuthVerifyBlock from '@/components/auth/AuthVerifyBlock.vue'
+import UiIcon from '@/components/UiIcon.vue'
 import { isAuthVerifyEnabled, toVerifyPayload } from '@/services/authVerify'
 import { startEmailCodeLogin, startPhoneCodeLogin } from '@/api/auth'
 import type { ApiError } from '@/types'
 import type { AuthVerifyResult } from '@/services/authVerify'
+import type { LoginCodeChannel } from '@/api/loginOptions'
 
 type LoginMode = 'phone-password' | 'email-password' | 'email-code' | 'phone-code'
 
@@ -217,9 +239,11 @@ const OTP_PROVIDER_NOT_CALLED_CODE = 'OTP_PROVIDER_NOT_CALLED'
 const props = withDefaults(defineProps<{
   initialPhone?: string
   initialEmail?: string
+  codeChannels?: LoginCodeChannel[]
 }>(), {
   initialPhone: '',
   initialEmail: '',
+  codeChannels: () => ['phone', 'email'],
 })
 
 const emit = defineEmits<{
@@ -231,6 +255,8 @@ const emit = defineEmits<{
 }>()
 
 const mode = ref<LoginMode>('phone-password')
+const showPassword = ref(false)
+const passwordVisibilityLabel = computed(() => showPassword.value ? '隐藏密码' : '显示密码')
 const submitting = ref(false)
 const sendingCode = ref(false)
 const showVerify = ref(false)
@@ -271,6 +297,19 @@ let ownIssuedAuth: {
 function getAuthStore(): ReturnType<typeof useAuthStore> {
   return authStoreInstance || (authStoreInstance = useAuthStore())
 }
+
+const isPasswordMode = computed(() => mode.value.endsWith('-password'))
+const codeMethodLabel = computed(() => {
+  if (props.codeChannels.length !== 1) return '验证码登录'
+  return props.codeChannels[0] === 'phone' ? '短信登录' : '邮箱验证码'
+})
+
+const channelSwitchLabel = computed(() => {
+  if (mode.value === 'phone-password') return '切换到邮箱登录'
+  if (mode.value === 'email-password') return '切换到手机号登录'
+  if (mode.value === 'email-code') return '手机验证码登录'
+  return '邮箱验证码登录'
+})
 
 const codeButtonLabel = computed(() => {
   if (sendingCode.value) return '发送中…'
@@ -824,13 +863,26 @@ async function onSendPhoneCode(): Promise<void> {
 }
 
 function switchMode(nextMode: LoginMode): void {
-  if (!isMounted) return
+  if (!isMounted || mode.value === nextMode) return
   cancelActiveOperation()
   mode.value = nextMode
+  showPassword.value = false
   resetErrors()
   clearCodeSession()
   verifyBlockRef.value?.reset()
   showVerify.value = false
+}
+
+function switchLoginMethod(method: 'password' | 'code'): void {
+  const channel = mode.value.startsWith('email-') ? 'email' : 'phone'
+  const target = method === 'code' && !props.codeChannels.includes(channel) ? props.codeChannels[0] : channel
+  if (target) switchMode(`${target}-${method}`)
+}
+
+function switchLoginChannel(): void {
+  const channel = mode.value.startsWith('email-') ? 'phone' : 'email'
+  const method = mode.value.endsWith('-code') ? 'code' : 'password'
+  switchMode(`${channel}-${method}` as LoginMode)
 }
 
 function startCountdown(seconds: number): void {
@@ -860,3 +912,13 @@ onBeforeUnmount(() => {
   clearCountdown()
 })
 </script>
+
+<style scoped>
+.auth-credential-rows > div { padding-block: .375rem; }
+.auth-credential-rows > div + div { border-top: 1px solid var(--ui-border); }
+.auth-credentials :deep(.ui-field) { border-color: transparent; background: transparent; }
+.auth-credentials :deep(.ui-field:focus-visible) { border-color: var(--ui-accent); }
+@media (forced-colors: active) {
+  .auth-credentials :deep(.ui-field) { border-color: ButtonText; }
+}
+</style>

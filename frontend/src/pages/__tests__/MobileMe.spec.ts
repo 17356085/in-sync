@@ -68,7 +68,7 @@ describe('MobileMe', () => {
     const { wrapper } = await createWrapper(false)
     const loginEvent = vi.spyOn(window, 'dispatchEvent')
 
-    expect(wrapper.text()).toContain('登录后管理你的账户')
+    expect(wrapper.get('h2').text()).toBe('尚未登录')
     const historyButton = wrapper.findAll('button').find((button) => button.text().includes('浏览历史'))
     expect(historyButton).toBeDefined()
     await historyButton!.trigger('click')
@@ -78,7 +78,7 @@ describe('MobileMe', () => {
 
     await wrapper.get('button.mobile-me__primary').trigger('click')
     expect(loginEvent).toHaveBeenCalledWith(expect.objectContaining({ type: 'open-login-modal' }))
-    const aiButton = wrapper.findAll('button').find((button) => button.text().includes('AI 助手'))
+    const aiButton = wrapper.findAll('button').find((button) => button.text().includes('同频助手'))
     expect(aiButton).toBeDefined()
     await aiButton!.trigger('click')
     expect(loginEvent).toHaveBeenCalledWith(expect.objectContaining({ type: 'open-ai-chat' }))

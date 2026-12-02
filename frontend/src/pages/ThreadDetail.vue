@@ -90,9 +90,8 @@ watch(
 <style scoped>
 .thread-detail-page {
   width: 100%;
-  max-width: 1120px;
-  --thread-reading-inset: clamp(1rem, 3vw, 2.5rem);
-  margin-inline: 0 auto;
+  min-width: 0;
+  --thread-reading-inset: clamp(1rem, 2.3vw, 2.25rem);
   padding-top: 0.25rem;
 }
 

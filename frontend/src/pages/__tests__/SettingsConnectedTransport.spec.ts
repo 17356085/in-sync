@@ -141,7 +141,7 @@ describe('connected-account reader transport contract', () => {
     expect(vueErrors).toEqual([])
     expect(requests).toHaveLength(1)
     expect(wrapper.get('[aria-label="已关联账号状态"]').text()).toContain('GitHub')
-    expect(wrapper.text()).toContain('该第三方账号已与当前账号关联。')
+    expect(wrapper.get('.connected-status-active').text()).toBe('已关联')
     expect(wrapper.find('[aria-label="解绑 GitHub"]').exists()).toBe(true)
   })
 
@@ -167,7 +167,7 @@ describe('connected-account reader transport contract', () => {
     expect(requests).toHaveLength(2)
     expect(requests.every((request) => request.authorization === 'Bearer token-a')).toBe(true)
     expect(wrapper.get('[aria-label="已关联账号状态"]').text()).toContain('GitHub')
-    expect(wrapper.text()).toContain('该第三方账号已与当前账号关联。')
+    expect(wrapper.get('.connected-status-active').text()).toBe('已关联')
     expect(wrapper.find('[aria-label="解绑 GitHub"]').exists()).toBe(true)
     expectNoAuthSideEffects(auth, beforeLocalStorage, beforeSessionStorage, beforeGeneration)
   })

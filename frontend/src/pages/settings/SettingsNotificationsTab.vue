@@ -342,7 +342,6 @@ onUnmounted(() => {
       <div class="settings-section-heading">
         <div>
           <h2 id="notification-preferences-title">通知偏好</h2>
-          <p>选择哪些社区活动需要在站内提醒你。系统通知始终开启。</p>
         </div>
       </div>
       <div v-if="settingsLoading" class="ui-muted text-sm" role="status" aria-live="polite">
@@ -396,7 +395,6 @@ onUnmounted(() => {
         <div class="settings-section-heading">
           <div>
             <h2 id="notification-list-title">通知列表</h2>
-            <p>最近的回复、提及和社区活动会显示在这里。</p>
           </div>
         </div>
         <div class="settings-list-filters">
@@ -446,11 +444,11 @@ onUnmounted(() => {
                    <span class="ui-muted mt-1 block">{{ item.content || '暂无详细内容' }}</span>
                 </div>
                 <div class="settings-notification-actions">
-                   <button v-if="notificationCanNavigate(item)" type="button" class="ui-button px-2 py-1 text-xs" :aria-label="`查看${notificationTitle(item)}`" @click="openNotification(item)">
-                    查看
+                  <button v-if="notificationCanNavigate(item)" type="button" class="ui-icon-button" :aria-label="`查看${notificationTitle(item)}`" title="查看通知" @click="openNotification(item)">
+                    <UiIcon name="next" /><span class="sr-only">查看</span>
                   </button>
-                   <button v-if="!item.read" type="button" class="ui-button px-2 py-1 text-xs" @click="setNotificationRead(item.id)">
-                    标记为已读
+                  <button v-if="!item.read" type="button" class="ui-icon-button" aria-label="标记为已读" title="标记为已读" @click="setNotificationRead(item.id)">
+                    <UiIcon name="check" /><span class="sr-only">标记为已读</span>
                   </button>
                 </div>
               </div>

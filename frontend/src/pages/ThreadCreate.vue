@@ -454,10 +454,6 @@ onUnmounted(() => {
       <div class="thread-write-heading">
         <h1 class="ui-title">发帖</h1>
       </div>
-      <button type="button" :disabled="editorBusy" class="ui-button-primary thread-write-submit" @click="submit">
-        <UiIcon name="send" />
-        {{ submitting ? '发布中...' : creationUnconfirmed ? '再次发布' : '发布' }}
-      </button>
       <div class="thread-write-status thread-write-status--header" aria-live="polite">
         <span v-if="error" class="ui-error" role="alert">
           {{ error }}
@@ -493,10 +489,7 @@ onUnmounted(() => {
           </div>
 
           <div class="thread-write-field">
-            <div class="thread-write-field-heading">
-              <label for="thread-create-content" class="thread-write-label">正文</label>
-              <span class="ui-muted thread-write-hint">支持 Markdown，可直接粘贴图片或链接</span>
-            </div>
+            <label for="thread-create-content" class="thread-write-label">正文</label>
             <MarkdownTextareaEditor
               id="thread-create-content"
               v-model="form.content"
@@ -533,14 +526,22 @@ onUnmounted(() => {
           </fieldset>
 
           <div class="thread-write-footer">
-            <div class="thread-write-actions">
-              <button type="button" class="ui-button" :disabled="editorBusy" @click="onSaveDraft"><UiIcon name="copy" />保存到本机</button>
-              <button type="button" class="ui-button" :disabled="editorBusy" @click="beautifyContent">{{ beautifying ? '美化中...' : '美化内容' }}</button>
-              <button v-if="draftHasData" type="button" class="ui-button" @click="onClearDraft"><UiIcon name="trash" />清除草稿</button>
+            <div class="thread-write-footer-tools">
+              <div class="thread-write-actions">
+                <button type="button" class="ui-icon-button" aria-label="保存到本机" title="保存到本机" :disabled="editorBusy" @click="onSaveDraft"><UiIcon name="copy" /><span class="sr-only">保存到本机</span></button>
+                <button type="button" class="ui-button" :disabled="editorBusy" @click="beautifyContent">{{ beautifying ? '美化中...' : '美化内容' }}</button>
+                <button v-if="draftHasData" type="button" class="ui-icon-button text-[var(--ui-danger)] hover:bg-[var(--ui-danger-soft)]" aria-label="清除草稿" title="清除草稿" @click="onClearDraft"><UiIcon name="trash" /><span class="sr-only">清除草稿</span></button>
+              </div>
+              <div v-if="!isLoggedIn" class="thread-write-login ui-muted">
+                <span>请先登录后再发帖</span>
+                <button type="button" class="ui-button" @click="onLoginClick">立即登录</button>
+              </div>
             </div>
-            <div v-if="!isLoggedIn" class="thread-write-login ui-muted">
-              <span>请先登录后再发帖</span>
-              <button type="button" class="ui-button" @click="onLoginClick">立即登录</button>
+            <div class="thread-write-submit-row">
+              <button type="button" :disabled="editorBusy" class="ui-button-primary thread-write-submit" @click="submit">
+                <UiIcon name="send" />
+                {{ submitting ? '发布中...' : creationUnconfirmed ? '再次发布' : '发布' }}
+              </button>
             </div>
           </div>
         </div>
@@ -558,6 +559,8 @@ onUnmounted(() => {
   position: sticky;
   top: calc(56px + env(safe-area-inset-top));
   z-index: var(--ui-z-floating);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: 0.5rem;
   margin-bottom: 0.625rem;
@@ -571,7 +574,6 @@ onUnmounted(() => {
 
 .thread-write-heading {
   min-width: 0;
-  flex: 1;
 }
 
 .thread-write-submit {
@@ -599,17 +601,6 @@ onUnmounted(() => {
   color: var(--ui-ink);
   font-size: 0.875rem;
   font-weight: 650;
-}
-
-.thread-write-field-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.thread-write-hint {
-  font-size: 0.75rem;
 }
 
 .thread-title-input {
@@ -641,10 +632,27 @@ onUnmounted(() => {
 }
 
 .thread-write-footer {
-  display: grid;
-  gap: 0.875rem;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.875rem 1rem;
   padding-top: 1.25rem;
   border-top: 1px solid var(--ui-border);
+}
+
+.thread-write-footer-tools {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.875rem 1rem;
+}
+
+.thread-write-submit-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-inline-start: auto;
 }
 
 .thread-write-actions,
@@ -665,7 +673,7 @@ onUnmounted(() => {
   font-size: 0.875rem;
 }
 
-.thread-write-status--header { flex-basis: 100%; min-width: 0; font-size: .875rem; }
+.thread-write-status--header { grid-column: 1 / -1; min-width: 0; font-size: .875rem; }
 .thread-write-status--header:empty { display: none; }
 
 .thread-write-status .ui-error {
@@ -752,10 +760,9 @@ onUnmounted(() => {
     background: transparent;
   }
 
-  .thread-write-field-heading {
+  .thread-write-footer-tools {
     align-items: flex-start;
     flex-direction: column;
-    gap: 0.125rem;
   }
 
   .thread-write-notice {

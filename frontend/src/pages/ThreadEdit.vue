@@ -403,10 +403,7 @@ onUnmounted(() => {
           </div>
 
           <div class="thread-write-field">
-            <div class="thread-write-field-heading">
-              <label for="thread-edit-content" class="thread-write-label">正文</label>
-              <span class="ui-muted thread-write-hint">支持 Markdown，可直接粘贴图片或链接</span>
-            </div>
+            <label for="thread-edit-content" class="thread-write-label">正文</label>
             <MarkdownTextareaEditor
               id="thread-edit-content"
               v-model="form.content"
@@ -463,6 +460,8 @@ onUnmounted(() => {
   position: sticky;
   top: calc(56px + env(safe-area-inset-top));
   z-index: var(--ui-z-floating);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.5rem;
   margin-bottom: 0.625rem;
@@ -476,15 +475,20 @@ onUnmounted(() => {
 
 .thread-write-heading {
   min-width: 0;
-  flex: 1;
 }
 
 .thread-write-header-actions {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: flex-end;
   gap: 0.5rem;
+}
+
+.thread-write-header > .thread-write-submit,
+.thread-write-header > .thread-write-header-actions {
+  grid-column: 2;
+  grid-row: 1;
 }
 
 .thread-write-submit {
@@ -516,17 +520,6 @@ onUnmounted(() => {
   color: var(--ui-ink);
   font-size: 0.875rem;
   font-weight: 650;
-}
-
-.thread-write-field-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.thread-write-hint {
-  font-size: 0.75rem;
 }
 
 .thread-title-input {
@@ -572,7 +565,7 @@ onUnmounted(() => {
   gap: 0.625rem;
 }
 
-.thread-write-status--header { flex-basis: 100%; min-width: 0; font-size: .875rem; }
+.thread-write-status--header { grid-column: 1 / -1; min-width: 0; font-size: .875rem; }
 .thread-write-status--header:empty { display: none; }
 
 .thread-write-status .ui-error {
@@ -680,12 +673,6 @@ onUnmounted(() => {
     border-radius: 0;
     padding-inline: 0;
     background: transparent;
-  }
-
-  .thread-write-field-heading {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 0.125rem;
   }
 
   .thread-write-inline-cancel {

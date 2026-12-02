@@ -22,6 +22,7 @@ public interface ThreadBookmarkRepository extends JpaRepository<ThreadBookmark, 
             SELECT
                 b.threadId AS threadId,
                 t.title AS title,
+                t.contentMd AS content,
                 s.name AS sectionName,
                 b.createdAt AS bookmarkedAt
             FROM ThreadBookmark b
@@ -45,6 +46,8 @@ public interface ThreadBookmarkRepository extends JpaRepository<ThreadBookmark, 
         Long getThreadId();
 
         String getTitle();
+
+        String getContent();
 
         String getSectionName();
 
