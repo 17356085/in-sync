@@ -207,7 +207,7 @@
     bottom: calc(76px + env(safe-area-inset-bottom, 0px) + var(--mobile-viewport-bottom, 0px));
   }
   /* App hides the navigation while a text field owns the keyboard. */
-  :global(.community-app.mobile-input-active) .chat-widget.chat-open {
+  :global(.community-app.mobile-input-active .chat-widget.chat-open) {
     bottom: calc(12px + var(--mobile-viewport-bottom, 0px));
   }
   .chat-window { width: 100%; margin-bottom: 0; height: min(560px, calc(var(--mobile-viewport-height, 100dvh) - 88px)); }
