@@ -21,7 +21,7 @@ from selenium.webdriver.remote.webelement import WebElement
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait, Select
 from selenium.webdriver.support import expected_conditions as EC
-from selenium.common.exceptions import TimeoutException, NoSuchElementException
+from selenium.common.exceptions import NoSuchElementException, TimeoutException
 
 from tests.e2e.selenium.pages.base_page import BasePage
 from tests.e2e.selenium.config.settings import settings
@@ -51,7 +51,7 @@ class ThreadCreatePage(BasePage):
 
     # 按钮
     # 源码: <button @click="submit">{{ submitting ? '发布中...' : '发布' }}</button>
-    SUBMIT_BTN_XPATH = "//button[contains(normalize-space(.),'发布') and not(contains(normalize-space(.),'发布中'))]"
+    SUBMIT_BTN_CSS = "button.thread-write-submit"
     SAVE_DRAFT_BTN_XPATH = "//button[contains(normalize-space(.),'保存草稿') or contains(normalize-space(.),'保存到本机')]"
     BEAUTIFY_BTN_XPATH = "//button[contains(.,'美化内容')]"
     CLEAR_DRAFT_BTN_XPATH = "//button[contains(.,'清除草稿')]"
@@ -92,17 +92,21 @@ class ThreadCreatePage(BasePage):
         source_toggle = self._visible_element_by_css(self.SOURCE_TOGGLE_CSS)
         was_source_mode = source_toggle.get_attribute("aria-pressed") == "true"
         if not was_source_mode:
+            self._scroll_to_center(source_toggle)
             source_toggle.click()
+            self._wait_for_source_mode(True)
         try:
             lines = self.content_editor.find_elements(By.CSS_SELECTOR, ".cm-line")
             return "\n".join(line.get_attribute("textContent") or "" for line in lines)
         finally:
             if not was_source_mode:
+                self._scroll_to_center(source_toggle)
                 source_toggle.click()
+                self._wait_for_source_mode(False)
 
     @property
     def submit_btn(self) -> WebElement:
-        return self._visible_button(self.SUBMIT_BTN_XPATH)
+        return self._visible_element_by_css(self.SUBMIT_BTN_CSS)
 
     @property
     def save_draft_btn(self) -> WebElement:
@@ -137,6 +141,26 @@ class ThreadCreatePage(BasePage):
             if element.is_displayed():
                 return element
         raise NoSuchElementException(f"未找到可见元素: {xpath}")
+
+    def _scroll_to_center(self, element: WebElement) -> None:
+        """把交互元素移到视口中央，避开粘性页首。"""
+        self.driver.execute_script(
+            "arguments[0].scrollIntoView({block: 'center', inline: 'nearest'});",
+            element,
+        )
+
+    def _wait_for_source_mode(self, enabled: bool, timeout: float = 10) -> WebElement:
+        expected = "true" if enabled else "false"
+        return WebDriverWait(self.driver, timeout).until(
+            lambda d: next(
+                (
+                    element
+                    for element in d.find_elements(By.CSS_SELECTOR, self.SOURCE_TOGGLE_CSS)
+                    if element.is_displayed() and element.get_attribute("aria-pressed") == expected
+                ),
+                False,
+            )
+        )
 
     @property
     def login_prompt(self) -> WebElement:
@@ -279,31 +303,44 @@ class ThreadCreatePage(BasePage):
 
     def submit(self) -> None:
         """
-        提交帖子
-
-        Selenium 学习要点 — 按钮状态：
-          发布按钮在表单验证通过前是 disabled 的
-          需要等待按钮 enabled 再点击
+        提交帖子；空表单由页面提交事件显示验证提示。
         """
-        # 移动端与桌面端各有一个按钮；选择当前可见按钮，空表单保持 disabled。
+        # 页面只有一个发布按钮；空表单由页面提交时验证并显示提示。
         button = WebDriverWait(self.driver, 10).until(
             lambda d: next(
-                (element for element in d.find_elements(By.XPATH, self.SUBMIT_BTN_XPATH)
+                (element for element in d.find_elements(By.CSS_SELECTOR, self.SUBMIT_BTN_CSS)
                  if element.is_displayed()),
                 False,
             )
         )
+        self._scroll_to_center(button)
         if button.is_enabled():
             button.click()
 
     def wait_for_submit_enabled(self, timeout: float = 15) -> WebElement:
         """等待当前可见的发布按钮真正可用，避免 disabled 时静默跳过点击。"""
+        button = WebDriverWait(self.driver, timeout).until(
+            lambda d: next(
+                (
+                    element
+                    for element in d.find_elements(By.CSS_SELECTOR, self.SUBMIT_BTN_CSS)
+                    if element.is_displayed() and element.is_enabled()
+                ),
+                False,
+            )
+        )
+        self._scroll_to_center(button)
+        return button
+
+    def wait_for_error(self, expected_text: str | None = None, timeout: float = 10) -> WebElement:
+        """等待页面显示可选定的表单验证提示。"""
         return WebDriverWait(self.driver, timeout).until(
             lambda d: next(
                 (
                     element
-                    for element in d.find_elements(By.XPATH, self.SUBMIT_BTN_XPATH)
-                    if element.is_displayed() and element.is_enabled()
+                    for element in d.find_elements(By.CSS_SELECTOR, self.ERROR_CSS)
+                    if element.is_displayed()
+                    and (expected_text is None or expected_text in element.text)
                 ),
                 False,
             )

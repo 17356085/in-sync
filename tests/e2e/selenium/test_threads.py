@@ -283,13 +283,11 @@ class TestThreadCreate:
     def test_create_thread_empty_form_validation(self, auth_page: WebDriver) -> None:
         """
         空表单提交验证
-        验证：显示错误或按钮 disabled
+        验证：提交后显示完整填写提示
 
         Selenium 学习要点 — 表单验证：
-          前端验证有两种方式：
-            - 提交按钮 disabled（表单无效时）
-            - 提交后显示错误消息
-          这个测试覆盖两者。
+          当前页面允许点击发布按钮，并在提交事件中显示错误消息。
+          断言具体提示，避免把其它错误或静态 disabled 状态误判为通过。
         """
         create = ThreadCreatePage(auth_page)
         create.go()
@@ -300,15 +298,10 @@ class TestThreadCreate:
         # 不填内容直接提交
         create.submit()
 
-        import time
-        time.sleep(0.5)
-
-        # 应该有错误反馈
-        error_shown = create.is_error_shown()
-        btn_disabled = create.is_submit_disabled()
-
-        assert error_shown or btn_disabled, (
-            f"空表单应有验证反馈(error={error_shown}, disabled={btn_disabled})"
+        expected_error = "请完整填写分区、标题与内容"
+        error = create.wait_for_error(expected_error)
+        assert error.text.strip() == expected_error, (
+            f"空表单应显示完整填写提示，实际: {error.text!r}"
         )
 
 

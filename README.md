@@ -28,7 +28,9 @@ cd ..
 ./scripts/Start-Local.ps1
 ```
 
-启动后打开 [http://127.0.0.1:5173](http://127.0.0.1:5173)。要运行接口冒烟，可以单独执行 `./scripts/Test-Local.ps1`，它会创建测试账号、帖子和评论。用 `./scripts/Stop-Local.ps1` 停止本机栈。
+启动后打开 [http://127.0.0.1:5173](http://127.0.0.1:5173)。同频的前端源码位于本仓库的 `frontend/`，采用暖纸白与雾蓝界面，见 [界面设计](DESIGN.md)。从旧 BlueAlbum 本地签出迁移时，请在 InSync 目录执行启动命令。
+
+要运行接口冒烟，可以单独执行 `./scripts/Test-Local.ps1`，它会创建测试账号、帖子和评论。用 `./scripts/Stop-Local.ps1` 停止本机栈。
 
 端口、日志、故障排查和现有数据库注意事项见 [本地开发手册](docs/engineering/local-development.md#powershell-本地开发)。
 

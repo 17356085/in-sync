@@ -1,5 +1,11 @@
 # 同频界面设计
 
+## 前端基准
+
+当前同频界面以 `frontend/` 中的暖纸白和雾蓝设计为准。桌面页首包含同频标志、帖子与用户搜索切换、主题开关、发帖、通知和账户入口。公共侧栏提供「分区」「发现」「排行榜」，讨论索引随发现页内容显示。
+
+改动共享界面时从 [App.vue](frontend/src/App.vue)、[AppHeader.vue](frontend/src/components/AppHeader.vue) 和 [SidebarLeft.vue](frontend/src/components/SidebarLeft.vue) 入手。颜色和交互状态沿用 [主题变量](frontend/src/styles/tokens/)。本地开发、容器构建和课堂演示共用这个前端入口。
+
 ## 页面结构
 
 桌面浏览页共用居中的内容框，页首和页尾沿其对齐。宽屏逐步留出页边空间，插画随边距缩放。写作页使用更宽的独立画布，窄屏贴合设备宽度。
