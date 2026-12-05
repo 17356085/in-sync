@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiIcon from '@/components/UiIcon.vue'
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { createReport, type ReportReason, type ReportTargetType } from '@/api/reports'
 import { useAuthStore } from '@/stores/auth'
@@ -264,22 +265,24 @@ onBeforeUnmount(() => {
       >
         <div class="flex items-start justify-between gap-4">
           <div>
-            <h2 id="report-dialog-title" class="text-lg font-semibold text-gray-900 dark:text-gray-100">举报内容</h2>
-            <p class="mt-1 text-sm text-gray-500 dark:ui-muted">请选择举报原因，我们会尽快处理。</p>
+            <h2 id="report-dialog-title" class="text-lg font-semibold text-[var(--ui-ink)]">举报内容</h2>
+            <p class="mt-1 text-sm ui-muted">请选择举报原因，我们会尽快处理。</p>
           </div>
           <button
             type="button"
-            class="rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-brandDay-600 dark:ui-muted dark:hover:bg-gray-800 dark:hover:text-gray-200"
+            class="ui-icon-button"
             aria-label="关闭举报对话框"
+            title="关闭"
             @click="close"
           >
-            ✕
+            <UiIcon name="close" />
+            <span class="sr-only">关闭</span>
           </button>
         </div>
 
         <form class="mt-5 space-y-4" @submit.prevent="submit">
           <div>
-            <label for="report-reason" class="block text-sm font-medium text-gray-700 dark:text-gray-200">举报原因</label>
+            <label for="report-reason" class="block text-sm font-medium text-[var(--ui-ink)]">举报原因</label>
             <select
               id="report-reason"
               v-model="reason"
@@ -293,7 +296,7 @@ onBeforeUnmount(() => {
           </div>
 
           <div>
-            <label for="report-detail" class="block text-sm font-medium text-gray-700 dark:text-gray-200">补充说明 <span class="font-normal ui-muted">（可选）</span></label>
+            <label for="report-detail" class="block text-sm font-medium text-[var(--ui-ink)]">补充说明 <span class="font-normal ui-muted">（可选）</span></label>
             <textarea
               id="report-detail"
               v-model="detail"
@@ -306,9 +309,9 @@ onBeforeUnmount(() => {
             <div class="mt-1 text-right text-xs ui-muted">{{ detail.length }}/500</div>
           </div>
 
-          <p v-if="errorMessage" class="text-sm text-red-600 dark:text-red-300" role="alert">{{ errorMessage }}</p>
-          <p v-if="successMessage" class="text-sm text-green-700 dark:text-green-300" role="status">{{ successMessage }}</p>
-          <p v-if="!isLoggedIn && !errorMessage" class="text-sm text-amber-700 dark:text-amber-300" role="alert">请先登录后再举报</p>
+          <p v-if="errorMessage" class="text-sm text-[var(--ui-danger)]" role="alert">{{ errorMessage }}</p>
+          <p v-if="successMessage" class="text-sm text-[var(--ui-success)]" role="status">{{ successMessage }}</p>
+          <p v-if="!isLoggedIn && !errorMessage" class="text-sm text-[var(--ui-warning)]" role="alert">请先登录后再举报</p>
 
           <div class="flex justify-end gap-2">
             <button

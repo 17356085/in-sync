@@ -1,10 +1,9 @@
 <template>
   <header class="community-header fixed inset-x-0 top-0 z-40 overflow-visible">
-    <div class="mx-auto h-full max-w-7xl px-3 sm:px-6 lg:h-auto lg:py-3">
+    <div class="community-shell mx-auto h-full px-3 sm:px-6 lg:h-auto lg:py-3">
       <div class="flex h-full min-w-0 items-center gap-0 sm:gap-2 lg:h-auto">
-        <button v-if="isMobileChildRoute" type="button" class="mr-auto inline-flex h-12 items-center gap-2 pr-3 font-semibold lg:hidden" aria-label="返回上一页" @click="goBack">
-          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m15 5-7 7 7 7" stroke-linecap="round" stroke-linejoin="round" /></svg>
-          返回
+        <button v-if="isMobileChildRoute" type="button" class="ui-icon-button mr-auto lg:hidden" aria-label="返回上一页" @click="goBack">
+          <UiIcon name="back" />
         </button>
         <BrandBar class="mr-auto min-w-0 shrink-0 lg:mr-0" :class="isMobileChildRoute ? 'hidden lg:flex' : ''" />
         <SearchBox
@@ -30,16 +29,13 @@
           @close-suggest="suggestOpen = false"
         />
         <nav class="flex shrink-0 items-center gap-0.5 text-sm" aria-label="账户和快捷操作">
-        <button type="button" class="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 lg:inline-flex" @click="toggleTheme" :title="themeLabel" :aria-label="themeLabel">
-          <span v-if="isDark">🌙</span><span v-else>☀️</span>
+        <button type="button" class="ui-icon-button hidden lg:inline-grid" @click="toggleTheme" :title="themeLabel" :aria-label="themeLabel">
+          <UiIcon :name="isDark ? 'moon' : 'sun'" />
         </button>
         <!-- 发帖：未登录时直接拉起登录弹窗，已登录时进入发帖页 -->
-        <router-link to="/threads/new" class="header-create hidden h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-lg lg:inline-flex lg:w-auto lg:px-4" aria-label="发帖" title="发帖" @click="onCreateThreadClick">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" class="w-5 h-5">
-            <circle cx="12" cy="12" r="9" stroke-width="1.8" />
-            <path d="M12 8.5v7M8.5 12h7" stroke-width="1.8" stroke-linecap="round" />
-          </svg>
-          <span class="hidden font-semibold lg:inline">发帖</span>
+        <router-link to="/threads/new" class="header-create ui-icon-button hidden lg:inline-grid" aria-label="发帖" title="发帖" @click="onCreateThreadClick">
+          <UiIcon name="plus" />
+          <span class="sr-only">发帖</span>
         </router-link>
         <NotificationsMenu :is-logged-in="isLoggedIn" @open-login="showLogin = true" />
         <span v-if="!isLoggedIn" class="hidden lg:inline-flex">
@@ -61,12 +57,11 @@
   <div v-if="showLogoutConfirm" class="ui-dialog-layer fixed inset-0 flex items-center justify-center p-4">
     <div class="absolute inset-0 bg-black/30" @click="showLogoutConfirm = false"></div>
     <div class="ui-panel relative z-10 w-full max-w-sm">
-      <div class="flex items-center justify-between border-b border-gray-200 px-4 py-3 dark:border-gray-700">
-        <h3 class="text-base font-semibold">确认登出</h3>
-        <button class="rounded p-1 hover:bg-gray-100 dark:hover:bg-gray-700" @click="showLogoutConfirm = false" aria-label="关闭">✕</button>
+      <div class="flex items-center justify-between border-b border-[var(--ui-border)] px-4 py-3">
+        <h3 class="text-base font-semibold">退出登录？</h3>
+        <button type="button" class="ui-icon-button" @click="showLogoutConfirm = false" aria-label="关闭" title="关闭"><UiIcon name="close" /></button>
       </div>
-      <div class="px-4 py-4 text-sm text-gray-700 dark:text-gray-200">确定要退出登录吗？</div>
-      <div class="px-4 pb-4 flex items-center justify-end gap-2">
+      <div class="p-4 flex items-center justify-end gap-2">
         <button class="ui-button" @click="showLogoutConfirm = false">取消</button>
           <button class="ui-button-primary" @click="confirmLogout">确认</button>
       </div>
@@ -75,6 +70,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/UiIcon.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -213,13 +209,13 @@ onMounted((): void => {
   window.addEventListener('profile-updated', onProfileUpdated)
   window.addEventListener('open-login-modal', onOpenLoginModal)
   window.addEventListener('auth-state-changed', onAuthStateChanged)
-  if (!isLoggedIn.value && route.query.login === '1') {
-    showLogin.value = true
-    try {
-      router.replace({ name: 'discover', query: { ...route.query, login: undefined } })
-    } catch (_) {}
-  }
 })
+
+watch(() => route.query.login, (login) => {
+  if (login !== '1' || isLoggedIn.value) return
+  showLogin.value = true
+  void router.replace({ name: 'discover', query: { ...route.query, login: undefined } })
+}, { immediate: true })
 
 onBeforeUnmount(() => {
   suggestionsDisposed = true

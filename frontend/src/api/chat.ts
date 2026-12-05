@@ -1,19 +1,25 @@
 import api from './client'
+import { invalidateHomeOverview } from './homeOverview'
 import { decodePageResponse } from './pagination'
 import type { User } from '@/types'
 
 export type Bucket = 'messages' | 'requests'
 export type State = 'NEW' | 'PENDING' | 'ACTIVE' | 'DECLINED'
-export interface Person { id: number; name: string }
+export type MuteDuration = 'HOUR' | 'EIGHT_HOURS' | 'DAY' | 'FOREVER'
+export interface Person { id: number; name: string; avatarUrl?: string | null }
+export interface ConversationMute { muted: boolean; mutedUntil: string | null }
 export interface Preview {
   id: number
   peerId: number | null
+  peerAvatarUrl?: string | null
   title: string
   state: State
   ownerId: number | null
   membership: 'JOINED' | 'INVITED'
   preview: string | null
   unread: boolean
+  muted: boolean
+  mutedUntil: string | null
 }
 export interface Quota { remaining: number; limit: number; resetAt: string }
 export interface Direct {
@@ -92,6 +98,18 @@ export async function history(id: number, params: { beforeSeq?: number; afterSeq
   return (await api.get<History>(base + '/conversations/' + id + '/messages', { params })).data
 }
 
+export async function getMute(id: number): Promise<ConversationMute> {
+  return (await api.get<ConversationMute>(base + '/conversations/' + id + '/mute')).data
+}
+
+export async function setMute(id: number, duration: MuteDuration): Promise<ConversationMute> {
+  return (await api.put<ConversationMute>(base + '/conversations/' + id + '/mute', { duration })).data
+}
+
+export async function unmute(id: number): Promise<void> {
+  await api.delete(base + '/conversations/' + id + '/mute')
+}
+
 export async function recallMessage(conversationId: number, messageId: number): Promise<void> {
   await api.delete(base + '/conversations/' + conversationId + '/messages/' + messageId)
 }
@@ -116,6 +134,7 @@ export async function block(peer: number, value: boolean) {
   const path = base + '/blocks/' + peer
   if (value) await api.put(path)
   else await api.delete(path)
+  invalidateHomeOverview()
 }
 
 export async function createGroup(title: string, inviteeIds: number[]) {

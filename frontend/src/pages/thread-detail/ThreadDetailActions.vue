@@ -4,6 +4,7 @@ import { storeToRefs } from 'pinia'
 import { bookmarkThread, getThreadBookmarkState, unbookmarkThread } from '@/api/bookmarks'
 import { getThreadLikeState, likeThread, unlikeThread } from '@/api/threads'
 import ReportDialog from '@/components/ReportDialog.vue'
+import UiIcon from '@/components/UiIcon.vue'
 import { useAuthStore } from '@/stores/auth'
 import { getStoredAccessToken, hasRealToken } from '@/utils/authStorage'
 import type { Id, Thread } from '@/types'
@@ -607,23 +608,21 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="px-5 py-5 sm:px-8" aria-label="帖子互动">
-    <div class="flex flex-wrap items-center gap-3">
+  <section class="thread-detail-actions px-5 py-5 sm:px-8" aria-label="帖子互动">
+    <div class="thread-detail-actions-row">
       <button
         type="button"
         :aria-label="liked ? '取消点赞' : '点赞'"
         :aria-pressed="liked"
         :aria-busy="likeStatus === 'loading' || likePending"
         :disabled="likeButtonDisabled"
-        class="ui-button min-h-10 px-4 py-2 disabled:opacity-60"
-        :class="liked
-          ? 'border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300'
-          : 'hover:border-rose-200 hover:text-rose-600 dark:hover:border-rose-800 dark:hover:text-rose-300'"
+        class="thread-action thread-action--compact ui-button disabled:opacity-60"
+        :class="{ 'thread-action--active': liked }"
         @click="toggleLike"
       >
-        <span class="text-base leading-none">{{ liked ? '♥' : '♡' }}</span>
-        <span>{{ liked ? '已点赞' : '点赞' }}</span>
-        <span class="text-xs opacity-75">{{ likeCount }}</span>
+        <UiIcon name="heart" />
+        <span class="sr-only">{{ liked ? '已点赞' : '点赞' }}</span>
+        <span class="thread-action-count">{{ likeCount }}</span>
       </button>
       <button
         type="button"
@@ -631,27 +630,25 @@ onBeforeUnmount(() => {
         :aria-pressed="bookmarked"
         :aria-busy="bookmarkLoading || bookmarkPending"
         :disabled="bookmarkButtonDisabled"
-        class="ui-button min-h-10 px-4 py-2 disabled:opacity-60"
-        :class="bookmarked
-          ? 'border-amber-200 bg-amber-50 text-amber-600 hover:bg-amber-100 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300'
-          : 'hover:border-amber-200 hover:text-amber-600 dark:hover:border-amber-800 dark:hover:text-amber-300'"
+        class="thread-action thread-action--compact ui-button disabled:opacity-60"
+        :class="{ 'thread-action--active': bookmarked }"
         @click="toggleBookmark"
       >
-        <span class="text-base leading-none">{{ bookmarked ? '★' : '☆' }}</span>
-        <span>{{ bookmarked ? '已收藏' : '收藏' }}</span>
+        <UiIcon name="bookmark" />
+        <span class="sr-only">{{ bookmarked ? '已收藏' : '收藏' }}</span>
       </button>
       <button
         type="button"
         aria-label="举报"
-        class="ui-button min-h-10 px-4 py-2 hover:border-red-200 hover:text-red-600 dark:hover:border-red-800 dark:hover:text-red-300"
+        class="thread-action ui-button"
         @click="openReportDialog"
       >
-        <span class="text-base leading-none">⚑</span>
+        <UiIcon name="report" />
         <span>举报</span>
       </button>
-      <span v-if="message" class="ui-muted text-sm" role="status">{{ message }}</span>
+      <span v-if="message" class="ui-muted thread-action-message" role="status">{{ message }}</span>
       <button v-if="likeStatus === 'error'" type="button" data-testid="like-state-retry" class="text-sm text-[var(--ui-accent)] underline" @click="retryLikeState">重试点赞状态</button>
-      <span v-if="bookmarkMessage" class="ui-muted text-sm" role="status">{{ bookmarkMessage }}</span>
+      <span v-if="bookmarkMessage" class="ui-muted thread-action-message" role="status">{{ bookmarkMessage }}</span>
       <button v-if="bookmarkStatus === 'error'" type="button" data-testid="bookmark-state-retry" class="text-sm text-[var(--ui-accent)] underline" @click="retryBookmarkState">重试收藏状态</button>
       <span v-if="reportMessage" class="text-sm text-amber-700 dark:text-amber-300" role="alert">{{ reportMessage }}</span>
     </div>
@@ -665,3 +662,64 @@ onBeforeUnmount(() => {
     />
   </section>
 </template>
+
+<style scoped>
+.thread-detail-actions {
+  padding-inline: var(--thread-reading-inset);
+  background: var(--ui-surface);
+}
+
+.thread-detail-actions-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.thread-action {
+  min-height: 2.75rem;
+  padding-inline: 0.875rem;
+  font-size: 0.8125rem;
+}
+
+.thread-action--compact {
+  min-width: 2.75rem;
+  padding-inline: 0.625rem;
+}
+
+.thread-action svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  flex: none;
+}
+
+.thread-action--active {
+  border-color: var(--ui-accent);
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+}
+
+.thread-action-count {
+  min-width: 1.25rem;
+  color: inherit;
+  font-size: 0.75rem;
+  opacity: 0.8;
+  text-align: right;
+}
+
+.thread-action-message {
+  font-size: 0.8125rem;
+}
+
+@media (max-width: 639px) {
+  .thread-action {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .thread-action--compact {
+    flex: 0 0 auto;
+  }
+}
+</style>

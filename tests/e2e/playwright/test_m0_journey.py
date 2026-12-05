@@ -620,7 +620,7 @@ def _verify_realtime_chat(
         "invited account cannot read group history",
     )
 
-    page_b.get_by_role("button", name=re.compile(r"^请求\s*1$")).click()
+    page_b.get_by_role("button", name=re.compile(r"^私信请求\s*1$")).click()
     page_b.get_by_role("button", name=re.compile(re.escape(group_title))).click()
     changes = _chat_frame_count(page_b, "changed")
     page_b.get_by_role("button", name="加入群聊", exact=True).click()
@@ -995,7 +995,7 @@ def test_m0_r01_r04_browser_journey(
             page_a.get_by_text("标签（可选）", exact=True).click()
             expect(page_a.get_by_label("标签", exact=True)).to_be_visible()
             page_a.locator("#thread-create-tags").fill("m0journey")
-            page_a.locator("textarea[placeholder='请输入帖子正文，支持 Markdown']").fill(thread_content)
+            page_a.get_by_role("textbox", name="帖子正文", exact=True).fill(thread_content)
             page_a.get_by_role("button", name="发布", exact=True).click()
             expect(page_a.get_by_role("status").filter(has_text="发布成功")).to_be_visible(timeout=10000)
             view_link = page_a.get_by_role("link", name="查看帖子", exact=True)
@@ -1095,7 +1095,7 @@ def test_m0_r01_r04_browser_journey(
 
             like_row = panel.locator("li").filter(has_text=str(like_notification.get("title") or "")).first
             expect(like_row).to_be_visible(timeout=10000)
-            like_row.get_by_role("button", name="已读", exact=True).click()
+            like_row.get_by_role("button", name="标为已读", exact=True).click()
             def read_like_if_ready() -> dict[str, Any] | None:
                 current = _read_notification_state(client_a, int(like_notification["id"]))
                 return current if current and current.get("read") is True else None
@@ -1105,7 +1105,7 @@ def test_m0_r01_r04_browser_journey(
 
             reply_row = panel.locator("li").filter(has_text=str(reply_notification.get("title") or "")).first
             expect(reply_row).to_be_visible(timeout=10000)
-            reply_row.get_by_role("button", name="查看", exact=True).click()
+            reply_row.get_by_role("button", name="查看通知", exact=True).click()
             expect(page_a).to_have_url(
                 re.compile(
                     rf"^{re.escape(BASE_URL)}/threads/{thread_id}(?:\?[^#]*)?#post-{post_id}$"

@@ -1,0 +1,50 @@
+/* InSync Design System 2.0 — Semantic Tokens (Warm Paper Light Default) */
+:root {
+  color-scheme: light;
+
+  /* Surfaces & Ink */
+  --ui-bg: var(--ds-paper-50);
+  --ui-surface: var(--ds-paper-0);
+  --ui-subtle: var(--ds-paper-100);
+  --ui-border: var(--ds-paper-200);
+  --ui-border-strong: var(--ds-paper-300);
+  --ui-ink: var(--ds-paper-800);
+  --ui-muted: var(--ds-paper-600);
+
+  /* Brand & Accent */
+  --ui-accent: var(--ds-mist-600);
+  --ui-accent-soft: var(--ds-mist-100);
+  --ui-primary: var(--ds-mist-600);
+  --ui-primary-hover: var(--ds-mist-700);
+  --ui-primary-active: var(--ds-mist-800);
+  --ui-gold: var(--ds-gold-300);
+  --ui-gold-text: var(--ds-gold-500);
+
+  /* Semantic Status */
+  --ui-success: var(--ds-success-600);
+  --ui-success-soft: var(--ds-success-50);
+  --ui-success-border: #B9DEC8;
+  --ui-warning: var(--ds-warning-600);
+  --ui-warning-soft: var(--ds-warning-50);
+  --ui-warning-border: #E8D2A0;
+  --ui-danger: var(--ds-danger-600);
+  --ui-danger-hover: var(--ds-danger-700);
+  --ui-danger-soft: var(--ds-danger-50);
+  --ui-danger-border: #EBBBC0;
+
+  /* Geometry & Elevation */
+  --ui-radius: 10px;
+  --ui-radius-card: 12px;
+  --ui-radius-pill: 999px;
+  --ui-z-floating: 30;
+  --ui-z-navigation: 40;
+  --ui-z-modal: 50;
+  --ui-z-skip-link: 60;
+
+  /* Code Blocks (Light) */
+  --code-bg: var(--ds-paper-100);
+  --code-fg: var(--ds-paper-800);
+  --code-inline-bg: var(--ds-paper-100);
+  --code-inline-fg: var(--ds-paper-800);
+  --code-border: var(--ds-paper-200);
+}

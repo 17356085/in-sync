@@ -21,6 +21,7 @@ import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.LongFunction;
+import java.util.function.BooleanSupplier;
 
 @Service
 public class NotificationStreamService {
@@ -53,6 +54,10 @@ public class NotificationStreamService {
     }
 
     public SseEmitter open(Long owner, Instant tokenExpiry, Long cursor) {
+        return open(owner, tokenExpiry, cursor, () -> true);
+    }
+
+    public SseEmitter open(Long owner, Instant tokenExpiry, Long cursor, BooleanSupplier sessionValidator) {
         if (stopping.get()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
         Instant now = Instant.now();
         Instant deadline = tokenExpiry.isBefore(now.plusSeconds(55)) ? tokenExpiry : now.plusSeconds(55);
@@ -68,7 +73,7 @@ public class NotificationStreamService {
             if (sessions.size() >= 128 || sessions.values().stream().filter(value -> value.owner.equals(owner)).count() >= 2) {
                 throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "通知连接过多");
             }
-            session = new Session(owner, initial, deadline, emitterFactory.apply(timeout), cursor == null);
+            session = new Session(owner, initial, deadline, emitterFactory.apply(timeout), cursor == null, sessionValidator);
             sessions.put(session.id, session);
         }
         session.emitter.onCompletion(session::close);
@@ -109,17 +114,20 @@ public class NotificationStreamService {
         final AtomicBoolean closed = new AtomicBoolean();
         final AtomicBoolean polling = new AtomicBoolean();
         final AtomicBoolean completed = new AtomicBoolean();
+        final BooleanSupplier sessionValidator;
         volatile ScheduledFuture<?> future;
         volatile ScheduledFuture<?> expiryFuture;
         long cursor;
         boolean resetPending;
 
-        Session(Long owner, long cursor, Instant deadline, SseEmitter emitter, boolean resetPending) {
+        Session(Long owner, long cursor, Instant deadline, SseEmitter emitter, boolean resetPending,
+                BooleanSupplier sessionValidator) {
             this.owner = owner;
             this.cursor = cursor;
             this.deadline = deadline;
             this.emitter = emitter;
             this.resetPending = resetPending;
+            this.sessionValidator = sessionValidator;
         }
 
         void dispatchPoll() {
@@ -143,6 +151,7 @@ public class NotificationStreamService {
             if (closed.get()) return;
             if (!Instant.now().isBefore(deadline)) { close(); return; }
             try {
+                if (!sessionValidator.getAsBoolean()) { close(); return; }
                 if (resetPending) {
                     emitter.send(SseEmitter.event().name("reset").id(Long.toString(cursor)).data(Map.of("kind", "reset")));
                     resetPending = false;

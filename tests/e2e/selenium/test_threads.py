@@ -205,7 +205,7 @@ class TestThreadCreate:
 
         Selenium 学习要点 — 完整表单提交流程：
           1. 导航到创建页
-          2. 填写表单（select + input + textarea）
+          2. 填写表单（select + input + Markdown 编辑器）
           3. 等待可用按钮并提交
           4. 验证成功反馈中的真实帖子链接
           5. 通过同一认证 API 客户端读回持久化结果
@@ -222,9 +222,9 @@ class TestThreadCreate:
         content = unique_thread_content()
         create.fill_form(title=title, content=content, tags="测试, 自动化")
         # Markdown 编辑器会根据键盘输入自动续写列表前缀；这属于正常的
-        # 编辑行为。捕获可见 textarea 的实际 value，后续严格按该值读回。
+        # 编辑行为。捕获编辑器中的 Markdown，后续严格按该值读回。
         captured_editor_content = create.get_content_editor_value()
-        assert captured_editor_content.strip(), "可见正文 textarea 的实际 value 不得为空"
+        assert captured_editor_content.strip(), "编辑器中的 Markdown 不得为空"
         assert "## 自动化测试内容" in captured_editor_content, "正文首段必须保留"
         assert "验证 Markdown 渲染" in captured_editor_content, "正文核心文本必须保留"
         thread_id = None
@@ -283,13 +283,11 @@ class TestThreadCreate:
     def test_create_thread_empty_form_validation(self, auth_page: WebDriver) -> None:
         """
         空表单提交验证
-        验证：显示错误或按钮 disabled
+        验证：提交后显示完整填写提示
 
         Selenium 学习要点 — 表单验证：
-          前端验证有两种方式：
-            - 提交按钮 disabled（表单无效时）
-            - 提交后显示错误消息
-          这个测试覆盖两者。
+          当前页面允许点击发布按钮，并在提交事件中显示错误消息。
+          断言具体提示，避免把其它错误或静态 disabled 状态误判为通过。
         """
         create = ThreadCreatePage(auth_page)
         create.go()
@@ -300,15 +298,10 @@ class TestThreadCreate:
         # 不填内容直接提交
         create.submit()
 
-        import time
-        time.sleep(0.5)
-
-        # 应该有错误反馈
-        error_shown = create.is_error_shown()
-        btn_disabled = create.is_submit_disabled()
-
-        assert error_shown or btn_disabled, (
-            f"空表单应有验证反馈(error={error_shown}, disabled={btn_disabled})"
+        expected_error = "请完整填写分区、标题与内容"
+        error = create.wait_for_error(expected_error)
+        assert error.text.strip() == expected_error, (
+            f"空表单应显示完整填写提示，实际: {error.text!r}"
         )
 
 

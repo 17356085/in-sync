@@ -53,6 +53,23 @@ class OAuthUserProvisioningServiceTest {
     }
 
     @Test
+    void wechatUsesTheProviderIdentityAndLeavesContactFieldsUnassigned() {
+        String externalId = "website-app:authorized-openid";
+
+        User created = provisioning.resolveOrCreateWechatUser(externalId);
+
+        assertThat(created.getUsername()).startsWith("wechat_");
+        assertThat(created.getEmail()).isNull();
+        assertThat(created.getPhone()).isNull();
+        verify(accounts).bindExternalAccount(9001L, "wechat", externalId, "微信用户");
+
+        when(accounts.findUserIdByExternalAccount("wechat", externalId)).thenReturn(created.getId());
+        when(users.findById(created.getId())).thenReturn(Optional.of(created));
+        assertThat(provisioning.resolveOrCreateWechatUser(externalId)).isSameAs(created);
+        verify(users).save(any(User.class));
+    }
+
+    @Test
     void unverifiedProviderEmailCannotReuseAnExistingLocalAccount() {
         User local = user(11L, "victim@example.com");
         when(users.findByEmail("victim@example.com")).thenReturn(Optional.of(local));

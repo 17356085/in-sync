@@ -5,6 +5,8 @@ import com.example.demo.posts.dto.PostDto;
 import com.example.demo.posts.service.PostService;
 import com.example.demo.threads.dto.ThreadDto;
 import com.example.demo.threads.service.ThreadService;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -44,7 +46,13 @@ public class UserContentController extends AbstractUserControllerSupport {
             @RequestParam(value = "page", defaultValue = "1") int page,
             @RequestParam(value = "size", defaultValue = "10") int size
     ) {
-        return ResponseEntity.ok(PageResponse.from(threadService.listByAuthor(id, q, sectionId, sort, page, size)));
+        Long viewer = getOptionalUserId();
+        var response = ResponseEntity.ok().varyBy(HttpHeaders.AUTHORIZATION);
+        if (viewer == null) {
+            return response.body(PageResponse.from(threadService.listByAuthor(id, q, sectionId, sort, page, size)));
+        }
+        return response.cacheControl(CacheControl.noStore().cachePrivate())
+                .body(PageResponse.from(threadService.listByAuthorForViewer(id, viewer, q, sectionId, sort, page, size)));
     }
 
     @GetMapping("/me/posts")

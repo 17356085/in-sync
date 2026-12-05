@@ -3,12 +3,20 @@ import { isAxiosError } from 'axios'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import * as chat from '@/api/chat'
+import BrandIllustration from '@/components/BrandIllustration.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import FriendRequestActions from '@/components/FriendRequestActions.vue'
 import ReportDialog from '@/components/ReportDialog.vue'
+import UiIcon from '@/components/UiIcon.vue'
+import { useConfirmDialog } from '@/composables/useConfirmDialog'
 import { useAuthStore } from '@/stores/auth'
 import { getStoredAccessToken } from '@/utils/authStorage'
 import type { User } from '@/types'
 import ChatFriendPicker from './messages/ChatFriendPicker.vue'
+import ChatComposer from './messages/ChatComposer.vue'
+import ChatAvatar from './messages/ChatAvatar.vue'
+import GroupDetailsPanel from './messages/GroupDetailsPanel.vue'
+import GroupInvitePanel from './messages/GroupInvitePanel.vue'
 import { connectChatRealtime } from './messages/realtime'
 
 type Tab = chat.Bucket | 'friends' | 'friendRequests' | 'settings'
@@ -21,7 +29,7 @@ const auth = useAuthStore()
 const userId = computed(() => Number(auth.user?.id ?? auth.user?.userId))
 const tabs: Array<{ id: Tab; label: string }> = [
   { id: 'messages', label: '会话' }, { id: 'friends', label: '好友' },
-  { id: 'requests', label: '请求' }, { id: 'friendRequests', label: '好友申请' }, { id: 'settings', label: '设置' },
+  { id: 'requests', label: '私信请求' }, { id: 'friendRequests', label: '好友申请' },
 ]
 
 const tab = ref<Tab>('messages')
@@ -42,7 +50,17 @@ const title = computed(() => group.value?.title ?? direct.value?.peer.name ?? '�
 const owner = computed(() => group.value?.ownerId === userId.value)
 const invited = computed(() => group.value?.membership === 'INVITED')
 const messages = ref<chat.Message[]>([])
+const timelineLabel = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
+const timeline = computed(() => messages.value.map((message, index, history) => {
+  const time = Date.parse(message.createdAt)
+  const previous = index > 0 ? Date.parse(history[index - 1]!.createdAt) : NaN
+  const showTime = Number.isFinite(time) && (!Number.isFinite(previous) || time - previous >= 5 * 60_000)
+  return { message, label: showTime ? timelineLabel.format(time) : '' }
+}))
 const now = ref(Date.now())
+const muteState = ref<chat.ConversationMute | null>(null)
+const muteReady = ref(false)
+const muteMenuOpen = ref(false)
 const hasOlder = ref(false)
 const roomLoading = ref(false)
 const loadingOlder = ref(false)
@@ -59,8 +77,17 @@ const creating = ref(false)
 const groupTitle = ref('')
 const invitees = ref<number[]>([])
 const managerOpen = ref(false)
+const groupDetailsTrigger = ref<HTMLButtonElement | null>(null)
 const members = ref<chat.Member[]>([])
+const membersLoading = ref(false)
+const memberError = ref('')
 const selectedInvite = ref<number[]>([])
+const inviteOpen = ref(false)
+const inviteMembersLoading = ref(false)
+const inviteSnapshotReady = ref(false)
+const inviteStatus = ref('')
+const inviteError = ref('')
+const { confirmation, requestConfirmation, settleConfirmation } = useConfirmDialog()
 
 let selection = 0
 let mutation = 0
@@ -76,6 +103,31 @@ let realtimeReady = false
 let realtimeDirty = false
 let realtimeTimer: number | undefined
 let retry: chat.Send | null = null
+
+function isMuteActive(value: Pick<chat.ConversationMute, 'muted' | 'mutedUntil'> | null | undefined) {
+  if (!value?.muted) return false
+  if (value.mutedUntil === null) return true
+  const expiry = Date.parse(value.mutedUntil)
+  return Number.isFinite(expiry) && expiry > now.value
+}
+
+const activeJoined = computed(() => {
+  const id = roomId.value
+  if (!id || roomError.value || invited.value) return false
+  if (group.value) return group.value.membership === 'JOINED' && group.value.state === 'ACTIVE'
+  return direct.value?.id === id && direct.value.state === 'ACTIVE'
+})
+const canInvite = computed(() => Boolean(group.value && activeJoined.value))
+const showGroupDetails = computed(() => Boolean(group.value && activeJoined.value && managerOpen.value))
+const muteActive = computed(() => isMuteActive(muteState.value))
+const canMute = computed(() => activeJoined.value && muteReady.value)
+const muteDescription = computed(() => {
+  if (!muteActive.value || !muteState.value) return ''
+  if (muteState.value.mutedUntil === null) return '已开启免打扰（永久）'
+  const timestamp = Date.parse(muteState.value.mutedUntil)
+  if (!Number.isFinite(timestamp)) return '已开启免打扰'
+  return `已开启免打扰至 ${new Date(timestamp).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`
+})
 
 function sameAccount(token: string) {
   return mounted && !!token && auth.token === token && getStoredAccessToken() === token
@@ -171,6 +223,7 @@ function select(value: Target | null) {
   selection++
   target.value = value
   direct.value = null
+  resetMuteState()
   creating.value = false
   clearHistory()
   roomLoading.value = false
@@ -180,10 +233,23 @@ function select(value: Target | null) {
   retry = null
   managerOpen.value = false
   members.value = []
+  membersLoading.value = false
+  memberError.value = ''
   selectedInvite.value = []
+  inviteOpen.value = false
+  inviteMembersLoading.value = false
+  inviteSnapshotReady.value = false
+  inviteStatus.value = ''
+  inviteError.value = ''
   actionError.value = ''
   roomError.value = ''
   if (value) void loadRoom()
+}
+
+function resetMuteState() {
+  muteState.value = null
+  muteReady.value = false
+  muteMenuOpen.value = false
 }
 
 function clearHistory() {
@@ -227,6 +293,13 @@ async function loadLatestHistory(id: number, current: () => boolean) {
   if (result.items.length) await jumpToLatest()
 }
 
+async function loadMute(id: number, current: () => boolean) {
+  const result = await chat.getMute(id)
+  if (!current()) return
+  muteState.value = result
+  muteReady.value = true
+}
+
 function sameHistoryVersion(history: chat.History) {
   return historyVersion?.revision === history.revision && historyVersion?.visibleFromSeq === history.visibleFromSeq
 }
@@ -234,8 +307,16 @@ function sameHistoryVersion(history: chat.History) {
 function markRoomUnavailable() {
   const wasUnavailable = roomError.value === '该会话已不可访问'
   clearHistory()
+  resetMuteState()
   managerOpen.value = false
   members.value = []
+  membersLoading.value = false
+  memberError.value = ''
+  inviteOpen.value = false
+  inviteMembersLoading.value = false
+  inviteSnapshotReady.value = false
+  inviteStatus.value = ''
+  inviteError.value = ''
   roomError.value = '该会话已不可访问'
   if (!wasUnavailable) void loadList()
 }
@@ -250,7 +331,12 @@ async function loadRoom() {
   roomError.value = ''
   try {
     await refreshAccess(active, current)
-    if (current() && roomId.value && !invited.value) await loadLatestHistory(roomId.value, current)
+    if (!current()) return
+    const id = roomId.value
+    if (id && activeJoined.value) {
+      void loadMute(id, current).catch(() => { if (current()) resetMuteState() })
+    } else resetMuteState()
+    if (current() && id && !invited.value) await loadLatestHistory(id, current)
   } catch (error) {
     if (current() && isAxiosError(error) && error.response?.status === 404) {
       markRoomUnavailable()
@@ -463,57 +549,181 @@ function create() {
   if (!title || !invitees.value.length) return
   void act(() => chat.createGroup(title, invitees.value), id => {
     tab.value = 'messages'
-    openPreview({ id, title, peerId: null, ownerId: userId.value, state: 'ACTIVE', membership: 'JOINED', preview: null, unread: false })
+    openPreview({ id, title, peerId: null, ownerId: userId.value, state: 'ACTIVE', membership: 'JOINED', preview: null, unread: false,
+      muted: false, mutedUntil: null })
   })
 }
 
 async function manage() {
   managerOpen.value = !managerOpen.value
-  if (managerOpen.value) await refreshMembers()
+  await nextTick()
+  if (showGroupDetails.value) {
+    document.getElementById('group-details-title')?.focus({ preventScroll: true })
+    await refreshMembers()
+  } else {
+    groupDetailsTrigger.value?.focus({ preventScroll: true })
+  }
 }
 
-async function refreshMembers() {
+async function toggleInvite() {
+  if (!canInvite.value || busy.value) return
+  if (inviteOpen.value) {
+    inviteOpen.value = false
+    selectedInvite.value = []
+    inviteSnapshotReady.value = false
+    inviteStatus.value = ''
+    inviteError.value = ''
+    return
+  }
+  inviteOpen.value = true
+  selectedInvite.value = []
+  inviteSnapshotReady.value = false
+  inviteStatus.value = ''
+  inviteError.value = ''
+  await refreshMembers(true)
+}
+
+async function refreshMembers(forInvite = false) {
   const id = group.value?.id
   const generation = selection
   const token = auth.token
   if (!id) return
+  if (!forInvite) {
+    membersLoading.value = true
+    memberError.value = ''
+  }
+  if (forInvite) {
+    inviteMembersLoading.value = true
+    inviteSnapshotReady.value = false
+    inviteError.value = ''
+  }
   try {
     const people = await chat.members(id)
-    if (sameRoom(generation, token)) members.value = people
+    if (sameRoom(generation, token)) {
+      members.value = people
+      if (forInvite) inviteSnapshotReady.value = true
+    }
   } catch (error) {
-    if (sameRoom(generation, token)) actionError.value = errorText(error, '加载群成员失败')
+    if (sameRoom(generation, token)) {
+      if (forInvite) inviteSnapshotReady.value = false
+      const message = errorText(error, '加载群成员失败')
+      if (forInvite) inviteError.value = message
+      else memberError.value = message
+    }
+  } finally {
+    if (!forInvite && sameRoom(generation, token)) membersLoading.value = false
+    if (forInvite && sameRoom(generation, token)) inviteMembersLoading.value = false
   }
 }
 
-function invite() {
-  const id = group.value?.id
-  const peer = selectedInvite.value[0]
-  if (id && peer) void act(() => chat.invite(id, peer), () => { selectedInvite.value = []; void refreshMembers() })
-}
-
-function transfer(peer: chat.Person) {
+async function invite() {
   const item = group.value
-  if (item && window.confirm(`将群主转让给 ${peer.name}？`)) {
-    void act(() => chat.transfer(item.id, peer.id), () => { item.ownerId = peer.id; void refreshMembers() })
+  const id = item?.id
+  const peer = selectedInvite.value[0]
+  if (!id || !peer || !canInvite.value || busy.value || !sameAccount(auth.token)) return
+  const generation = selection
+  const token = auth.token
+  mutation++
+  busy.value = true
+  inviteStatus.value = ''
+  inviteError.value = ''
+  try {
+    await chat.invite(id, peer)
+    if (!sameRoom(generation, token) || group.value !== item) return
+    selectedInvite.value = []
+    inviteStatus.value = '邀请已发送'
+    await refreshMembers(true)
+  } catch (error) {
+    if (sameRoom(generation, token)) inviteError.value = errorText(error, '邀请发送失败，请重试')
+  } finally {
+    if (sameRoom(generation, token)) busy.value = false
   }
 }
 
-function remove(peer: number) {
-  const id = group.value?.id
-  if (!id || !window.confirm(peer === userId.value ? '退出这个群聊？' : '移除此成员？')) return
-  void act(() => chat.remove(id, peer), () => { if (peer === userId.value) select(null); else void refreshMembers() })
+async function transfer(peer: chat.Person) {
+  const item = group.value
+  if (!item || busy.value || !owner.value) return
+  const generation = selection
+  const token = auth.token
+  const confirmed = await requestConfirmation({ title: `将群主转让给 ${peer.name}？`, confirmText: '转让' })
+  if (!confirmed || !sameRoom(generation, token) || group.value !== item || !owner.value) return
+  await act(() => chat.transfer(item.id, peer.id), () => { item.ownerId = peer.id; void refreshMembers() })
 }
 
-function closeGroup() {
+async function remove(peer: number) {
   const id = group.value?.id
-  if (id && window.confirm('解散后，成员将无法继续访问这个群聊。确认解散？')) {
-    void act(() => chat.closeGroup(id), () => select(null))
+  const isSelf = peer === userId.value
+  if (!id || busy.value || (!isSelf && !owner.value)) return
+  const generation = selection
+  const token = auth.token
+  const action = isSelf ? '退出群聊' : '移除成员'
+  const confirmed = await requestConfirmation({ title: `${action}？`, confirmText: action, danger: true })
+  if (!confirmed || !sameRoom(generation, token) || group.value?.id !== id || (!isSelf && !owner.value)) return
+  await act(() => chat.remove(id, peer), () => { if (isSelf) select(null); else void refreshMembers() })
+}
+
+async function closeGroup() {
+  const id = group.value?.id
+  if (!id || busy.value || !owner.value) return
+  const generation = selection
+  const token = auth.token
+  const confirmed = await requestConfirmation({
+    title: '解散群聊？',
+    message: '解散后，成员将无法继续访问这个群聊。',
+    confirmText: '解散群聊',
+    danger: true,
+  })
+  if (!confirmed || !sameRoom(generation, token) || group.value?.id !== id || !owner.value) return
+  await act(() => chat.closeGroup(id), () => select(null))
+}
+
+function applyMuteState(state: chat.ConversationMute) {
+  muteState.value = state
+  muteReady.value = true
+  const id = roomId.value
+  if (id && group.value?.id === id) {
+    group.value.muted = state.muted
+    group.value.mutedUntil = state.mutedUntil
+  }
+  if (id) {
+    previews.value = previews.value.map(item => item.id === id
+      ? { ...item, muted: state.muted, mutedUntil: state.mutedUntil }
+      : item)
   }
 }
 
-function setBlocked(peer: number, blocked: boolean) {
-  if (blocked && !window.confirm('拉黑后，双方将无法互发私信或互相邀请入群。确认拉黑？')) return
-  void act(async () => {
+function changeMute(duration: chat.MuteDuration) {
+  const id = roomId.value
+  if (!id || !canMute.value) return
+  void act(() => chat.setMute(id, duration), result => {
+    applyMuteState(result)
+    muteMenuOpen.value = false
+  }, '免打扰设置失败，请重试')
+}
+
+function clearMute() {
+  const id = roomId.value
+  if (!id || !canMute.value || !muteActive.value) return
+  void act(() => chat.unmute(id), () => {
+    applyMuteState({ muted: false, mutedUntil: null })
+    muteMenuOpen.value = false
+  }, '解除免打扰失败，请重试')
+}
+
+async function setBlocked(peer: number, blocked: boolean) {
+  if (blocked) {
+    if (busy.value || direct.value?.peer.id !== peer) return
+    const generation = selection
+    const token = auth.token
+    const confirmed = await requestConfirmation({
+      title: '拉黑用户？',
+      message: '拉黑后，双方将停止私信和群邀请，登录时也会在发现、动态、搜索和评论中屏蔽彼此的内容。',
+      confirmText: '拉黑',
+      danger: true,
+    })
+    if (!confirmed || !sameRoom(generation, token) || direct.value?.peer.id !== peer || direct.value.blockedByMe) return
+  }
+  await act(async () => {
     await chat.block(peer, blocked)
     return direct.value?.peer.id === peer ? chat.direct(peer) : null
   }, result => { if (result) direct.value = result })
@@ -654,8 +864,12 @@ onUnmounted(() => {
   <section class="ui-page ui-panel messages" :class="{ 'messages--open': target || creating }">
     <aside class="messages__list" aria-label="消息导航">
       <div class="messages__top">
-        <h1 class="ui-title">消息</h1>
-        <button type="button" class="ui-button" @click="startGroup">发起群聊</button>
+        <h1 class="ui-title messages__title">消息</h1>
+        <div class="messages__top-actions">
+          <button type="button" class="ui-icon-button" aria-label="发起群聊" title="发起群聊" @click="startGroup"><UiIcon name="plus" /></button>
+          <button type="button" class="ui-icon-button" aria-label="消息设置" title="消息设置" :aria-pressed="tab === 'settings'"
+            @click="changeTab(tab === 'settings' ? 'messages' : 'settings')"><UiIcon name="settings" /></button>
+        </div>
       </div>
       <nav class="messages__tabs" aria-label="消息分类">
         <button v-for="item in tabs" :key="item.id" class="messages__tab" type="button"
@@ -663,7 +877,7 @@ onUnmounted(() => {
         >{{ item.label }}<span v-if="item.id === 'requests' && requestCount" class="messages__count">{{ requestCount }}</span></button>
       </nav>
       <div class="messages__entries ui-scroll-on-interaction">
-        <div v-if="listError" class="ui-error my-2" role="alert">{{ listError }} <button class="ui-button" type="button" @click="loadList()">重试</button></div>
+        <div v-if="listError" class="ui-error my-2" role="alert">{{ listError }} <button class="ui-button" type="button" @click="loadList()"><UiIcon name="refresh" />重试</button></div>
         <p v-else-if="listLoading && !total && allowRequests === null" class="ui-muted p-3 text-sm" role="status">正在加载…</p>
         <template v-else-if="tab === 'settings'">
           <label class="flex items-start gap-2 p-3 text-sm">
@@ -682,11 +896,11 @@ onUnmounted(() => {
         <template v-else-if="tab === 'friends'">
           <div v-if="!friends.length" class="space-y-2 p-3 text-sm">
             <p class="ui-muted">互相关注或接受好友申请后，好友会出现在这里。</p>
-            <RouterLink :to="{ name: 'users' }" class="ui-button">查找用户</RouterLink>
+            <RouterLink :to="{ name: 'users' }" class="ui-button"><UiIcon name="search" />查找用户</RouterLink>
           </div>
           <button v-for="user in friends" :key="user.id" class="messages__entry"
             type="button" @click="select({ peer: Number(user.id) })"
-          ><span class="font-semibold">{{ user.nickname || user.username }}</span><span class="ui-muted text-xs">发私信</span></button>
+          ><span class="messages__entry-line"><ChatAvatar class="messages__avatar" :name="user.nickname || user.username" :url="user.avatarUrl" /><span class="min-w-0"><strong class="block truncate">{{ user.nickname || user.username }}</strong><span class="ui-muted text-xs">发私信</span></span></span></button>
         </template>
         <template v-else-if="tab === 'friendRequests'">
           <p v-if="!friends.length" class="ui-muted p-3 text-sm">暂无收到的好友申请</p>
@@ -696,28 +910,45 @@ onUnmounted(() => {
           </div>
         </template>
         <template v-else>
-          <p v-if="!previews.length" class="ui-muted p-3 text-sm">{{ tab === 'requests' ? '暂无消息请求或群邀请' : '还没有会话' }}</p>
+          <div v-if="!previews.length" class="p-3">
+            <div v-if="tab === 'messages'" class="messages__empty-mobile">
+              <div class="messages__empty-heading">
+                <h2>还没有会话</h2>
+                <BrandIllustration name="dialog" class="messages__empty-illustration" />
+              </div>
+              <div class="messages__empty-actions">
+                <RouterLink :to="{ name: 'users' }" class="ui-button-primary"><UiIcon name="search" />查找用户</RouterLink>
+                <button type="button" class="ui-button" @click="changeTab('friends')"><UiIcon name="users" />查看好友</button>
+              </div>
+            </div>
+            <p v-if="tab === 'requests'" class="ui-muted text-sm">暂无消息请求或群邀请</p>
+            <p v-else class="messages__empty-desktop ui-muted text-sm">还没有会话</p>
+          </div>
           <button v-for="item in previews" :key="item.id" type="button" class="messages__entry"
             :aria-pressed="roomId === item.id" @click="openPreview(item)"
           >
-            <span class="flex items-center justify-between gap-2"><strong class="truncate">{{ item.title }}</strong>
-              <span v-if="item.unread" class="messages__dot" aria-label="有未读消息"></span></span>
+            <span class="messages__entry-line"><ChatAvatar class="messages__avatar" :name="item.title" :url="item.peerAvatarUrl" :group="item.peerId === null" /><span class="min-w-0 flex-1"><span class="flex items-center justify-between gap-2"><strong class="truncate">{{ item.title }}</strong>
+              <span v-if="isMuteActive(item)" class="messages__muted"
+                :aria-label="item.unread ? '会话已开启免打扰，仍有未读消息' : '会话已开启免打扰'">
+                免打扰<span v-if="item.unread"> · 未读</span>
+              </span>
+              <span v-else-if="item.unread" class="messages__dot" aria-label="有未读消息"></span></span>
             <span class="ui-muted truncate text-xs">{{ item.membership === 'INVITED' ? '群聊邀请' :
               item.state === 'PENDING' ? (tab === 'requests' ? '消息请求' : '等待对方接受') :
-              item.preview || (item.peerId ? '私信' : '群聊') }}</span>
+              item.preview || (item.peerId ? '私信' : '群聊') }}</span></span></span>
           </button>
         </template>
         <div v-if="tab !== 'settings' && total > 30" class="flex flex-wrap items-center justify-between gap-2 p-2 text-sm">
-          <button type="button" class="ui-button" :disabled="page === 1 || listLoading" @click="page--">上一页</button>
+          <button type="button" class="ui-icon-button" aria-label="上一页" title="上一页" :disabled="page === 1 || listLoading" @click="page--"><UiIcon name="previous" /></button>
           <span>{{ page }} / {{ Math.ceil(total / 30) }}</span>
-          <button type="button" class="ui-button" :disabled="page * 30 >= total || listLoading" @click="page++">下一页</button>
+          <button type="button" class="ui-icon-button" aria-label="下一页" title="下一页" :disabled="page * 30 >= total || listLoading" @click="page++"><UiIcon name="next" /></button>
         </div>
       </div>
     </aside>
 
     <section v-if="creating" class="messages__main messages__content">
-      <div class="flex items-center gap-2">
-        <button type="button" class="ui-button" @click="back">返回</button>
+      <div class="messages__subheader">
+        <button type="button" class="ui-icon-button messages__back" aria-label="返回会话列表" title="返回会话列表" @click="back"><UiIcon name="back" /><span class="sr-only">返回</span></button>
         <h2 class="font-semibold">发起群聊</h2>
       </div>
       <form class="space-y-4" @submit.prevent="create">
@@ -729,39 +960,64 @@ onUnmounted(() => {
       </form>
     </section>
 
-    <section v-else-if="target" class="messages__main">
+    <section v-else-if="target" class="messages__main" :class="{ 'messages__main--group-details': showGroupDetails }">
+      <div class="messages__conversation">
       <header class="messages__header">
-        <button type="button" class="ui-button messages__back" @click="back">返回</button>
-        <h2 class="min-w-0 flex-1 truncate font-semibold" :title="title">{{ title }}</h2>
-        <button v-if="group && !invited && !roomError" type="button" class="ui-button" :aria-expanded="managerOpen" @click="manage">成员</button>
-        <button v-if="direct" type="button" class="ui-button" :disabled="busy" @click="setBlocked(direct.peer.id, !direct.blockedByMe)">
-          {{ direct.blockedByMe ? '解除拉黑' : '拉黑' }}
+        <button type="button" class="ui-icon-button messages__back" aria-label="返回会话列表" title="返回会话列表" @click="back"><UiIcon name="back" /><span class="sr-only">返回</span></button>
+        <h2 class="messages__title flex min-w-0 flex-1 items-center gap-2 font-semibold">
+          <ChatAvatar v-if="direct || group" class="messages__avatar messages__header-avatar" :name="title" :url="direct?.peer.avatarUrl" :group="Boolean(group)" />
+          <RouterLink v-if="direct" :to="'/users/' + direct.peer.id" class="truncate hover:text-[var(--ui-accent)]" :title="title">{{ title }}</RouterLink>
+          <span v-else class="truncate" :title="title">{{ title }}</span>
+        </h2>
+        <button v-if="canMute && !showGroupDetails" type="button" class="ui-icon-button" :disabled="busy"
+          aria-controls="conversation-mute-menu" :aria-expanded="muteMenuOpen" :aria-pressed="muteActive"
+          aria-label="免打扰" title="免打扰"
+          @click="muteMenuOpen = !muteMenuOpen">
+          <UiIcon :name="muteActive ? 'bellOff' : 'bell'" /><span class="sr-only">免打扰</span>
+        </button>
+        <button v-if="group && activeJoined" ref="groupDetailsTrigger" type="button" class="ui-icon-button messages__details-trigger"
+          aria-label="群聊详情" title="群聊详情" aria-controls="group-details" :aria-expanded="showGroupDetails" @click="manage">
+          <UiIcon name="users" />
+        </button>
+        <button v-if="canInvite && !showGroupDetails" type="button" class="ui-icon-button messages__invite-trigger" :disabled="busy" aria-label="邀请好友入群" title="邀请好友入群"
+          :aria-expanded="inviteOpen" aria-controls="group-invite-panel" @click="toggleInvite">
+          <UiIcon name="userPlus" />
+        </button>
+        <button v-if="direct" type="button" class="ui-icon-button" :disabled="busy"
+          :title="direct.blockedByMe ? '解除拉黑' : '拉黑'" :aria-pressed="direct.blockedByMe" @click="setBlocked(direct.peer.id, !direct.blockedByMe)">
+          <UiIcon name="ban" /><span class="sr-only">{{ direct.blockedByMe ? '解除拉黑' : '拉黑' }}</span>
         </button>
       </header>
 
-      <div v-if="managerOpen && group" class="messages__management ui-scroll-on-interaction space-y-3">
-        <div v-for="member in members" :key="member.user.id" class="flex flex-wrap items-center gap-2 text-sm">
-          <span class="min-w-0 flex-1">{{ member.user.name }}<span v-if="member.user.id === group.ownerId" class="ui-muted ml-2">群主</span>
-            <span v-else-if="member.state === 'INVITED'" class="ui-muted ml-2">待加入</span></span>
-          <template v-if="owner && member.user.id !== userId">
-            <button v-if="member.state === 'JOINED'" type="button" class="ui-button" :disabled="busy" @click="transfer(member.user)">转让群主</button>
-            <button type="button" class="ui-button" :disabled="busy" @click="remove(member.user.id)">{{ member.state === 'INVITED' ? '取消邀请' : '移除' }}</button>
-          </template>
-        </div>
-        <form v-if="owner" class="space-y-2" @submit.prevent="invite">
-          <ChatFriendPicker v-model="selectedInvite" :exclude="members.map(member => member.user.id)" :limit="1" />
-          <button type="submit" class="ui-button" :disabled="busy || !selectedInvite.length">邀请入群</button>
-        </form>
+      <div v-if="muteMenuOpen && canMute && !showGroupDetails" id="conversation-mute-menu" class="messages__mute-menu" role="group" aria-label="会话免打扰设置">
+        <p v-if="muteActive" class="ui-muted text-xs" role="status">{{ muteDescription }}</p>
         <div class="flex flex-wrap gap-2">
-          <button v-if="Number.isSafeInteger(userId)" type="button" class="ui-button" :disabled="busy" @click="remove(userId)">退出群聊</button>
-          <button v-if="owner" type="button" class="ui-button" :disabled="busy" @click="closeGroup">解散群聊</button>
+          <button type="button" class="ui-button" :disabled="busy" @click="changeMute('HOUR')">1 小时</button>
+          <button type="button" class="ui-button" :disabled="busy" @click="changeMute('EIGHT_HOURS')">8 小时</button>
+          <button type="button" class="ui-button" :disabled="busy" @click="changeMute('DAY')">24 小时</button>
+          <button type="button" class="ui-button" :disabled="busy" @click="changeMute('FOREVER')">永久</button>
+          <button v-if="muteActive" type="button" class="ui-button" :disabled="busy" @click="clearMute">解除免打扰</button>
         </div>
       </div>
 
+      <GroupInvitePanel
+        v-if="inviteOpen && canInvite && group && !showGroupDetails"
+        v-model="selectedInvite"
+        :busy="busy"
+        :loading="inviteMembersLoading"
+        :ready="inviteSnapshotReady"
+        :error="inviteError"
+        :status="inviteStatus"
+        :exclude="members.map(member => member.user.id)"
+        @close="toggleInvite"
+        @retry="refreshMembers(true)"
+        @send="invite"
+      />
+
       <div v-if="roomError" class="messages__content" role="alert"><p class="ui-error">{{ roomError }}</p>
-        <button type="button" class="ui-button" @click="loadRoom">重试</button></div>
+        <button type="button" class="ui-button" @click="loadRoom"><UiIcon name="refresh" />重试</button></div>
       <div v-else-if="invited" class="messages__content">
-        <p class="text-sm">你收到了加入「{{ title }}」的邀请。</p>
+        <p class="ui-muted text-sm">群聊邀请</p>
         <div class="flex flex-wrap gap-2">
           <button type="button" class="ui-button-primary" :disabled="busy" @click="respond(true)">加入群聊</button>
           <button type="button" class="ui-button" :disabled="busy" @click="respond(false)">拒绝</button>
@@ -771,20 +1027,25 @@ onUnmounted(() => {
         <button v-if="hasOlder" type="button" class="ui-button mx-auto" :disabled="loadingOlder || polling" @click="older">加载更早的消息</button>
         <p v-if="roomLoading" class="ui-muted text-center text-sm" role="status">正在加载消息…</p>
         <p v-else-if="!messages.length" class="ui-muted text-center text-sm">暂无消息</p>
-        <article v-for="message in messages" :key="message.id" class="messages__bubble"
-          :class="{ 'messages__bubble--mine': message.sender.id === userId }">
-          <div class="ui-muted flex flex-wrap items-center gap-2 text-xs">
-            <span>{{ message.sender.name }}</span>
-            <time :datetime="message.createdAt">{{ new Date(message.createdAt).toLocaleString('zh-CN') }}</time>
-            <button v-if="message.sender.id !== userId && message.content !== null" class="underline" type="button"
-              :aria-label="'举报来自 ' + message.sender.name + ' 的消息'" @click="openReport(message)">举报</button>
-            <button v-if="canRecall(message)" type="button" class="underline" :disabled="busy"
-              @click="recallMessage(message)">撤回</button>
-          </div>
-          <p class="messages__text">{{ message.recalled ? '消息已撤回' : (message.content ?? '消息已被隐藏') }}</p>
-        </article>
+        <template v-for="{ message, label } in timeline" :key="message.id">
+          <time v-if="label" class="messages__timeline-time ui-muted" :datetime="message.createdAt">{{ label }}</time>
+          <article class="messages__bubble" :class="{ 'messages__bubble--mine': message.sender.id === userId }">
+            <ChatAvatar class="messages__sender" :name="message.sender.name"
+              :url="message.sender.avatarUrl || (message.sender.id === userId ? auth.user?.avatarUrl : null)" />
+            <div class="messages__bubble-body">
+              <div class="messages__bubble-meta ui-muted flex flex-wrap items-center gap-2 text-xs">
+                <span>{{ message.sender.name }}</span>
+                <button v-if="message.sender.id !== userId && message.content !== null" class="messages__message-action" type="button"
+                  :aria-label="'举报来自 ' + message.sender.name + ' 的消息'" title="举报" @click="openReport(message)"><UiIcon name="report" /></button>
+                <button v-if="canRecall(message)" type="button" class="messages__message-action" :disabled="busy"
+                  aria-label="撤回" title="撤回" @click="recallMessage(message)"><UiIcon name="back" /></button>
+              </div>
+              <p class="messages__text" :title="new Date(message.createdAt).toLocaleString('zh-CN')">{{ message.recalled ? '消息已撤回' : (message.content ?? '消息已被隐藏') }}</p>
+            </div>
+          </article>
+        </template>
       </div>
-      <div v-if="actionError" class="ui-error mx-4 mb-2" role="alert">{{ actionError }}</div>
+      <div v-if="actionError && !showGroupDetails" class="ui-error mx-4 mb-2" role="alert">{{ actionError }}</div>
       <div v-if="!roomError && !invited && !roomLoading" class="messages__composer">
         <button v-if="newMessages" type="button" class="ui-button" @click="jumpToLatest">有新消息 · 查看</button>
         <div v-if="direct?.canDecide" class="flex flex-wrap items-center gap-2">
@@ -797,66 +1058,183 @@ onUnmounted(() => {
             今日非好友私信剩余 {{ direct.quota.remaining }} / {{ direct.quota.limit }} 条
             <span v-if="!direct.quota.remaining"> · {{ resetTime(direct.quota) }}恢复</span>
           </p>
-          <form class="flex items-end gap-2" @submit.prevent="send">
-            <textarea v-model="draft" class="ui-field min-w-0 flex-1 resize-y" maxlength="1000" rows="2"
-              aria-label="消息内容" placeholder="输入消息" :disabled="busy" />
-            <button type="submit" class="ui-button-primary shrink-0"
-              :disabled="busy || !draft.trim() || Boolean(direct && !(direct.friend ?? direct.mutual) && !direct.quota.remaining && !retry)"
-            >{{ busy ? '发送中' : '发送' }}</button>
-          </form>
+          <ChatComposer
+            :key="group ? 'group-' + group.id : 'peer-' + direct?.peer.id"
+            v-model="draft"
+            :busy="busy"
+            :limit-reached="Boolean(direct && !(direct.friend ?? direct.mutual) && !direct.quota.remaining && !retry)"
+            @send="send"
+          />
         </template>
         <p v-else-if="direct && !direct.canDecide" class="ui-muted text-sm">
           {{ direct.state === 'PENDING' && !direct.blockedByMe ? '等待对方接受消息请求' : '当前无法发送消息' }}
         </p>
       </div>
+      </div>
+      <GroupDetailsPanel
+        v-if="group && showGroupDetails"
+        :group="group"
+        :members="members"
+        :current-user-id="userId"
+        :owner="owner"
+        :can-invite="canInvite"
+        :busy="busy"
+        :loading="membersLoading"
+        :error="memberError"
+        :action-error="actionError"
+        :mute-ready="muteReady"
+        :mute-active="muteActive"
+        :mute-description="muteDescription"
+        :mute-menu-open="muteMenuOpen"
+        :invite-open="inviteOpen && canInvite"
+        @close="manage"
+        @retry="refreshMembers()"
+        @invite="toggleInvite"
+        @toggle-mute="muteMenuOpen = !muteMenuOpen"
+        @mute="changeMute"
+        @unmute="clearMute"
+        @transfer="transfer"
+        @remove="remove"
+        @dissolve="closeGroup"
+      >
+        <template #invite>
+          <GroupInvitePanel
+            v-model="selectedInvite"
+            :busy="busy"
+            :loading="inviteMembersLoading"
+            :ready="inviteSnapshotReady"
+            :error="inviteError"
+            :status="inviteStatus"
+            :exclude="members.map(member => member.user.id)"
+            @close="toggleInvite"
+            @retry="refreshMembers(true)"
+            @send="invite"
+          />
+        </template>
+      </GroupDetailsPanel>
     </section>
-    <div v-else class="messages__empty ui-muted">选择一个会话，或从好友列表开始私信</div>
+    <div v-else class="messages__empty">
+      <div class="messages__empty-heading">
+        <BrandIllustration name="dialog" class="messages__empty-illustration" />
+        <h2>{{ previews.length ? '选择一个会话' : '从一段对话开始' }}</h2>
+      </div>
+      <div v-if="!previews.length" class="messages__empty-actions">
+        <RouterLink :to="{ name: 'users' }" class="ui-button-primary"><UiIcon name="search" />查找用户</RouterLink>
+        <button type="button" class="ui-button" @click="changeTab('friends')"><UiIcon name="users" />查看好友</button>
+      </div>
+    </div>
 
     <ReportDialog v-if="reportOpen" v-model="reportOpen" target-type="CHAT_MESSAGE" :target-id="reportId" :is-logged-in="auth.isLoggedIn" />
+    <ConfirmDialog
+      v-if="confirmation"
+      v-bind="confirmation"
+      @confirm="settleConfirmation(true)"
+      @cancel="settleConfirmation(false)"
+    />
   </section>
 </template>
 
 <style scoped>
 .messages {
   display: grid;
-  grid-template-columns: minmax(13rem, 0.42fr) minmax(0, 1fr);
+  width: 100%;
+  grid-template-columns: clamp(16rem, 26%, 19rem) minmax(0, 1fr);
   min-width: 0;
   min-height: 28rem;
   height: clamp(28rem, calc(100dvh - 9rem), 56rem);
   overflow: hidden;
 }
 .messages__list, .messages__main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
-.messages__list { border-inline-end: 1px solid var(--ui-border); }
+.messages__main { overflow: hidden; }
+.messages__conversation { display: flex; flex: 1; min-width: 0; min-height: 0; flex-direction: column; }
+.messages__main--group-details { display: grid; grid-template-columns: minmax(0, 1fr) clamp(20rem, 31%, 25rem); }
+.messages__main--group-details :deep(.group-details) { border-inline-start: 1px solid var(--ui-border); }
+.messages__list { border-inline-end: 1px solid var(--ui-border); background: color-mix(in srgb, var(--ui-subtle) 28%, var(--ui-surface)); }
 .messages__top, .messages__header {
-  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
-  padding: 0.85rem 1rem; border-block-end: 1px solid var(--ui-border);
+  display: flex; flex: none; align-items: center; justify-content: space-between; gap: 0.25rem;
+  min-height: 3.75rem; padding: .35rem 1rem; border-block-end: 1px solid var(--ui-border);
+  user-select: none;
 }
-.messages__top .ui-title { font-size: 1.125rem; white-space: nowrap; }
-.messages__tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; padding: 0.5rem; }
-.messages__tab { padding: 0.5rem 0.55rem; border-radius: 0.5rem; font-size: 0.875rem; color: var(--ui-muted); }
-.messages__tab[aria-pressed="true"], .messages__entry[aria-pressed="true"] { background: var(--ui-subtle); color: var(--ui-accent); }
-.messages__entries { flex: 1; overflow: auto; padding: 0.25rem 0.5rem 0.75rem; }
-.messages__entry { width: 100%; display: grid; gap: 0.2rem; padding: 0.65rem 0.75rem; text-align: start; border-radius: 0.6rem; }
-.messages__entry:hover, .messages__tab:hover { background: var(--ui-subtle); }
+.messages__top .ui-title { font-size: 1.0625rem; white-space: nowrap; }
+.messages__top-actions { display: flex; }
+.messages__header-avatar { font-size: .82rem; }
+.messages__invite-trigger[aria-expanded="true"],
+.messages__details-trigger[aria-expanded="true"] { background: var(--ui-accent-soft); color: var(--ui-accent); }
+.messages__title { cursor: default; user-select: none; }
+.messages :where(button:not(:disabled), a) { cursor: pointer; }
+.messages__tabs { display: flex; flex-wrap: wrap; gap: .2rem; padding: .5rem; border-block-end: 1px solid var(--ui-border); }
+.messages__tab { min-height: 36px; padding: .45rem .48rem; border-radius: 0.5rem; font-size: 0.8rem; color: var(--ui-muted); }
+.messages__tab[aria-pressed="true"], .messages__entry[aria-pressed="true"] { background: var(--ui-accent-soft); color: var(--ui-accent); }
+.messages__entries { flex: 1; overflow: auto; padding: 0.35rem 0.5rem 0.75rem; }
+.messages__entry { width: 100%; display: grid; gap: 0.2rem; padding: 0.72rem 0.75rem; text-align: start; border-radius: 0.6rem; }
+.messages__entry:hover:not([aria-pressed="true"]), .messages__tab:hover:not([aria-pressed="true"]) { background: var(--ui-subtle); }
+.messages__entry-line { display: flex; min-width: 0; align-items: center; gap: 10px; }
+.messages__avatar, .messages__sender { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--ui-accent-soft); color: var(--ui-accent); font-size: .72rem; font-weight: 700; }
+.messages__avatar { width: 34px; height: 34px; flex: 0 0 auto; }
+.messages__sender { width: 32px; height: 32px; flex: 0 0 auto; font-size: .72rem; }
 .messages__dot { width: 0.48rem; height: 0.48rem; border-radius: 100%; flex: none; background: var(--ui-accent); }
+.messages__muted { color: var(--ui-muted); flex: none; font-size: 0.7rem; white-space: nowrap; }
 .messages__count { color: var(--ui-accent); margin-inline-start: 0.3rem; font-size: 0.75rem; }
-.messages__content { padding: 1rem; display: grid; gap: 0.75rem; align-content: start; overflow: auto; }
-.messages__empty { align-self: center; text-align: center; padding: 1rem; font-size: 0.875rem; }
-.messages__history { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 0.9rem; padding: 1rem; }
-.messages__management { overflow: auto; max-height: 48%; padding: 0.75rem 1rem; border-block-end: 1px solid var(--ui-border); }
-.messages__bubble { align-self: flex-start; max-width: 86%; }
-.messages__bubble--mine { align-self: flex-end; }
-.messages__text {
-  border: 1px solid var(--ui-border); border-radius: 0.75rem; padding: 0.55rem 0.75rem; margin-top: 0.25rem;
-  white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.9rem;
+.messages__content { min-height: 0; padding: 1rem; display: grid; gap: 0.75rem; align-content: start; overflow: auto; }
+.messages__subheader { display: flex; align-items: center; gap: 10px; border-block-end: 1px solid var(--ui-border); padding-block-end: .75rem; }
+.messages__empty { display: grid; align-content: center; text-align: center; padding: 1rem; font-size: 0.875rem; cursor: default; user-select: none; }
+.messages__empty-mobile { display: none; }
+.messages__empty h2, .messages__empty-mobile h2 { color: var(--ui-ink); font-size: 1.1rem; font-weight: 650; }
+.messages__empty-heading { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; }
+.messages__empty-illustration { width: 6rem; flex: none; }
+.messages__empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
+.messages__history {
+  flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column;
+  gap: 1.125rem; padding: clamp(.75rem, 2vw, 1.5rem);
+  background: color-mix(in srgb, var(--ui-subtle) 34%, var(--ui-surface));
 }
-.messages__bubble--mine .messages__text { background: var(--ui-subtle); }
-.messages__composer { display: grid; gap: 0.45rem; padding: 0.75rem 1rem; border-block-start: 1px solid var(--ui-border); }
+.messages__invite-panel { flex: none; max-height: min(28rem, 55%); overflow: auto; border-block-end: 1px solid var(--ui-border); }
+.messages__invite-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
+.messages__invite-panel .ui-success { color: var(--ui-success); font-size: .875rem; }
+.messages__management { overflow: auto; max-height: 48%; padding: 0.75rem 1rem; border-block-end: 1px solid var(--ui-border); }
+.messages__mute-menu { display: grid; gap: 0.45rem; padding: 0.65rem 1rem; border-block-end: 1px solid var(--ui-border); }
+.messages__bubble { align-self: flex-start; display: flex; align-items: flex-start; gap: .5rem; max-width: min(92%, 75ch); }
+.messages__bubble--mine { align-self: flex-end; flex-direction: row-reverse; }
+.messages__bubble-body { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.messages__bubble--mine .messages__bubble-body { align-items: flex-end; }
+.messages__bubble--mine .messages__bubble-meta { justify-content: flex-end; }
+.messages__timeline-time { align-self: center; font-size: .75rem; }
+.messages__message-action { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; }
+.messages__message-action svg { width: .9rem; height: .9rem; }
+.messages__message-action:hover { background: var(--ui-subtle); color: var(--ui-ink); }
+.messages__text {
+  max-width: 100%; padding: .5rem .75rem; margin-top: .2rem; line-height: 1.55;
+  border: 1px solid var(--ui-border); border-radius: 4px 11px 11px;
+  background: var(--ui-surface); white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9rem;
+}
+.messages__bubble--mine .messages__text {
+  border-start-start-radius: 11px; border-start-end-radius: 4px;
+  border-color: transparent; background: var(--ui-accent-soft);
+}
+.messages__composer { display: grid; flex: none; gap: .45rem; padding: .75rem 1rem; border-block-start: 1px solid var(--ui-border); }
 .messages__back { display: none; }
+@media (max-width: 1023px) {
+  .messages__main--group-details { grid-template-columns: minmax(0, 1fr); }
+  .messages__main--group-details > .messages__conversation { display: none; }
+  .messages__main--group-details :deep(.group-details) { border-inline-start: 0; }
+}
 @media (max-width: 767px) {
-  .messages { grid-template-columns: minmax(0, 1fr); height: clamp(25rem, calc(100dvh - 9rem), 56rem); min-height: 25rem; }
-  .messages--open .messages__list, .messages__empty { display: none; }
+  .messages { max-width: none; grid-template-columns: minmax(0, 1fr); height: clamp(25rem, calc(100dvh - 9rem), 56rem); min-height: 25rem; }
+  .messages--open .messages__list, .messages__empty, .messages__empty-desktop { display: none; }
+  .messages__empty-mobile { display: block; padding: 1rem 0; text-align: center; }
   .messages__list { border: 0; }
   .messages__back { display: inline-flex; }
+  .messages--open {
+    min-height: 13rem;
+    height: clamp(13rem, min(100dvh - 9rem, var(--mobile-viewport-height, 100dvh) - 4.75rem - env(safe-area-inset-top, 0px)), 56rem);
+  }
+}
+@media (min-width: 768px) { .messages__back { display: none; } }
+@media (max-width: 480px) {
+  .messages__top, .messages__header { padding-inline: .75rem; }
+  .messages__history { padding-inline: .75rem; }
+  .messages__composer { padding-inline: .75rem; }
+  .messages__tab { min-height: 44px; }
+  .messages__message-action { width: 36px; height: 36px; }
 }
 </style>

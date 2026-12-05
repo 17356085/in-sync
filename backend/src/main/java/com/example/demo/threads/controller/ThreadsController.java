@@ -11,6 +11,7 @@ import com.example.demo.search.service.ThreadSearchService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -54,8 +55,13 @@ public class ThreadsController {
             @RequestParam(value = "page", defaultValue = "1") int page,
             @RequestParam(value = "size", defaultValue = "20") int size
     ) {
-        Page<ThreadDto> p = threadSearchService.list(q, tag, sectionId, page, size);
-        return ResponseEntity.ok(PageResponse.from(p));
+        Long viewer = getViewerId();
+        if (viewer == null) {
+            return ResponseEntity.ok().varyBy(HttpHeaders.AUTHORIZATION)
+                    .body(PageResponse.from(threadSearchService.list(q, tag, sectionId, page, size)));
+        }
+        var visible = threadSearchService.listForViewer(viewer, q, tag, sectionId, page, size);
+        return privatePage(visible);
     }
 
     @GetMapping("/following")
@@ -64,7 +70,7 @@ public class ThreadsController {
             @RequestParam(value = "size", defaultValue = "10") int size
     ) {
         Page<ThreadDto> result = threadService.listFollowing(getUserId(), page, size);
-        return ResponseEntity.ok(PageResponse.from(result));
+        return privatePage(result);
     }
 
     @GetMapping(value = "/following", params = "pagination=cursor")
@@ -84,8 +90,12 @@ public class ThreadsController {
             @RequestParam(value = "page", defaultValue = "1") int page,
             @RequestParam(value = "size", defaultValue = "20") int size
     ) {
-        Page<ThreadDto> p = threadService.ranking(sectionId, page, size);
-        return ResponseEntity.ok(PageResponse.from(p));
+        Long viewer = getViewerId();
+        if (viewer == null) {
+            return ResponseEntity.ok().varyBy(HttpHeaders.AUTHORIZATION)
+                    .body(PageResponse.from(threadService.ranking(sectionId, page, size)));
+        }
+        return privatePage(threadService.rankingForViewer(viewer, sectionId, page, size));
     }
 
     @GetMapping("/{id}")
@@ -131,11 +141,22 @@ public class ThreadsController {
         return ResponseEntity.noContent().build();
     }
 
-    private Long getUserId() {
+    private ResponseEntity<PageResponse<ThreadDto>> privatePage(Page<ThreadDto> page) {
+        return ResponseEntity.ok().varyBy(HttpHeaders.AUTHORIZATION)
+                .cacheControl(CacheControl.noStore().cachePrivate()).body(PageResponse.from(page));
+    }
+
+    private Long getViewerId() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth != null && auth.isAuthenticated() && auth.getPrincipal() instanceof Long) {
             return (Long) auth.getPrincipal();
         }
+        return null;
+    }
+
+    private Long getUserId() {
+        Long viewer = getViewerId();
+        if (viewer != null) return viewer;
         throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "未登录");
     }
 }

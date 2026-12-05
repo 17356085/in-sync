@@ -20,6 +20,18 @@ class ChatGovernanceSecurityConfigurationTest {
     }
 
     @Test
+    void account_closure_is_listed_under_the_core_bound_governance_contract() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setRequestURI(ChatGovernanceSecurityConfiguration.ACCOUNT_CLOSURE_PATH);
+        request.addHeader(ChatGovernanceSecurityConfiguration.TOKEN_HEADER, TOKEN);
+
+        assertThat(ChatGovernanceSecurityConfiguration.PATHS)
+                .contains(ChatGovernanceSecurityConfiguration.ACCOUNT_CLOSURE_PATH);
+        assertThat(ChatGovernanceSecurityConfiguration.hasValidToken(request,
+                TOKEN.getBytes(StandardCharsets.UTF_8))).isTrue();
+    }
+
+    @Test
     void rejects_missing_wrong_and_duplicate_headers() {
         byte[] expected = TOKEN.getBytes(StandardCharsets.UTF_8);
 

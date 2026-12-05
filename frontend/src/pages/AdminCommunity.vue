@@ -1,12 +1,12 @@
 <template>
-  <section class="ui-page">
-    <header class="ui-page-header">
+  <section class="ui-page admin-page admin-community-page">
+    <header class="admin-heading">
       <div>
-        <p class="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--ui-accent)]">社区治理</p>
-        <h1 class="ui-title mt-1">社区管理</h1>
-        <p class="ui-description max-w-2xl">管理成员权限、版主分区和社区分区。每次变更都需要说明理由，并会留下可追溯记录。</p>
+        <h1 class="ui-title">社区管理</h1>
       </div>
-      <button v-if="viewState === 'allowed'" type="button" class="ui-button shrink-0" :disabled="usersLoading || sectionsLoading || auditLoading || pendingKey !== null" @click="refreshAll">刷新数据</button>
+      <button v-if="viewState === 'allowed'" type="button" class="ui-icon-button admin-refresh" aria-label="刷新数据" title="刷新数据" :disabled="usersLoading || sectionsLoading || auditLoading || pendingKey !== null" @click="refreshAll">
+        <UiIcon name="refresh" />
+      </button>
     </header>
 
     <section v-if="viewState === 'checking'" class="ui-panel ui-empty" role="status" aria-live="polite">正在验证社区管理权限...</section>
@@ -24,20 +24,19 @@
     </section>
 
     <template v-else-if="viewState === 'allowed'">
-      <p v-if="feedback" class="mb-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700 dark:border-green-900/60 dark:bg-green-950/30 dark:text-green-300" role="status" aria-live="polite">{{ feedback }}</p>
-      <p v-if="operationError" class="ui-error mb-4" role="alert" aria-live="assertive">{{ operationError }}</p>
+      <p v-if="feedback" class="admin-feedback" role="status" aria-live="polite">{{ feedback }}</p>
+      <p v-if="operationError" class="ui-error admin-feedback-error" role="alert" aria-live="assertive">{{ operationError }}</p>
 
-      <section class="ui-panel mb-6 overflow-hidden">
-        <div class="ui-toolbar">
+      <section class="ui-panel admin-record-panel">
+        <div class="admin-section-heading">
           <div>
-            <h2 class="font-semibold text-[var(--ui-ink)]">成员权限</h2>
-            <p class="mt-1 text-sm text-[var(--ui-muted)]">搜索成员后分别保存管理员权限、版主分区和发帖限制。</p>
+            <h2>成员权限</h2>
           </div>
         </div>
-        <form class="ui-toolbar" @submit.prevent="submitUserSearch">
+        <form class="admin-filter-bar" @submit.prevent="submitUserSearch">
           <label for="governance-user-search" class="sr-only">搜索用户名</label>
-          <input id="governance-user-search" v-model="searchQuery" class="ui-field flex-1" type="search" maxlength="128" placeholder="搜索用户名" autocomplete="off">
-          <button type="submit" class="ui-button-primary" :disabled="usersLoading || pendingKey !== null">搜索</button>
+          <input id="governance-user-search" v-model="searchQuery" class="ui-field admin-search-field" type="search" maxlength="128" placeholder="搜索用户名" autocomplete="off">
+          <button type="submit" class="ui-button-primary admin-filter-submit" aria-label="搜索" title="搜索" :disabled="usersLoading || pendingKey !== null"><UiIcon name="search" /><span class="sr-only">搜索</span></button>
         </form>
 
         <div v-if="usersLoading" class="space-y-3 p-4" role="status" aria-live="polite">
@@ -49,24 +48,23 @@
         </div>
         <div v-else-if="users.length === 0" class="ui-empty" role="status" aria-live="polite">
           <h2>没有找到成员</h2>
-          <p>换一个用户名或清空搜索条件再试。</p>
         </div>
         <ul v-else>
-          <li v-for="user in users" :key="String(user.id)" class="ui-list-row">
+          <li v-for="user in users" :key="String(user.id)" class="admin-record-row governance-member-row">
             <details class="governance-member">
             <summary class="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 class="font-semibold text-[var(--ui-ink)]">{{ user.username }}</h3>
                 <p class="text-xs text-[var(--ui-muted)]">成员 #{{ user.id }}<span v-if="user.admin"> · 管理员</span></p>
               </div>
-              <span class="flex flex-wrap items-center gap-2">
+              <span class="governance-member-status">
                 <span v-if="user.postingRestricted" class="ui-tag text-red-700 dark:text-red-300">发帖受限</span>
                 <span v-else class="ui-tag">正常发帖</span>
-                <span class="text-sm font-medium text-[var(--ui-accent)]">管理权限 <span aria-hidden="true">⌄</span></span>
+                <span class="governance-member-open">管理权限 <span aria-hidden="true">⌄</span></span>
               </span>
             </summary>
 
-            <div class="governance-user-grid mt-5">
+            <div class="governance-user-grid">
               <section class="governance-control">
                 <h4>管理员权限</h4>
                 <p class="governance-help">管理员可以管理全站社区规则与成员权限。</p>
@@ -112,20 +110,20 @@
         <nav v-if="!usersLoading && !usersError && userTotalPages > 1" class="flex flex-col gap-3 border-t border-[var(--ui-border)] px-4 py-4 text-sm sm:flex-row sm:items-center sm:justify-between" aria-label="成员列表分页">
           <span class="text-[var(--ui-muted)]">共 {{ userTotal }} 位成员</span>
           <div class="ui-pagination-controls">
-            <button type="button" class="ui-button" :disabled="userPage <= 1 || usersLoading || pendingKey !== null" @click="goToUserPage(userPage - 1)">上一页</button>
+            <button type="button" class="ui-icon-button" aria-label="上一页" title="上一页" :disabled="userPage <= 1 || usersLoading || pendingKey !== null" @click="goToUserPage(userPage - 1)"><UiIcon name="previous" /><span class="sr-only">上一页</span></button>
             <span class="ui-page-position ui-muted">第 {{ userPage }} / {{ userTotalPages }} 页</span>
-            <button type="button" class="ui-button" :disabled="userPage >= userTotalPages || usersLoading || pendingKey !== null" @click="goToUserPage(userPage + 1)">下一页</button>
+            <button type="button" class="ui-icon-button" aria-label="下一页" title="下一页" :disabled="userPage >= userTotalPages || usersLoading || pendingKey !== null" @click="goToUserPage(userPage + 1)"><UiIcon name="next" /><span class="sr-only">下一页</span></button>
           </div>
         </nav>
       </section>
 
-      <section class="ui-panel mb-6 overflow-hidden">
-        <div class="ui-toolbar">
+      <section class="ui-panel admin-record-panel">
+        <div class="admin-section-heading">
           <div>
-            <h2 class="font-semibold text-[var(--ui-ink)]">社区分区</h2>
-            <p class="mt-1 text-sm text-[var(--ui-muted)]">调整分区显示、规则和归档状态。</p>
+            <h2>社区分区</h2>
+            <p>调整分区显示、规则和归档状态。</p>
           </div>
-          <button type="button" class="ui-button" :disabled="pendingKey !== null" @click="startNewSection">新建分区</button>
+          <button type="button" class="ui-button admin-section-action" :disabled="pendingKey !== null" @click="startNewSection">新建分区</button>
         </div>
         <form class="governance-section-form border-b border-[var(--ui-border)] p-4 sm:p-5" @submit.prevent="saveSection">
           <div class="grid gap-4 sm:grid-cols-2">
@@ -156,31 +154,31 @@
         </form>
         <div v-if="sectionsLoading" class="ui-empty" role="status" aria-live="polite">正在加载分区...</div>
         <div v-else-if="sectionsError" class="ui-error m-4" role="alert">{{ sectionsError }}<button type="button" class="ui-button mt-3" @click="loadSections()">重试</button></div>
-        <ul v-else-if="sections.length" class="divide-y divide-[var(--ui-border)]">
-          <li v-for="section in sections" :key="String(section.id)" class="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-start sm:justify-between sm:px-5">
+        <ul v-else-if="sections.length" class="admin-record-list">
+          <li v-for="section in sections" :key="String(section.id)" class="admin-record-row admin-section-row">
             <div class="min-w-0">
               <h3 class="font-semibold text-[var(--ui-ink)]">{{ section.name }} <span class="text-xs font-normal text-[var(--ui-muted)]">/{{ section.slug }}</span></h3>
               <p class="mt-1 text-sm text-[var(--ui-muted)]">{{ section.description || '暂无简介' }}</p>
               <div class="mt-2 flex flex-wrap gap-2 text-xs"><span class="ui-tag">{{ section.visible ? '导航显示' : '不在导航显示' }}</span><span class="ui-tag">{{ section.archived ? '已归档' : '正常' }}</span></div>
             </div>
-            <button type="button" class="ui-button shrink-0" :disabled="pendingKey !== null" @click="editSection(section)">编辑</button>
+            <button type="button" class="ui-icon-button" aria-label="编辑" title="编辑分区" :disabled="pendingKey !== null" @click="editSection(section)"><UiIcon name="edit" /><span class="sr-only">编辑</span></button>
           </li>
         </ul>
         <div v-else class="ui-empty" role="status">暂无分区。</div>
       </section>
 
-      <section class="ui-panel overflow-hidden">
-        <div class="ui-toolbar">
+      <section class="ui-panel admin-record-panel">
+        <div class="admin-section-heading">
           <div>
-            <h2 class="font-semibold text-[var(--ui-ink)]">变更记录</h2>
-            <p class="mt-1 text-sm text-[var(--ui-muted)]">记录管理员对成员和分区权限的操作。</p>
+            <h2>变更记录</h2>
+            <p>记录管理员对成员和分区权限的操作。</p>
           </div>
         </div>
         <div v-if="auditLoading" class="ui-empty" role="status" aria-live="polite">正在加载记录...</div>
         <div v-else-if="auditError" class="ui-error m-4" role="alert">{{ auditError }}<button type="button" class="ui-button mt-3" @click="loadAudit()">重试</button></div>
         <div v-else-if="audit.length === 0" class="ui-empty" role="status">暂无变更记录。</div>
-        <ul v-else>
-          <li v-for="entry in audit" :key="String(entry.id)" class="ui-list-row">
+        <ul v-else class="admin-record-list">
+          <li v-for="entry in audit" :key="String(entry.id)" class="admin-record-row">
             <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
               <div class="min-w-0">
                 <p class="font-medium text-[var(--ui-ink)]">{{ auditActionLabel(entry.action) }} · {{ entry.targetType }} #{{ entry.targetId }}</p>
@@ -192,7 +190,11 @@
         </ul>
         <nav v-if="!auditLoading && !auditError && auditTotalPages > 1" class="flex flex-col gap-3 border-t border-[var(--ui-border)] px-4 py-4 text-sm sm:flex-row sm:items-center sm:justify-between" aria-label="变更记录分页">
           <span class="text-[var(--ui-muted)]">共 {{ auditTotal }} 条记录</span>
-          <div class="ui-pagination-controls"><button type="button" class="ui-button" :disabled="auditPage <= 1 || auditLoading || pendingKey !== null" @click="goToAuditPage(auditPage - 1)">上一页</button><span class="ui-page-position ui-muted">第 {{ auditPage }} / {{ auditTotalPages }} 页</span><button type="button" class="ui-button" :disabled="auditPage >= auditTotalPages || auditLoading || pendingKey !== null" @click="goToAuditPage(auditPage + 1)">下一页</button></div>
+          <div class="ui-pagination-controls">
+            <button type="button" class="ui-icon-button" aria-label="上一页" title="上一页" :disabled="auditPage <= 1 || auditLoading || pendingKey !== null" @click="goToAuditPage(auditPage - 1)"><UiIcon name="previous" /><span class="sr-only">上一页</span></button>
+            <span class="ui-page-position ui-muted">第 {{ auditPage }} / {{ auditTotalPages }} 页</span>
+            <button type="button" class="ui-icon-button" aria-label="下一页" title="下一页" :disabled="auditPage >= auditTotalPages || auditLoading || pendingKey !== null" @click="goToAuditPage(auditPage + 1)"><UiIcon name="next" /><span class="sr-only">下一页</span></button>
+          </div>
         </nav>
       </section>
     </template>
@@ -220,6 +222,7 @@ import {
 } from '@/api/governance'
 import { useAuthStore } from '@/stores/auth'
 import { getStoredAccessToken } from '@/utils/authStorage'
+import UiIcon from '@/components/UiIcon.vue'
 import type { Id } from '@/types'
 
 type ViewState = 'checking' | 'allowed' | 'denied' | 'error'
@@ -431,6 +434,30 @@ onBeforeUnmount(() => { disposed = true; lifecycle += 1; usersSeq += 1; sections
 </script>
 
 <style scoped>
+.admin-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
+.admin-refresh { flex: none; }
+.admin-feedback { margin-bottom: 12px; padding: 11px 14px; border: 1px solid #86efac; border-radius: 8px; color: #166534; background: #f0fdf4; font-size: .8125rem; line-height: 1.55; }
+.dark .admin-feedback { border-color: #166534; color: #bbf7d0; background: #052e16; }
+.admin-feedback-error { margin-bottom: 12px; }
+.admin-record-panel { overflow: hidden; margin-bottom: 20px; }
+.admin-record-panel:last-child { margin-bottom: 0; }
+.admin-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 16px 18px; border-bottom: 1px solid var(--ui-border); background: color-mix(in srgb, var(--ui-subtle) 38%, var(--ui-surface)); }
+.admin-section-heading h2 { color: var(--ui-ink); font-size: .95rem; font-weight: 700; }
+.admin-section-heading p { margin-top: 4px; color: var(--ui-muted); font-size: .75rem; line-height: 1.5; }
+.admin-section-action { flex: none; }
+.admin-filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--ui-border); }
+.admin-search-field { min-width: 220px; flex: 1 1 240px; }
+.admin-filter-submit { flex: none; }
+.admin-record-list { min-width: 0; }
+.admin-record-row { min-width: 0; padding: 18px; border-bottom: 1px solid var(--ui-border); }
+.admin-record-row:last-child { border-bottom: 0; }
+.governance-member-row { padding-block: 18px; }
+.governance-member-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.governance-member-open { color: var(--ui-accent); font-size: .8125rem; font-weight: 650; }
+.admin-section-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.admin-section-row h3 { overflow-wrap: anywhere; }
+.governance-section-form { border-bottom: 1px solid var(--ui-border); background: color-mix(in srgb, var(--ui-subtle) 24%, var(--ui-surface)); }
+.governance-section-form label { font-size: .8125rem; }
 .governance-user-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; }
 .governance-member summary { min-height: 48px; list-style: none; cursor: pointer; }
 .governance-member summary::-webkit-details-marker { display: none; }
@@ -442,4 +469,18 @@ onBeforeUnmount(() => { disposed = true; lifecycle += 1; usersSeq += 1; sections
 .governance-help { margin-top: .35rem; color: var(--ui-muted); font-size: .8rem; line-height: 1.5; }
 .governance-check input { width: 1.1rem; height: 1.1rem; accent-color: var(--ui-accent); }
 @media (min-width: 900px) { .governance-user-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 720px) {
+  .admin-heading { align-items: flex-start; }
+  .admin-section-heading { align-items: flex-start; flex-direction: column; }
+  .admin-section-action { width: 100%; }
+  .admin-filter-bar { padding-inline: 14px; }
+  .admin-record-row { padding-inline: 14px; }
+  .admin-section-row { flex-direction: column; }
+  .admin-section-row > .ui-button { width: 100%; }
+}
+@media (max-width: 460px) {
+  .admin-heading { display: block; }
+  .admin-refresh { width: 44px; margin-top: 12px; margin-left: auto; }
+  .admin-search-field, .admin-filter-submit { flex: 1 1 100%; width: 100%; }
+}
 </style>

@@ -9,6 +9,8 @@ export type InsertAction = 'bold' | 'italic' | 'quote' | 'code' | 'heading' | 'l
 
 export interface MarkdownTextareaProps {
   modelValue: string
+  live?: boolean
+  id?: string
   rows?: number
   maxLength?: number
   placeholder?: string
@@ -25,17 +27,26 @@ interface MarkdownTextareaEmit {
   (event: 'update:modelValue', value: string): void
 }
 
+export interface MarkdownEditorSurface {
+  getValue(): string
+  getSelection(): { start: number; end: number }
+  focus(start?: number, end?: number): void
+  applyResult(value: string, start: number, end: number): void
+}
+
 export function useMarkdownTextareaState(
   props: MarkdownTextareaProps,
   emit: MarkdownTextareaEmit,
 ) {
   const textareaRef = ref<HTMLTextAreaElement | null>(null)
+  const liveSurfaceRef = ref<MarkdownEditorSurface | null>(null)
   const rootRef = ref<HTMLElement | null>(null)
   const isComposing = ref(false)
+  const sourceMode = ref(false)
   const showPreview = ref(!props.previewDefaultCollapsed)
   const markdownRenderer = createMarkdownRenderer({ katex: true, normalizeImages: true })
 
-  const previewHtml = computed(() => renderMarkdown(markdownRenderer, props.modelValue))
+  const previewHtml = computed(() => props.live ? '' : renderMarkdown(markdownRenderer, props.modelValue))
   const contentLength = computed(() => String(props.modelValue || '').length)
 
   function isDisabled(): boolean {
@@ -48,6 +59,14 @@ export function useMarkdownTextareaState(
   }
 
   function focusTextarea(start?: number, end?: number, preserveFocus = false): void {
+    if (props.live) {
+      nextTick(() => {
+        const surface = liveSurfaceRef.value
+        if (!surface || isComposing.value) return
+        surface.focus(start, end)
+      })
+      return
+    }
     nextTick(() => {
       const element = textareaRef.value
       if (!element || isComposing.value) return
@@ -61,6 +80,9 @@ export function useMarkdownTextareaState(
 
   function getSelection() {
     const current = String(props.modelValue || '')
+    if (props.live && liveSurfaceRef.value) {
+      return liveSurfaceRef.value.getSelection()
+    }
     return {
       start: textareaRef.value?.selectionStart ?? current.length,
       end: textareaRef.value?.selectionEnd ?? current.length,
@@ -69,8 +91,21 @@ export function useMarkdownTextareaState(
 
   function applyResult(value: string, start: number, end: number): void {
     if (isDisabled()) return
+    if (props.live && liveSurfaceRef.value) {
+      // LiveMarkdownSurface applies the transaction and emits one update. Do
+      // not emit here as well or a toolbar action would be persisted twice.
+      liveSurfaceRef.value.applyResult(value, start, end)
+      return
+    }
     updateValue(value)
     focusTextarea(start, end)
+  }
+
+  function getEditorValue(): string {
+    if (props.live && liveSurfaceRef.value) {
+      return String(liveSurfaceRef.value.getValue() || '')
+    }
+    return String(props.modelValue || '')
   }
 
   function replaceSelectedBlock(
@@ -78,7 +113,7 @@ export function useMarkdownTextareaState(
     fallback: string,
   ): void {
     const selection = getSelection()
-    const currentValue = String(props.modelValue || '')
+    const currentValue = getEditorValue()
     const selected = currentValue.slice(selection.start, selection.end) || fallback
     const transformed = transform(selected)
     const nextValue = `${currentValue.slice(0, selection.start)}${transformed.value}${currentValue.slice(selection.end)}`
@@ -123,7 +158,7 @@ export function useMarkdownTextareaState(
     submitImagePanel,
     submitLinkPanel,
   } = useMarkdownUrlPanels({
-    getValue: () => String(props.modelValue || ''),
+    getValue: getEditorValue,
     getSelection,
     focusTextarea,
     applyResult,
@@ -134,7 +169,7 @@ export function useMarkdownTextareaState(
   function insertMarkdown(action: InsertAction): void {
     if (isDisabled()) return
     const selection = getSelection()
-    const currentValue = String(props.modelValue || '')
+    const currentValue = getEditorValue()
 
     if (action === 'bold') {
       const result = wrapSelection(currentValue, '**', '**', selection, '粗体文本')
@@ -221,8 +256,14 @@ export function useMarkdownTextareaState(
   function onTextareaKeydown(event: KeyboardEvent): void {
     if (isDisabled()) return
     if (isComposing.value) return
+    handleEditorKeydown(event)
+  }
+
+  function handleEditorKeydown(event: KeyboardEvent): void {
+    if (isDisabled()) return
+    if (isComposing.value) return
     handleMarkdownKeydown(event, {
-      value: String(props.modelValue || ''),
+      value: getEditorValue(),
       selection: getSelection(),
       showLinkPanel: showLinkPanel.value,
       showImagePanel: showImagePanel.value,
@@ -230,6 +271,21 @@ export function useMarkdownTextareaState(
       closeImagePanel,
       applyResult,
     })
+  }
+
+  function onLiveUpdate(value: string): void {
+    if (!props.live || isDisabled()) return
+    updateValue(String(value || ''))
+  }
+
+  function onLiveKeydown(event: KeyboardEvent): void {
+    if (!props.live) return
+    handleEditorKeydown(event)
+  }
+
+  function toggleSourceMode(): void {
+    if (isDisabled()) return
+    sourceMode.value = !sourceMode.value
   }
 
   function onDocumentPointerDown(event: MouseEvent): void {
@@ -276,14 +332,19 @@ export function useMarkdownTextareaState(
     onTextareaCompositionStart,
     onTextareaInput,
     onTextareaKeydown,
+    onLiveKeydown,
+    onLiveUpdate,
     previewHtml,
     rootRef,
+    liveSurfaceRef,
+    sourceMode,
     showImagePanel,
     showLinkPanel,
     showPreview,
     submitImagePanel,
     submitLinkPanel,
     textareaRef,
+    toggleSourceMode,
     closeImagePanel,
     closeLinkPanel,
   }

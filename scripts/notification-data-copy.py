@@ -12,7 +12,8 @@ import sys
 
 
 BATCH_SIZE = 500
-SCHEMA_VERSION = '4'
+SCHEMA_V4 = '4'
+SCHEMA_V5 = '5'
 
 
 @dataclass(frozen=True)
@@ -31,13 +32,24 @@ class Table:
         return f'INSERT INTO {self.name} ({self.columns}) VALUES ({placeholders})'
 
 
-TABLES = (
+TABLES_V4 = (
     Table('notifications', 'id,user_id,type,title,content,thread_id,target_id,target_type,'
           'read_flag,created_at,idempotency_key', 'id'),
     Table('notification_stream_cursor', 'user_id,next_sequence', 'user_id'),
     Table('notification_stream_event', 'user_id,sequence_id,notification_id,event_kind,occurred_at',
           'user_id,sequence_id'),
 )
+
+TABLES_V5 = (
+    TABLES_V4[0],
+    Table('notification_stream_cursor', 'user_id,next_sequence,account_closed', 'user_id'),
+    TABLES_V4[2],
+)
+
+TABLES_BY_VERSION = {
+    SCHEMA_V4: TABLES_V4,
+    SCHEMA_V5: TABLES_V5,
+}
 
 
 def connect(engine, role):
@@ -56,6 +68,14 @@ def connect(engine, role):
     return psycopg.connect(**settings, dbname=database, connect_timeout=10)
 
 
+def normalize_bool(value):
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int) and value in (0, 1):
+        return bool(value)
+    raise ValueError('Expected a boolean database value.')
+
+
 def begin(connection, engine, source):
     with connection.cursor() as cursor:
         if engine == 'mysql':
@@ -70,17 +90,20 @@ def begin(connection, engine, source):
             cursor.execute(f'SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, {mode}')
             if not source:
                 cursor.execute("SET LOCAL lock_timeout = '10s'")
-                names = ','.join(table.name for table in TABLES)
+                names = ','.join(table.name for table in TABLES_V4)
                 cursor.execute(f'LOCK TABLE {names} IN ACCESS EXCLUSIVE MODE')
         cursor.execute('SELECT version, success FROM notification_flyway_schema_history '
                        'WHERE version IS NOT NULL ORDER BY installed_rank DESC LIMIT 1')
-        if cursor.fetchone() != (SCHEMA_VERSION, True):
-            raise ValueError('Both databases must have the notification Flyway V4 schema.')
+        row = cursor.fetchone()
+        version = str(row[0]) if row else None
+        if version not in TABLES_BY_VERSION or not row or not normalize_bool(row[1]):
+            raise ValueError('Both databases must have a supported notification Flyway V4 or V5 schema.')
+        return version
 
 
-def require_empty(connection):
+def require_empty(connection, tables):
     with connection.cursor() as cursor:
-        for table in TABLES:
+        for table in tables:
             cursor.execute(f'SELECT {table.order.split(",")[0]} FROM {table.name} '
                            'LIMIT 1 FOR UPDATE')
             if cursor.fetchone() is not None:
@@ -108,6 +131,14 @@ def canonical_value(value):
     return value
 
 
+def normalized_row(table, row):
+    if table.name == 'notifications':
+        return (*row[:8], normalize_bool(row[8]), *row[9:])
+    if table.name == 'notification_stream_cursor' and len(row) == 3:
+        return (*row[:2], normalize_bool(row[2]))
+    return row
+
+
 def measure(connection, engine, table, writer=None):
     digest = hashlib.sha256()
     count = 0
@@ -117,7 +148,7 @@ def measure(connection, engine, table, writer=None):
         for row in batch:
             if table.name == 'notifications':
                 highest_id = row[0]
-                row = (*row[:8], bool(row[8]), *row[9:])
+            row = normalized_row(table, row)
             if writer is not None:
                 converted.append(row)
             values = tuple(canonical_value(value) for value in row)
@@ -130,12 +161,15 @@ def measure(connection, engine, table, writer=None):
 
 
 def copy(source, source_engine, target, target_engine):
-    begin(source, source_engine, source=True)
-    begin(target, target_engine, source=False)
-    require_empty(target)
+    source_version = begin(source, source_engine, source=True)
+    target_version = begin(target, target_engine, source=False)
+    if source_version != target_version:
+        raise ValueError('Source and destination notification schemas must use the same Flyway version.')
+    tables = TABLES_BY_VERSION[source_version]
+    require_empty(target, tables)
     evidence = {}
     with target.cursor() as writer:
-        for table in TABLES:
+        for table in tables:
             expected, highest_id = measure(source, source_engine, table, writer)
             actual, _ = measure(target, target_engine, table)
             if expected != actual:

@@ -1,0 +1,67 @@
+/* InSync Design System 2.0 — Primitive Tokens */
+:root {
+  /* Mist Blue (Primary Resonance) */
+  --ds-mist-50: #F4F6F9;
+  --ds-mist-100: #E8EDF4;
+  --ds-mist-200: #D1DBE8;
+  --ds-mist-300: #A2B2D0;
+  --ds-mist-400: #7B8FB3;
+  --ds-mist-500: #586E94;
+  --ds-mist-600: #536788;
+  --ds-mist-700: #435574;
+  --ds-mist-800: #35435D;
+  --ds-mist-900: #293448;
+
+  /* Warm Gold (Secondary Resonance & Starlight) */
+  --ds-gold-50: #FDF8EC;
+  --ds-gold-100: #FAF0D4;
+  --ds-gold-200: #F3DF9F;
+  --ds-gold-300: #E7B94F;
+  --ds-gold-400: #CF9B2E;
+  --ds-gold-500: #8D6212;
+  --ds-gold-600: #75500D;
+
+  /* Grey Sage & Warm Sand */
+  --ds-sage-100: #E5ECEA;
+  --ds-sage-400: #829692;
+  --ds-sage-600: #436E64;
+  --ds-sage-700: #2E6F52;
+
+  --ds-sand-100: #F4EEE5;
+  --ds-sand-200: #DED0BD;
+
+  /* Warm Paper Neutral Scale (Light) */
+  --ds-paper-0: #FFFEFB;
+  --ds-paper-50: #F8F5EE;
+  --ds-paper-100: #F0ECE4;
+  --ds-paper-200: #E5E0D8;
+  --ds-paper-300: #D8D1C5;
+  --ds-paper-600: #5E616B;
+  --ds-paper-800: #30343C;
+
+  /* Dusk Grey Neutral Scale (Dark) */
+  --ds-dusk-950: #202329;
+  --ds-dusk-900: #292D35;
+  --ds-dusk-850: #303540;
+  --ds-dusk-800: #353D4B;
+  --ds-dusk-700: #3B404A;
+  --ds-dusk-400: #AEB4C0;
+  --ds-dusk-100: #EAE7E0;
+
+  /* Semantic Status Primitives */
+  --ds-danger-50: #FCECED;
+  --ds-danger-300: #F49093;
+  --ds-danger-600: #B4383F;
+  --ds-danger-700: #992C32;
+  --ds-danger-900: #3F2427;
+
+  --ds-success-50: #EAF4EE;
+  --ds-success-300: #7EC8A3;
+  --ds-success-600: #2E6F52;
+  --ds-success-900: #23382F;
+
+  --ds-warning-50: #FBF3E0;
+  --ds-warning-300: #E8C06A;
+  --ds-warning-600: #8D6212;
+  --ds-warning-900: #3D3220;
+}

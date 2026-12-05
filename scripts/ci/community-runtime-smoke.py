@@ -1108,9 +1108,9 @@ class CommunityAcceptance(BaseAcceptance):
                     raise GateFailure("admin community UI reported access denied")
                 ordinary = self.identities['ordinary']
                 page.get_by_label('搜索用户名', exact=True).fill(ordinary.username)
-                search_form = page.locator('form.ui-toolbar').filter(has=page.get_by_label('搜索用户名', exact=True))
+                search_form = page.locator('form.admin-filter-bar').filter(has=page.get_by_label('搜索用户名', exact=True))
                 search_form.get_by_role('button', name='搜索', exact=True).click(timeout=int(self.browser_timeout * 1000))
-                row = page.locator('li.ui-list-row').filter(has=page.get_by_role('heading', name=ordinary.username, exact=True))
+                row = page.locator('li.governance-member-row').filter(has=page.get_by_role('heading', name=ordinary.username, exact=True))
                 row.locator('summary').click()
                 scope = row.get_by_label(self.sections['a']['name'], exact=True)
                 reason = row.locator(f'#moderator-reason-{ordinary.user_id}')
@@ -1180,8 +1180,9 @@ class CommunityAcceptance(BaseAcceptance):
                 body_text = page.locator("body").inner_text()
                 if str(report_id) not in body_text:
                     raise GateFailure(f"admin reports UI did not render pending report {report_id}")
-                row = page.locator('li.ui-list-row').filter(has_text=f'举报编号 #{report_id}')
-                row.get_by_role('button', name='隐藏内容', exact=True).click()
+                row = page.locator('li.admin-record-row').filter(has_text=f'举报编号 #{report_id}')
+                actions = row.locator('div.admin-record-actions')
+                actions.get_by_role('button', name='隐藏内容', exact=True).click()
                 row.get_by_label('隐藏内容理由（必填）', exact=True).fill('M4 browser reviewed spam')
                 with page.expect_response(lambda response: "/admin/reports/" in response.url and response.request.method == "POST", timeout=int(self.browser_timeout * 1000)):
                     row.get_by_role('button', name='确认隐藏内容', exact=True).click()
@@ -1190,7 +1191,7 @@ class CommunityAcceptance(BaseAcceptance):
                 page.get_by_label('显示状态', exact=True).select_option('HIDDEN')
                 page.get_by_role('button', name='应用筛选', exact=True).click()
                 page.get_by_text(f'举报编号 #{report_id}', exact=True).wait_for()
-                row.get_by_role('button', name='恢复内容', exact=True).click()
+                row.locator('div.admin-record-actions').get_by_role('button', name='恢复内容', exact=True).click()
                 row.get_by_label('恢复内容理由（必填）', exact=True).fill('M4 browser restore after review')
                 with page.expect_response(lambda response: '/admin/reports/' in response.url and response.request.method == 'POST', timeout=int(self.browser_timeout * 1000)):
                     row.get_by_role('button', name='确认恢复内容', exact=True).click()

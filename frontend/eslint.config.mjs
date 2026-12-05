@@ -51,6 +51,7 @@ export default tseslint.config(
     rules: {
       ...typescriptRules,
       'no-unused-vars': 'off',
+      'no-alert': 'error',
       'no-empty': ['error', { allowEmptyCatch: true }],
       'vue/no-unused-vars': 'error',
     },

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiIcon from '@/components/UiIcon.vue'
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 
 const dialogPanel = ref<HTMLElement | null>(null)
@@ -68,16 +69,16 @@ onBeforeUnmount(() => {
   <div class="ui-dialog-layer fixed inset-0 flex items-center justify-center p-4">
     <div class="absolute inset-0 bg-black/30" @click="onCancel"></div>
     <div ref="dialogPanel" class="ui-panel relative z-10 w-full max-w-sm" role="dialog" aria-modal="true" aria-labelledby="confirm-dialog-title" tabindex="-1" @keydown="onDialogKeydown">
-      <div class="flex items-center justify-between border-b border-gray-200 px-4 py-3 dark:border-gray-700">
+      <div class="flex items-center justify-between border-b border-[var(--ui-border)] px-4 py-3">
         <h3 id="confirm-dialog-title" class="text-base font-semibold">{{ title }}</h3>
-        <button class="rounded p-1 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-60" @click="onCancel" aria-label="关闭" :disabled="loading">✕</button>
+        <button type="button" class="ui-icon-button disabled:opacity-60" @click="onCancel" aria-label="关闭" title="关闭" :disabled="loading"><UiIcon name="close" /><span class="sr-only">关闭</span></button>
       </div>
-      <div class="px-4 py-4 text-sm text-gray-700 dark:text-gray-200">{{ message }}</div>
-      <div class="px-4 pb-4 flex items-center justify-end gap-2">
+      <div v-if="message" class="px-4 py-4 text-sm text-[var(--ui-ink)]">{{ message }}</div>
+      <div class="px-4 pb-4 flex items-center justify-end gap-2" :class="{ 'pt-4': !message }">
         <button class="ui-button" @click="onCancel" :disabled="loading">{{ cancelText }}</button>
         <button
           class="ui-button disabled:opacity-60 !text-white"
-    :class="danger ? 'bg-red-600 hover:bg-red-700' : 'bg-brandDay-600 dark:bg-brandNight-600 hover:bg-brandDay-700 dark:hover:bg-brandNight-700'"
+          :class="danger ? 'bg-[var(--ds-danger-600)] hover:bg-[var(--ds-danger-700)]' : 'bg-[var(--ui-primary)] hover:bg-[var(--ui-primary-hover)]'"
           @click="onConfirm"
           :disabled="loading"
         >

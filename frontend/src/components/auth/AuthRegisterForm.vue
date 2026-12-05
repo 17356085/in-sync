@@ -1,11 +1,5 @@
 <template>
   <form class="space-y-4 p-4 sm:p-5" @submit.prevent="onSubmitRegister">
-    <div class="ui-muted flex items-center gap-2.5 text-[10px] uppercase tracking-[0.18em]">
-      <span class="h-px flex-1 bg-gray-200 dark:bg-gray-700"></span>
-      <span>Register</span>
-      <span class="h-px flex-1 bg-gray-200 dark:bg-gray-700"></span>
-    </div>
-
     <div>
       <label for="auth-register-username" class="mb-1 block text-sm font-medium">用户名</label>
       <input
@@ -87,17 +81,13 @@
       </div>
     </div>
 
-    <div class="border border-gray-200 bg-[var(--ui-subtle)] px-3.5 py-2 text-xs ui-muted dark:border-gray-700">
-      已有账号？
-      <button type="button" class="text-[var(--ui-accent)] hover:underline" :disabled="submitting" @click="emit('switch-login')">返回登录</button>
-    </div>
-
     <AuthVerifyBlock v-if="verifyEnabled && showVerify" ref="verifyBlockRef" scene="register" />
 
-    <div class="flex items-center justify-end pt-0.5">
+    <div class="grid grid-cols-2 gap-3">
+      <button type="button" class="ui-button min-h-11" :disabled="submitting" @click="emit('switch-login')">返回登录</button>
       <button
         type="submit"
-        class="ui-button-primary disabled:opacity-60"
+        class="ui-button-primary min-h-11 disabled:opacity-60"
         :disabled="submitting"
       >
         {{ submitting ? '提交中…' : '注册' }}

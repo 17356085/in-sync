@@ -1,10 +1,14 @@
 <script setup lang="ts">
+import BrandIllustration from '@/components/BrandIllustration.vue'
+import ThreadListRow from '@/components/ThreadListRow.vue'
+import UiIcon from '@/components/UiIcon.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { listBookmarks, type BookmarkPage } from '@/api/bookmarkPages'
-import Pagination from '@/components/Pagination.vue'
 import { useAuthStore } from '@/stores/auth'
 import { getStoredAccessToken, hasRealToken } from '@/utils/authStorage'
+import { firstContentImage } from '@/utils/contentImage'
+import { markdownExcerpt } from '@/utils/markdownExcerpt'
 import type { Id } from '@/types'
 
 const authStore = useAuthStore()
@@ -12,6 +16,7 @@ const { token, user } = storeToRefs(authStore)
 
 const page = ref(1)
 const size = ref(10)
+const inputPage = ref('1')
 const loading = ref(true)
 const error = ref('')
 const bookmarks = ref<BookmarkPage>({ items: [], page: 1, size: 10, total: 0 })
@@ -267,6 +272,23 @@ function setPage(nextPage: number): void {
   void load(target)
 }
 
+function goToInputPage(): void {
+  const raw = String(inputPage.value || '').trim()
+  if (!raw || !/^\d+$/.test(raw)) {
+    inputPage.value = String(page.value || 1)
+    return
+  }
+  const parsed = Number(raw)
+  if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+    inputPage.value = String(page.value || 1)
+    return
+  }
+  setPage(Math.min(parsed, totalPages.value))
+  inputPage.value = String(page.value || 1)
+}
+
+watch(page, value => { inputPage.value = String(value || 1) }, { immediate: true })
+
 const stopSessionWatch = watch(
   [() => currentToken(), () => storedToken(), () => idKey(currentOwnerId())],
   () => {
@@ -311,10 +333,10 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section class="ui-page">
+  <section class="ui-page my-bookmarks">
     <h1 class="sr-only">我的收藏</h1>
 
-    <section class="ui-panel overflow-hidden">
+    <section class="ui-panel my-bookmarks__panel overflow-hidden">
       <div v-if="loading" role="status" class="ui-empty">正在加载收藏...</div>
 
       <div v-else-if="error" role="alert" class="ui-error m-4">
@@ -325,42 +347,52 @@ onUnmounted(() => {
       <div v-else-if="bookmarks.items.length === 0" class="ui-empty">
         <template v-if="page > 1">
           <h2>本页暂无收藏</h2>
-          <p>可以返回上一页继续查看。</p>
         </template>
-        <template v-else>
-          <h2>暂无收藏</h2>
-          <p>收藏帖子后，它们会出现在这里。</p>
-        </template>
+        <div v-else class="ui-empty-scene">
+          <div>
+            <h2>暂无收藏</h2>
+            <router-link to="/discover" class="ui-button-primary mt-4"><UiIcon name="search" />去发现帖子</router-link>
+          </div>
+          <BrandIllustration name="bookmarks-empty" />
+        </div>
       </div>
 
       <ul v-else>
-        <li v-for="item in bookmarks.items" :key="String(item.threadId)" class="ui-list-row">
-          <router-link :to="`/threads/${item.threadId}`" class="block min-w-0">
-            <h2 class="line-clamp-2 text-base font-semibold leading-6 text-[var(--ui-ink)] hover:text-[var(--ui-accent)]">
-              {{ item.title }}
-            </h2>
-            <div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-[var(--ui-muted)]">
-              <span class="ui-tag">{{ item.sectionName || '未分区' }}</span>
-              <span>收藏于 {{ formatBookmarkedAt(item.bookmarkedAt) }}</span>
-            </div>
-          </router-link>
-        </li>
+        <ThreadListRow v-for="item in bookmarks.items" :key="String(item.threadId)"
+          :to="`/threads/${item.threadId}`" :title="item.title"
+          :excerpt="markdownExcerpt(item.content, 180)" :image-url="firstContentImage(item.content)">
+          <template #meta>
+            <span class="ui-tag">{{ item.sectionName || '未分区' }}</span>
+            <time :datetime="item.bookmarkedAt">收藏于 {{ formatBookmarkedAt(item.bookmarkedAt) }}</time>
+          </template>
+        </ThreadListRow>
       </ul>
 
       <div v-if="!loading && !error && hasKnownTotal && (bookmarks.items.length > 0 || page > 1)" class="border-t border-[var(--ui-border)] px-4 py-4 sm:px-6">
-        <Pagination :page="page" :size="bookmarks.size || size" :total="bookmarks.total" @update:page="setPage" />
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <span class="text-xs text-[var(--ui-muted)]">共 {{ bookmarks.total }} 条 · 每页 {{ bookmarks.size || size }} 条</span>
+          <div class="ui-pagination-controls">
+            <button type="button" class="ui-icon-button" aria-label="上一页" title="上一页" :disabled="page <= 1" @click="setPage(page - 1)"><UiIcon name="previous" /><span class="sr-only">上一页</span></button>
+            <label class="ui-page-position ui-muted text-sm"><span>第</span><input v-model="inputPage" aria-label="页码" class="ui-field text-center" inputmode="numeric" @keyup.enter="goToInputPage" @blur="goToInputPage" /><span>/ {{ totalPages }} 页</span></label>
+            <button type="button" class="ui-icon-button" aria-label="下一页" title="下一页" :disabled="page >= totalPages" @click="setPage(page + 1)"><UiIcon name="next" /><span class="sr-only">下一页</span></button>
+          </div>
+        </div>
       </div>
 
       <div v-else-if="!loading && !error && !hasKnownTotal && (bookmarks.items.length > 0 || page > 1)" class="border-t border-[var(--ui-border)] px-4 py-4 sm:px-6">
         <nav aria-label="收藏翻页" class="ui-pagination-controls justify-between">
-          <button type="button" class="ui-button disabled:opacity-50" :disabled="page <= 1" @click="setPage(page - 1)">上一页</button>
+          <button type="button" class="ui-icon-button" aria-label="上一页" title="上一页" :disabled="page <= 1" @click="setPage(page - 1)"><UiIcon name="previous" /><span class="sr-only">上一页</span></button>
           <div class="ui-page-position ui-muted flex-wrap text-sm">
             <span>第 {{ page }} 页</span>
             <span>暂未获取总数</span>
           </div>
-          <button type="button" class="ui-button disabled:opacity-50" :disabled="!canLoadNextUnknown" @click="setPage(page + 1)">下一页</button>
+          <button type="button" class="ui-icon-button" aria-label="下一页" title="下一页" :disabled="!canLoadNextUnknown" @click="setPage(page + 1)"><UiIcon name="next" /><span class="sr-only">下一页</span></button>
         </nav>
       </div>
     </section>
   </section>
 </template>
+
+<style scoped>
+.my-bookmarks__panel .ui-empty { min-height: 16rem; }
+</style>

@@ -6,6 +6,7 @@ import {
   loginWithEmailPassword as apiLoginWithEmailPassword,
 } from '@/api/auth'
 import { getCurrentUser } from '@/api/users'
+import { propagateCurrentSecuritySessionRevocation } from '@/api/security'
 import { getStoredAccessToken, hasRealToken } from '@/utils/authStorage'
 import type { OAuthBrowserProof } from '@/utils/oauthBrowserProof'
 import { useAuthSessionStore, type AuthOperationContext } from './authSession'
@@ -57,7 +58,16 @@ export const useAuthStore = defineStore('auth', () => {
   function tryLoginWithAuthResponse(response: PersistedAuthState, context: AuthOperationContext): boolean {
     return session.tryLoginWithAuthResponse(response, context)
   }
-  function logout(): void { session.logout() }
+  function logout(options: { localOnly?: boolean } = {}): void {
+    const tokenBeforeLogout = String(token.value || '').trim()
+    if (!options.localOnly && hasRealToken(tokenBeforeLogout)) {
+      // Keep the local clear synchronous. This detached, token-bound request is
+      // best effort and never writes auth state, so a newer login generation is
+      // not affected if the network response arrives later.
+      void propagateCurrentSecuritySessionRevocation(tokenBeforeLogout).catch(() => {})
+    }
+    session.logout()
+  }
   function updateCurrentUser(patch: Partial<User>): void { session.updateCurrentUser(patch) }
   function syncAuthFromStorage(): boolean { return session.syncAuthFromStorage() }
   function hydrateCurrentUser(patch: Partial<User>, expectedToken: string): boolean {

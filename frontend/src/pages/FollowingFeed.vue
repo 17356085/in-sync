@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiIcon from '@/components/UiIcon.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useAuthStore } from '@/stores/auth'
@@ -39,12 +40,12 @@ const selectedUser = computed(() => {
   if (selectedUserId.value === 'all') return null
   return followingUsers.value.find((u) => String(u.id) === selectedUserId.value) || null
 })
-const emptyText = computed(() => selectedUserId.value === 'all' ? '暂无动态，关注一些用户后这里会显示他们发布的帖子。' : '该用户暂未发布帖子')
+const emptyText = computed(() => selectedUserId.value === 'all' ? '关注用户后，这里会显示他们的帖子。' : '该用户还没有帖子。')
 const emptyTitle = computed(() => {
-  if (page.value > 1) return selectedUserId.value === 'all' ? '当前页暂无关注动态' : '该用户当前页暂无帖子'
-  return '暂无关注动态'
+  if (page.value > 1) return selectedUserId.value === 'all' ? '这一页暂无动态' : '这一页暂无帖子'
+  return selectedUserId.value === 'all' ? '暂无动态' : '暂无帖子'
 })
-const emptyDescription = computed(() => page.value > 1 ? '可以返回上一页查看其他动态。' : emptyText.value)
+const emptyDescription = computed(() => page.value > 1 ? '返回上一页查看其他动态。' : emptyText.value)
 
 const cursorPage = computed(() => {
   if (selectedUserId.value !== 'all') return null
@@ -472,25 +473,32 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="ui-page mx-auto max-w-[920px]">
+  <section class="ui-page">
     <h1 class="sr-only">关注动态</h1>
-    <div v-if="currentUserId" class="mb-3 flex justify-end">
-      <router-link :to="`/users/${currentUserId}/following`" class="ui-button">全部关注</router-link>
-    </div>
 
     <section class="ui-panel mb-3 px-3 py-2">
+      <div v-if="currentUserId" class="flex justify-end">
+        <router-link
+          :to="`/users/${currentUserId}/following`"
+          class="ui-icon-button"
+          aria-label="全部关注"
+          title="全部关注"
+        >
+          <UiIcon name="users" />
+          <span class="sr-only">全部关注</span>
+        </router-link>
+      </div>
       <div ref="channelRail" class="flex min-h-20 items-center gap-2">
         <button
           v-if="channelsOverflow"
           type="button"
-          class="channel-arrow"
+          class="channel-arrow ui-icon-button"
           :disabled="!canScrollChannelsLeft"
           @click="scrollChannels(-1)"
           aria-label="向左查看更多关注用户"
+          title="向左查看更多关注用户"
         >
-          <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
-            <path d="m15 18-6-6 6-6" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
+          <UiIcon name="previous" />
         </button>
 
         <div ref="channelScroller" class="ui-scroll-rail min-w-0 flex-1" @scroll.passive="updateChannelControls">
@@ -506,9 +514,7 @@ onBeforeUnmount(() => {
                 style="width: 48px; height: 48px; max-width: 48px; max-height: 48px;"
                 :class="selectedUserId === 'all' ? 'border-[var(--ui-accent)]' : 'border-[var(--ui-border)]'"
               >
-                <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4" />
-                </svg>
+                <UiIcon name="activity" class="h-6 w-6" />
               </div>
               <div
                 class="mt-1.5 h-4 w-full truncate text-xs leading-4"
@@ -548,14 +554,13 @@ onBeforeUnmount(() => {
         <button
           v-if="channelsOverflow"
           type="button"
-          class="channel-arrow"
+          class="channel-arrow ui-icon-button"
           :disabled="!canScrollChannelsRight"
           @click="scrollChannels(1)"
           aria-label="向右查看更多关注用户"
+          title="向右查看更多关注用户"
         >
-          <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
-            <path d="m9 18 6-6-6-6" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
+          <UiIcon name="next" />
         </button>
       </div>
     </section>
@@ -570,6 +575,7 @@ onBeforeUnmount(() => {
     <div v-else-if="visibleItems.length === 0" class="ui-panel ui-empty" role="status">
       <h2>{{ emptyTitle }}</h2>
       <p>{{ emptyDescription }}</p>
+      <router-link to="/discover" class="ui-button mt-4">浏览最新讨论</router-link>
     </div>
 
     <div v-else class="ui-panel overflow-hidden">
@@ -629,7 +635,10 @@ onBeforeUnmount(() => {
     <div v-if="!loading && !error && (page > 1 || visibleItems.length > 0)" class="ui-panel mt-3 flex flex-col items-start gap-2 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
       <div class="text-xs text-[var(--ui-muted)]">共 {{ feed.total || 0 }} 条 · 每页 {{ size }} 条</div>
       <div class="ui-pagination-controls">
-        <button type="button" class="ui-button" :disabled="loading || !canGoPrevious" @click="navigateAdjacent('previous')">上一页</button>
+        <button type="button" class="ui-icon-button" aria-label="上一页" title="上一页" :disabled="loading || !canGoPrevious" @click="navigateAdjacent('previous')">
+          <UiIcon name="previous" />
+          <span class="sr-only">上一页</span>
+        </button>
         <label class="ui-page-position ui-muted text-sm">
           <span>第</span>
           <input
@@ -642,7 +651,10 @@ onBeforeUnmount(() => {
           />
           <span>/ {{ Math.max(page, totalPages) }} 页</span>
         </label>
-        <button type="button" class="ui-button" :disabled="loading || !canGoNext" @click="navigateAdjacent('next')">下一页</button>
+        <button type="button" class="ui-icon-button" aria-label="下一页" title="下一页" :disabled="loading || !canGoNext" @click="navigateAdjacent('next')">
+          <UiIcon name="next" />
+          <span class="sr-only">下一页</span>
+        </button>
       </div>
     </div>
   </section>

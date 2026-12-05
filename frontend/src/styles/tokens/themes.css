@@ -1,0 +1,41 @@
+/* InSync Design System 2.0 — Dark Theme Override (Dusk Grey) */
+.dark {
+  color-scheme: dark;
+
+  /* Surfaces & Ink */
+  --ui-bg: var(--ds-dusk-950);
+  --ui-surface: var(--ds-dusk-900);
+  --ui-subtle: var(--ds-dusk-800);
+  --ui-border: var(--ds-dusk-700);
+  --ui-border-strong: #4A5160;
+  --ui-ink: var(--ds-dusk-100);
+  --ui-muted: var(--ds-dusk-400);
+
+  /* Brand & Accent */
+  --ui-accent: var(--ds-mist-300);
+  --ui-accent-soft: #323B4B;
+  --ui-primary: var(--ds-mist-500);
+  --ui-primary-hover: #60759B;
+  --ui-primary-active: #4C6084;
+  --ui-gold: var(--ds-gold-300);
+  --ui-gold-text: var(--ds-gold-300);
+
+  /* Semantic Status */
+  --ui-success: var(--ds-success-300);
+  --ui-success-soft: var(--ds-success-900);
+  --ui-success-border: #385E4C;
+  --ui-warning: var(--ds-warning-300);
+  --ui-warning-soft: var(--ds-warning-900);
+  --ui-warning-border: #63502E;
+  --ui-danger: var(--ds-danger-300);
+  --ui-danger-hover: #FF6B70;
+  --ui-danger-soft: var(--ds-danger-900);
+  --ui-danger-border: #6E393F;
+
+  /* Code Blocks (Dark) */
+  --code-bg: var(--ds-dusk-850);
+  --code-fg: var(--ds-dusk-100);
+  --code-inline-bg: var(--ds-dusk-950);
+  --code-inline-fg: var(--ds-dusk-100);
+  --code-border: var(--ds-dusk-700);
+}

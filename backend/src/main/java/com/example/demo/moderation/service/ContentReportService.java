@@ -2,6 +2,7 @@ package com.example.demo.moderation.service;
 
 import com.example.demo.chat.service.ChatMessageModeration;
 import com.example.demo.moderation.dto.CreateReportRequest;
+import com.example.demo.moderation.dto.ReportHistoryResponse;
 import com.example.demo.moderation.dto.ReportResponse;
 import com.example.demo.moderation.dto.ReportResolutionResponse;
 import com.example.demo.moderation.dto.ResolveReportRequest;
@@ -116,6 +117,21 @@ public class ContentReportService {
                 PageRequest.of(actualPage - 1, actualSize, sort)
         );
         return reports.map(this::toResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ReportHistoryResponse> listMine(Long reporterId, int page, int size) {
+        requireAuthenticated(reporterId);
+        int actualPage = Math.max(page, 1);
+        int actualSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        Sort sort = Sort.by(
+                Sort.Order.desc("createdAt"),
+                Sort.Order.desc("id")
+        );
+        return reportRepository.findByReporterId(
+                reporterId,
+                PageRequest.of(actualPage - 1, actualSize, sort)
+        ).map(this::toHistoryResponse);
     }
 
     @Transactional
@@ -334,6 +350,18 @@ public class ContentReportService {
         );
         response.setResolutionReason(report.getResolutionReason());
         return response;
+    }
+
+    private ReportHistoryResponse toHistoryResponse(ContentReport report) {
+        return new ReportHistoryResponse(
+                report.getId(),
+                report.getTargetType(),
+                report.getTargetId(),
+                report.getReason(),
+                report.getStatus(),
+                report.getCreatedAt(),
+                report.getResolvedAt()
+        );
     }
 
     private ReportResolutionResponse toResolutionResponse(ContentReport report) {

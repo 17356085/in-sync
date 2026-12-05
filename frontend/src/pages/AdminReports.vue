@@ -1,15 +1,11 @@
 <template>
-  <section class="ui-page">
-    <header class="ui-page-header">
+  <section class="ui-page admin-page admin-reports-page">
+    <header class="admin-heading">
       <div>
-        <p class="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--ui-accent)]">社区协作</p>
-        <h1 class="ui-title mt-1">举报审核</h1>
-        <p class="ui-description max-w-2xl">
-          {{ roleDescription }}举报内容会按服务器确认的分区范围显示；每次处理都需要留下理由。
-        </p>
+        <h1 class="ui-title">举报审核</h1>
       </div>
-      <button v-if="adminState === 'allowed'" type="button" class="ui-button shrink-0" :disabled="loading || pendingReportId !== null" @click="refreshReports">
-        刷新列表
+      <button v-if="adminState === 'allowed'" type="button" class="ui-icon-button admin-refresh" aria-label="刷新列表" title="刷新列表" :disabled="loading || pendingReportId !== null" @click="refreshReports">
+        <UiIcon name="refresh" />
       </button>
     </header>
 
@@ -28,19 +24,21 @@
     </section>
 
     <template v-else-if="adminState === 'allowed'">
-      <p class="ui-panel mb-4 px-4 py-3 text-sm text-[var(--ui-muted)]" role="status">
+      <p class="admin-scope-note" role="status">
         {{ roleSummary }}
       </p>
-      <p v-if="feedback" class="mb-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700 dark:border-green-900/60 dark:bg-green-950/30 dark:text-green-300" role="status" aria-live="polite">{{ feedback }}</p>
-      <p v-if="actionError" class="ui-error mb-4" role="alert" aria-live="assertive">{{ actionError }}</p>
+      <p v-if="feedback" class="admin-feedback" role="status" aria-live="polite">{{ feedback }}</p>
+      <p v-if="actionError" class="ui-error admin-feedback-error" role="alert" aria-live="assertive">{{ actionError }}</p>
 
-      <section class="ui-panel overflow-hidden">
-        <form class="ui-toolbar" @submit.prevent="submitFilters">
-          <label for="report-status" class="text-sm font-semibold text-[var(--ui-ink)]">显示状态</label>
-          <select id="report-status" v-model="selectedStatus" class="ui-field max-w-xs" :disabled="loading || pendingReportId !== null">
+      <section class="ui-panel admin-record-panel">
+        <form class="admin-filter-bar" @submit.prevent="submitFilters">
+          <div class="admin-filter-label">
+            <label for="report-status">显示状态</label>
+          </div>
+          <select id="report-status" v-model="selectedStatus" class="ui-field admin-filter-select" :disabled="loading || pendingReportId !== null">
             <option v-for="status in statusOptions" :key="status.value" :value="status.value">{{ status.label }}</option>
           </select>
-          <button type="submit" class="ui-button-primary" :disabled="loading || pendingReportId !== null">应用筛选</button>
+          <button type="submit" class="ui-button-primary admin-filter-submit" :disabled="loading || pendingReportId !== null">应用筛选</button>
         </form>
 
         <div v-if="loading" class="space-y-3 p-4" role="status" aria-live="polite">
@@ -54,44 +52,43 @@
 
         <div v-else-if="reports.length === 0" class="ui-empty" role="status" aria-live="polite">
           <h2>{{ selectedStatus === 'PENDING' ? '当前没有待处理举报' : '没有符合条件的举报' }}</h2>
-          <p>{{ selectedStatus === 'PENDING' ? '新的举报会在这里出现。' : '可以切换状态查看其他审核记录。' }}</p>
         </div>
 
-        <ul v-else>
-          <li v-for="report in reports" :key="String(report.id)" class="ui-list-row">
+        <ul v-else class="admin-record-list">
+          <li v-for="report in reports" :key="String(report.id)" class="admin-record-row">
             <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
               <div class="min-w-0 space-y-3">
-                <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--ui-muted)]">
+                <div class="admin-record-meta">
                   <span class="ui-tag">{{ targetTypeLabel(report.targetType) }}</span>
                   <span class="ui-tag">{{ statusLabel(report.status) }}</span>
                   <span>举报编号 #{{ report.id }}</span>
                 </div>
-                <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[var(--ui-ink)]">
+                <div class="admin-record-details">
                   <span>原因：{{ reasonLabel(report.reason) }}</span>
-                  <span class="text-[var(--ui-muted)]">举报人 #{{ report.reporterId }}</span>
-                  <time class="text-[var(--ui-muted)]" :datetime="report.createdAt">{{ formatDate(report.createdAt) }}</time>
+                  <span>举报人 #{{ report.reporterId }}</span>
+                  <time :datetime="report.createdAt">{{ formatDate(report.createdAt) }}</time>
                 </div>
-                <p class="text-sm leading-6 text-[var(--ui-ink)]">{{ report.detail || '未提供补充说明' }}</p>
-                <p v-if="report.resolutionReason" class="text-sm leading-6 text-[var(--ui-muted)]">处理理由：{{ report.resolutionReason }}</p>
-                  <p v-if="report.chatEvidence" class="whitespace-pre-wrap rounded-lg bg-[var(--ui-subtle)] p-3 text-sm">{{ report.chatEvidence }}</p>
-                  <p v-if="report.chatEvidenceUnavailable" class="text-sm text-[var(--ui-muted)]">聊天证据暂不可用。</p>
-                  <p v-if="report.pendingAction" class="text-sm text-[var(--ui-muted)]">正在等待聊天服务确认{{ actionLabel(report.pendingAction) }}。</p>
-                  <div class="flex flex-wrap items-center gap-3 text-xs">
+                <p class="admin-record-detail">{{ report.detail || '未提供补充说明' }}</p>
+                <p v-if="report.resolutionReason" class="admin-record-resolution">处理理由：{{ report.resolutionReason }}</p>
+                  <p v-if="report.chatEvidence" class="admin-chat-evidence">{{ report.chatEvidence }}</p>
+                  <p v-if="report.chatEvidenceUnavailable" class="admin-record-resolution">聊天证据暂不可用。</p>
+                  <p v-if="report.pendingAction" class="admin-record-resolution">正在等待聊天服务确认{{ actionLabel(report.pendingAction) }}。</p>
+                  <div class="admin-record-links">
                   <RouterLink v-if="threadPath(report)" :to="threadPath(report) || ''" class="font-medium text-[var(--ui-accent)] underline underline-offset-2 hover:no-underline">查看相关帖子</RouterLink>
-                  <span class="text-[var(--ui-muted)]">目标 #{{ report.targetId }}</span>
-                  <span v-if="report.reviewerId !== null && report.reviewerId !== undefined" class="text-[var(--ui-muted)]">处理人 #{{ report.reviewerId }}</span>
+                  <span>目标 #{{ report.targetId }}</span>
+                  <span v-if="report.reviewerId !== null && report.reviewerId !== undefined">处理人 #{{ report.reviewerId }}</span>
                 </div>
               </div>
 
-              <div v-if="canResolve(report)" class="flex shrink-0 flex-col gap-2 border-t border-[var(--ui-border)] pt-3 sm:flex-row sm:border-t-0 sm:pt-0 lg:flex-col xl:flex-row">
+              <div v-if="canResolve(report)" class="admin-record-actions">
                 <button v-if="report.status === 'PENDING'" type="button" class="ui-button" :disabled="pendingReportId !== null" @click="openResolution(report, 'DISMISS')">驳回举报</button>
                 <button v-if="report.status === 'PENDING'" type="button" class="ui-button border-red-200 text-red-700 hover:bg-red-50 dark:border-red-900/70 dark:text-red-300 dark:hover:bg-red-950/40" :disabled="pendingReportId !== null" @click="openResolution(report, 'HIDE')">隐藏内容</button>
                 <button v-if="report.status === 'HIDDEN'" type="button" class="ui-button-primary" :disabled="pendingReportId !== null" @click="openResolution(report, 'RESTORE')">恢复内容</button>
               </div>
             </div>
 
-            <form v-if="activeResolution?.id === report.id" class="mt-4 rounded-lg border border-[var(--ui-border)] bg-[var(--ui-subtle)] p-4" @submit.prevent="submitResolution(report)">
-              <label :for="`resolution-reason-${report.id}`" class="text-sm font-semibold text-[var(--ui-ink)]">{{ actionLabel(activeResolution.action) }}理由（必填）</label>
+            <form v-if="activeResolution?.id === report.id" class="admin-resolution-form" @submit.prevent="submitResolution(report)">
+              <label :for="`resolution-reason-${report.id}`">{{ actionLabel(activeResolution.action) }}理由（必填）</label>
               <textarea :id="`resolution-reason-${report.id}`" v-model="resolutionReason" class="ui-field mt-2 min-h-24 resize-y" maxlength="500" required aria-describedby="resolution-reason-help" placeholder="说明审核依据，1–500 个字符"></textarea>
               <p id="resolution-reason-help" class="mt-1 text-xs text-[var(--ui-muted)]">理由会写入审核记录，提交失败时会保留。</p>
               <p v-if="reasonError" class="mt-2 text-sm text-red-700 dark:text-red-300" role="alert">{{ reasonError }}</p>
@@ -106,9 +103,9 @@
         <nav v-if="!loading && !reportsError && totalPages > 1" class="flex flex-col gap-3 border-t border-[var(--ui-border)] px-4 py-4 text-sm sm:flex-row sm:items-center sm:justify-between" aria-label="举报列表分页">
           <span class="text-[var(--ui-muted)]">共 {{ total }} 条举报</span>
           <div class="ui-pagination-controls">
-            <button type="button" class="ui-button" :disabled="currentPage <= 1 || loading || pendingReportId !== null" @click="goToPage(currentPage - 1)">上一页</button>
+            <button type="button" class="ui-icon-button" aria-label="上一页" title="上一页" :disabled="currentPage <= 1 || loading || pendingReportId !== null" @click="goToPage(currentPage - 1)"><UiIcon name="previous" /><span class="sr-only">上一页</span></button>
             <span class="ui-page-position ui-muted">第 {{ currentPage }} / {{ totalPages }} 页</span>
-            <button type="button" class="ui-button" :disabled="currentPage >= totalPages || loading || pendingReportId !== null" @click="goToPage(currentPage + 1)">下一页</button>
+            <button type="button" class="ui-icon-button" aria-label="下一页" title="下一页" :disabled="currentPage >= totalPages || loading || pendingReportId !== null" @click="goToPage(currentPage + 1)"><UiIcon name="next" /><span class="sr-only">下一页</span></button>
           </div>
         </nav>
       </section>
@@ -129,6 +126,7 @@ import {
 import { getGovernanceMe, type GovernanceMe } from '@/api/governance'
 import { useAuthStore } from '@/stores/auth'
 import { getStoredAccessToken } from '@/utils/authStorage'
+import UiIcon from '@/components/UiIcon.vue'
 import type { Id } from '@/types'
 
 type AdminViewState = 'checking' | 'allowed' | 'denied' | 'error'
@@ -166,7 +164,6 @@ const resolutionReason = ref('')
 const reasonError = ref('')
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize.value)))
-const roleDescription = computed(() => role.value === 'admin' ? '你是管理员。' : role.value === 'moderator' ? '你是版主。' : '')
 const roleSummary = computed(() => {
   if (role.value === 'admin') return '管理员可以按服务器返回的权限处理举报；处理理由会进入社区审核记录。'
   const count = governance.value?.moderatedSectionIds.length || 0
@@ -444,3 +441,46 @@ onBeforeUnmount(() => {
   window.removeEventListener('auth-state-changed', onAuthStateChanged)
 })
 </script>
+
+<style scoped>
+.admin-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
+.admin-refresh { flex: none; }
+.admin-scope-note { margin-bottom: 12px; padding: 11px 14px; border: 1px solid var(--ui-border); border-radius: 8px; color: var(--ui-muted); background: color-mix(in srgb, var(--ui-subtle) 46%, var(--ui-surface)); font-size: .8125rem; line-height: 1.55; }
+.admin-feedback { margin-bottom: 12px; padding: 11px 14px; border: 1px solid #86efac; border-radius: 8px; color: #166534; background: #f0fdf4; font-size: .8125rem; line-height: 1.55; }
+.dark .admin-feedback { border-color: #166534; color: #bbf7d0; background: #052e16; }
+.admin-feedback-error { margin-bottom: 12px; }
+.admin-record-panel { overflow: hidden; }
+.admin-filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--ui-border); background: color-mix(in srgb, var(--ui-subtle) 40%, var(--ui-surface)); }
+.admin-filter-label { display: grid; gap: 2px; margin-right: auto; }
+.admin-filter-label label { color: var(--ui-ink); font-size: .8125rem; font-weight: 700; }
+.admin-filter-select { width: auto; min-width: 150px; min-height: 38px; font-size: .8125rem; }
+.admin-filter-submit { min-height: 44px; }
+.admin-record-list { min-width: 0; }
+.admin-record-row { min-width: 0; padding: 20px 18px; border-bottom: 1px solid var(--ui-border); }
+.admin-record-row:last-child { border-bottom: 0; }
+.admin-record-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--ui-muted); font-size: .75rem; }
+.admin-record-details { display: flex; flex-wrap: wrap; gap: 8px 16px; color: var(--ui-ink); font-size: .8125rem; line-height: 1.5; }
+.admin-record-details span:not(:first-child), .admin-record-details time { color: var(--ui-muted); }
+.admin-record-detail { color: var(--ui-ink); font-size: .875rem; line-height: 1.65; overflow-wrap: anywhere; }
+.admin-record-resolution { color: var(--ui-muted); font-size: .8125rem; line-height: 1.55; overflow-wrap: anywhere; }
+.admin-chat-evidence { max-width: 80ch; padding: 10px 12px; border: 1px solid var(--ui-border); border-radius: 8px; color: var(--ui-ink); background: color-mix(in srgb, var(--ui-subtle) 48%, var(--ui-surface)); font-size: .8125rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.admin-record-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; color: var(--ui-muted); font-size: .75rem; }
+.admin-record-actions { display: flex; flex: none; flex-wrap: wrap; gap: 8px; padding-top: 2px; }
+.admin-resolution-form { display: grid; gap: 10px; margin-top: 16px; padding: 14px; border: 1px solid var(--ui-border); border-radius: 8px; background: color-mix(in srgb, var(--ui-subtle) 52%, var(--ui-surface)); }
+.admin-resolution-form label { color: var(--ui-ink); font-size: .8125rem; font-weight: 700; }
+.admin-resolution-form textarea { min-height: 96px; }
+@media (max-width: 720px) {
+  .admin-heading { align-items: flex-start; }
+  .admin-filter-label { width: 100%; margin-right: 0; }
+  .admin-filter-select { flex: 1 1 180px; }
+  .admin-filter-submit { flex: 0 0 auto; }
+  .admin-record-row { padding: 18px 14px; }
+  .admin-record-actions { padding-top: 12px; border-top: 1px solid var(--ui-border); }
+}
+@media (max-width: 460px) {
+  .admin-heading { display: block; }
+  .admin-refresh { width: 44px; margin-top: 12px; margin-left: auto; }
+  .admin-filter-select, .admin-filter-submit { flex: 1 1 100%; width: 100%; }
+  .admin-record-actions > .ui-button, .admin-record-actions > .ui-button-primary { flex: 1 1 auto; }
+}
+</style>

@@ -4,6 +4,7 @@ import com.example.demo.admin.security.AdminAccessService;
 import com.example.demo.governance.service.GovernanceService;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.example.demo.moderation.dto.CreateReportRequest;
+import com.example.demo.moderation.dto.ReportHistoryResponse;
 import com.example.demo.moderation.dto.ReportPageResponse;
 import com.example.demo.moderation.dto.ReportResponse;
 import com.example.demo.moderation.dto.ReportResolutionResponse;
@@ -50,7 +51,7 @@ public class ContentReportController {
     }
 
     @GetMapping("/admin/reports")
-    public ResponseEntity<ReportPageResponse> list(
+    public ResponseEntity<ReportPageResponse<ReportResponse>> list(
             @RequestParam(value = "status", defaultValue = "PENDING") ReportStatus status,
             @RequestParam(value = "page", defaultValue = "1") int page,
             @RequestParam(value = "size", defaultValue = "20") int size
@@ -60,7 +61,21 @@ public class ContentReportController {
         else governance.requireManager(adminId);
         Page<ReportResponse> result = governance == null ? reportService.list(status, page, size)
                 : reportService.listForReviewer(adminId, status, page, size);
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate()).body(new ReportPageResponse(
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate()).body(new ReportPageResponse<>(
+                result.getContent(),
+                result.getNumber() + 1,
+                result.getSize(),
+                result.getTotalElements()
+        ));
+    }
+
+    @GetMapping("/reports/mine")
+    public ResponseEntity<ReportPageResponse<ReportHistoryResponse>> mine(
+            @RequestParam(value = "page", defaultValue = "1") int page,
+            @RequestParam(value = "size", defaultValue = "20") int size
+    ) {
+        Page<ReportHistoryResponse> result = reportService.listMine(currentUserId(), page, size);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate()).body(new ReportPageResponse<>(
                 result.getContent(),
                 result.getNumber() + 1,
                 result.getSize(),

@@ -71,7 +71,7 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health", "/error").permitAll()
                         .requestMatchers(INTERNAL_PATH, INTERNAL_PATH + "/**")
                         .hasAuthority(InternalServiceAuthenticationFilter.INTERNAL_SERVICE_AUTHORITY)
-                        .requestMatchers(HttpMethod.GET, NOTIFICATIONS_PATH, NOTIFICATIONS_PATH + "/stream", NOTIFICATIONS_PATH + "/events").authenticated()
+                        .requestMatchers(HttpMethod.GET, NOTIFICATIONS_PATH, NOTIFICATIONS_PATH + "/stream", NOTIFICATIONS_PATH + "/events", NOTIFICATIONS_PATH + "/account-export").authenticated()
                         .requestMatchers(HttpMethod.PATCH, NOTIFICATIONS_PATH + "/*/read").authenticated()
                         .anyRequest().denyAll()
                 );

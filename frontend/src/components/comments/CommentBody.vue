@@ -20,5 +20,16 @@ export default defineComponent({
 </script>
 
 <template>
-  <div class="prose prose-base mt-3 max-w-3xl leading-6 dark:prose-invert" v-html="renderedHtml" />
+  <div class="comment-body prose prose-base mt-3 max-w-3xl leading-6 dark:prose-invert" v-html="renderedHtml" />
 </template>
+
+<style scoped>
+.comment-body :deep(img) {
+  inline-size: auto;
+  block-size: auto;
+  max-inline-size: min(100%, 18rem);
+  max-block-size: 14rem;
+  margin-block: .75rem;
+  object-fit: contain;
+}
+</style>

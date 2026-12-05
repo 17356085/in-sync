@@ -51,10 +51,11 @@ class TestUserProfile:
         expected_nickname = str(payload.get("nickname") or "").strip()
         expected_display_name = expected_nickname or expected_username
 
-        expect(profile.username_display).to_have_text(expected_username)
-        expect(profile.nickname_display).to_have_text(
-            expected_display_name
-        )
+        expect(profile.nickname_display).to_have_text(expected_display_name)
+        if expected_nickname and expected_nickname != expected_username:
+            expect(profile.username_display).to_have_text(expected_username)
+        else:
+            expect(profile.username_display).to_have_count(0)
 
     @pytest.mark.ui
     def test_user_profile_not_found(self, page: Page) -> None:

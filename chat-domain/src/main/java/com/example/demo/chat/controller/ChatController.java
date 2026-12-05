@@ -7,6 +7,8 @@ import com.example.demo.chat.dto.ChatModels.GroupMembership;
 import com.example.demo.chat.dto.ChatModels.History;
 import com.example.demo.chat.dto.ChatModels.Member;
 import com.example.demo.chat.dto.ChatModels.Message;
+import com.example.demo.chat.dto.ChatModels.Mute;
+import com.example.demo.chat.dto.ChatModels.MuteRequest;
 import com.example.demo.chat.dto.ChatModels.Preferences;
 import com.example.demo.chat.dto.ChatModels.Preview;
 import com.example.demo.chat.dto.ChatModels.Quota;
@@ -102,6 +104,23 @@ public class ChatController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void read(@AuthenticationPrincipal Long user, @PathVariable @Positive long id, @Valid @RequestBody Read request) {
         chat.read(actor(user), id, request.seq());
+    }
+
+    @GetMapping("/conversations/{id}/mute")
+    public Mute mute(@AuthenticationPrincipal Long user, @PathVariable @Positive long id) {
+        return chat.getMute(actor(user), id);
+    }
+
+    @PutMapping("/conversations/{id}/mute")
+    public Mute mute(@AuthenticationPrincipal Long user, @PathVariable @Positive long id,
+            @Valid @RequestBody MuteRequest request) {
+        return chat.setMute(actor(user), id, request);
+    }
+
+    @DeleteMapping("/conversations/{id}/mute")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unmute(@AuthenticationPrincipal Long user, @PathVariable @Positive long id) {
+        chat.clearMute(actor(user), id);
     }
 
     @GetMapping("/settings")

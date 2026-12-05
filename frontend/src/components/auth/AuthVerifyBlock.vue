@@ -36,7 +36,7 @@
       <button
         type="button"
         class="ui-button px-3 py-1.5 text-xs"
-        :class="verified ? 'bg-emerald-600 text-white hover:bg-emerald-700' : isMockVerifyEnabled() ? 'bg-brandDay-600 text-white hover:bg-brandDay-700 dark:bg-brandNight-600 dark:hover:bg-brandNight-700' : 'bg-gray-200 text-gray-500 cursor-not-allowed dark:bg-gray-800 dark:text-gray-400'"
+        :class="verified ? 'bg-[var(--ds-success-600)] text-white hover:bg-[var(--ds-sage-700)]' : isMockVerifyEnabled() ? 'bg-[var(--ui-primary)] text-white hover:bg-[var(--ui-primary-hover)]' : 'cursor-not-allowed bg-[var(--ui-subtle)] ui-muted'"
         :disabled="status === 'verifying' || !isMockVerifyEnabled()"
         @click="startManualVerify"
       >

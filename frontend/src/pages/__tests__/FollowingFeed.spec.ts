@@ -388,7 +388,7 @@ describe('FollowingFeed session ownership', () => {
         pagination: 'cursor',
         after: 'next-1',
       })
-      expect(wrapper.text()).toContain('当前页暂无关注动态')
+      expect(wrapper.text()).toContain('这一页暂无动态')
       expect(wrapper.findAll('button').find((button) => button.text() === '下一页')!.element.disabled).toBe(true)
 
       await wrapper.findAll('button').find((button) => button.text() === '上一页')!.trigger('click')
@@ -555,7 +555,7 @@ describe('FollowingFeed session ownership', () => {
       expect(mocks.listFollowingFeed).toHaveBeenNthCalledWith(2, { page: 2, size: 10 })
       expect(mocks.listFollowingFeed).toHaveBeenNthCalledWith(3, { page: 1, size: 10 })
       expect(mocks.listFollowingFeed).toHaveBeenCalledTimes(3)
-      expect(wrapper.text()).toContain('暂无关注动态')
+      expect(wrapper.text()).toContain('暂无动态')
       expect(wrapper.findAll('button').some((button) => button.text() === '上一页')).toBe(false)
     } finally {
       wrapper.unmount()
@@ -578,7 +578,7 @@ describe('FollowingFeed session ownership', () => {
       await flushPromises()
 
       expect(mocks.listFollowingFeed).toHaveBeenCalledTimes(2)
-      expect(wrapper.text()).toContain('当前页暂无关注动态')
+      expect(wrapper.text()).toContain('这一页暂无动态')
       expect(wrapper.findAll('button').some((button) => button.text() === '上一页')).toBe(true)
       await wrapper.findAll('button').find((button) => button.text() === '上一页')!.trigger('click')
       await flushPromises()

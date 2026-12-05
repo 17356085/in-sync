@@ -104,7 +104,7 @@ describe('AdminReports follow-up ownership', () => {
     const wrapper = await openReview()
     const nextList = deferred<ReturnType<typeof page>>()
     mocks.list.mockReturnValue(nextList.promise)
-    const button = wrapper.findAll('button').find(item => item.text() === '刷新列表')!
+    const button = wrapper.get('button[aria-label="刷新列表"]')
     const first = button.trigger('click')
     const second = button.trigger('click')
     await Promise.all([first, second])

@@ -3,6 +3,9 @@ package com.example.demo.chat;
 import com.example.demo.auth.JwtTokenProvider;
 import com.example.demo.chat.dto.ChatModels.Group;
 import com.example.demo.chat.dto.ChatModels.Message;
+import com.example.demo.chat.dto.ChatModels.Mute;
+import com.example.demo.chat.dto.ChatModels.MuteDuration;
+import com.example.demo.chat.dto.ChatModels.MuteRequest;
 import com.example.demo.chat.dto.ChatModels.Person;
 import com.example.demo.chat.dto.ChatModels.Send;
 import com.example.demo.chat.service.ChatService;
@@ -149,7 +152,7 @@ class ChatIntegrationTest {
         var sent = chat.sendDirect(actor, peer, new Send(UUID.randomUUID(), "保留聊天历史"));
 
         doThrow(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE))
-                .when(directory).displayNames(anyCollection());
+                .when(directory).profiles(anyCollection());
 
         assertThat(chat.history(peer, sent.conversationId(), null, null).items()).singleElement()
                 .satisfies(message -> {
@@ -267,7 +270,7 @@ class ChatIntegrationTest {
             Duration untilExpiry = Duration.between(Instant.now(), expiry.get());
             if (!untilExpiry.isNegative()) Thread.sleep(untilExpiry.plusMillis(20));
             return call.callRealMethod();
-        }).when(directory).displayNames(List.of(actor));
+        }).when(directory).profiles(List.of(actor));
 
         expectStatus(() -> chat.sendDirect(actor, peer, request), HttpStatus.SERVICE_UNAVAILABLE);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM chat_messages WHERE sender_id = ?", Long.class, actor)).isZero();
@@ -278,6 +281,8 @@ class ChatIntegrationTest {
     @BeforeAll
     void migrate() {
         if (MYSQL_URL.isBlank()) {
+            // Use the production chat migration for the in-memory test schema.
+            jdbc.execute("DROP TABLE IF EXISTS chat_blocks");
             jdbc.execute((ConnectionCallback<Void>) connection -> {
                 ScriptUtils.executeSqlScript(connection,
                         new ClassPathResource("db/migration/mysql/V20261120_1__create_chat.sql"));
@@ -286,10 +291,90 @@ class ChatIntegrationTest {
                 ScriptUtils.executeSqlScript(connection,
                         new ClassPathResource("db/migration/mysql/V20261124_1__chat_message_recall.sql"));
                 ScriptUtils.executeSqlScript(connection,
+                        new ClassPathResource("db/migration/mysql/V20261126_7__chat_member_mute.sql"));
+                ScriptUtils.executeSqlScript(connection,
                         new ClassPathResource("db/migration/mysql/V20261124_2__social_friend_requests.sql"));
                 return null;
             });
         }
+    }
+
+    @Test
+    void muteIsPerMemberForPrivateAndGroupRoomsAndExpiresWithoutBlockingMessages() {
+        long directSender = user(), directRecipient = user(), outsider = user();
+        follows.follow(directSender, directRecipient);
+        follows.follow(directRecipient, directSender);
+        var directMessage = chat.sendDirect(directSender, directRecipient, text("direct mute"));
+
+        assertThat(chat.getMute(directSender, directMessage.conversationId())).isEqualTo(new Mute(false, null));
+        assertThat(chat.setMute(directSender, directMessage.conversationId(),
+                new MuteRequest(MuteDuration.FOREVER))).isEqualTo(new Mute(true, null));
+        assertThat(chat.getMute(directRecipient, directMessage.conversationId())).isEqualTo(new Mute(false, null));
+        assertThat(chat.inbox(directSender, false, 1, 10).getContent()).filteredOn(
+                preview -> preview.id() == directMessage.conversationId()).singleElement().satisfies(preview -> {
+                    assertThat(preview.muted()).isTrue();
+                    assertThat(preview.mutedUntil()).isNull();
+                });
+        jdbc.update("UPDATE chat_members SET mute_until = ? WHERE conversation_id = ? AND user_id = ?",
+                Instant.now().minusSeconds(1).getEpochSecond(), directMessage.conversationId(), directSender);
+        assertThat(chat.getMute(directSender, directMessage.conversationId())).isEqualTo(new Mute(false, null));
+        expectStatus(() -> chat.getMute(outsider, directMessage.conversationId()), HttpStatus.NOT_FOUND);
+
+        long groupOwner = user(), groupMember = user();
+        follows.follow(groupOwner, groupMember);
+        follows.follow(groupMember, groupOwner);
+        long group = chat.createGroup(groupOwner, new Group("Mute group", List.of(groupMember)));
+        chat.join(groupMember, group, true);
+        long readSeq = chat.sendGroup(groupOwner, group, text("before group mute")).seq();
+        chat.read(groupMember, group, readSeq);
+        assertThat(chat.setMute(groupOwner, group, new MuteRequest(MuteDuration.HOUR)).muted()).isTrue();
+        assertThat(chat.setMute(groupMember, group, new MuteRequest(MuteDuration.FOREVER)))
+                .isEqualTo(new Mute(true, null));
+        assertThat(chat.getMute(groupOwner, group).muted()).isTrue();
+        assertThat(chat.getMute(groupMember, group).muted()).isTrue();
+        long lastReadBeforeSend = jdbc.queryForObject(
+                "SELECT last_read_seq FROM chat_members WHERE conversation_id = ? AND user_id = ?",
+                Long.class, group, groupMember);
+        chat.sendGroup(groupOwner, group, text("after group mute"));
+        assertThat(chat.history(groupMember, group, null, readSeq).items()).hasSize(1);
+        assertThat(jdbc.queryForObject(
+                "SELECT last_read_seq FROM chat_members WHERE conversation_id = ? AND user_id = ?",
+                Long.class, group, groupMember)).isEqualTo(lastReadBeforeSend);
+
+        chat.remove(groupOwner, group, groupMember);
+        expectStatus(() -> chat.getMute(groupMember, group), HttpStatus.NOT_FOUND);
+        assertThat(jdbc.queryForObject(
+                "SELECT mute_until FROM chat_members WHERE conversation_id = ? AND user_id = ?",
+                Long.class, group, groupMember)).isNull();
+        chat.setMute(groupOwner, group, new MuteRequest(MuteDuration.FOREVER));
+        chat.close(groupOwner, group);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM chat_members WHERE conversation_id = ? AND mute_until IS NULL",
+                Integer.class, group)).isEqualTo(2);
+    }
+
+    @Test
+    void muteHttpRoutesArePrivateAndDeleteIsRepeatable() throws Exception {
+        long actor = user(), peer = user(), outsider = user();
+        follows.follow(actor, peer);
+        follows.follow(peer, actor);
+        long room = chat.sendDirect(actor, peer, text("mute route")).conversationId();
+        String path = "/api/v1/chat/conversations/" + room + "/mute";
+        String actorToken = "Bearer " + jwt.generateToken(actor, "chat-test");
+        String peerToken = "Bearer " + jwt.generateToken(peer, "chat-test");
+        String outsiderToken = "Bearer " + jwt.generateToken(outsider, "chat-test");
+
+        mvc.perform(get(path).header("Authorization", actorToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.muted").value(false))
+                .andExpect(jsonPath("$.mutedUntil").isEmpty());
+        mvc.perform(put(path).header("Authorization", actorToken).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"duration\":\"EIGHT_HOURS\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.muted").value(true))
+                .andExpect(jsonPath("$.mutedUntil").isString());
+        mvc.perform(get(path).header("Authorization", peerToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.muted").value(false));
+        mvc.perform(delete(path).header("Authorization", actorToken)).andExpect(status().isNoContent());
+        mvc.perform(delete(path).header("Authorization", actorToken)).andExpect(status().isNoContent());
+        mvc.perform(get(path).header("Authorization", outsiderToken)).andExpect(status().isNotFound());
     }
 
     @Test
@@ -689,6 +774,32 @@ class ChatIntegrationTest {
         reports.resolve(admin, reportId, restore);
         assertThat(chat.history(b, sent.conversationId(), null, 1L).revision()).isEqualTo(2);
         assertThat(chat.history(b, sent.conversationId(), null, null).items().getFirst().content()).isEqualTo(sent.message().content());
+    }
+
+    @Test
+    void joinedMembersCanInviteTheirOwnFriendsWithoutGainingOwnerPermissions() {
+        long owner = user(), member = user(), friend = user(), stranger = user();
+        follows.follow(owner, member);
+        follows.follow(member, owner);
+        follows.follow(member, friend);
+        follows.follow(friend, member);
+        long id = chat.createGroup(owner, new Group("Member invitations", List.of(member)));
+
+        expectStatus(() -> chat.invite(member, id, friend), HttpStatus.NOT_FOUND);
+        expectStatus(() -> chat.invite(friend, id, member), HttpStatus.NOT_FOUND);
+        chat.join(member, id, true);
+        expectStatus(() -> chat.invite(member, id, stranger), HttpStatus.FORBIDDEN);
+
+        chat.invite(member, id, friend);
+        chat.invite(member, id, friend);
+        assertThat(chat.groupMembership(friend, id).state()).isEqualTo("INVITED");
+        expectStatus(() -> chat.history(friend, id, null, null), HttpStatus.NOT_FOUND);
+        expectStatus(() -> chat.remove(member, id, friend), HttpStatus.FORBIDDEN);
+        expectStatus(() -> chat.close(member, id), HttpStatus.FORBIDDEN);
+
+        chat.join(friend, id, true);
+        assertThat(chat.groupMembership(friend, id).state()).isEqualTo("JOINED");
+        assertThat(chat.groupMembership(friend, id).ownerId()).isEqualTo(owner);
     }
 
     @Test

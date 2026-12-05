@@ -41,6 +41,15 @@ spring:
     multipart:
       max-file-size: 10MB
       max-request-size: 12MB
+  mail:
+    properties:
+      "[mail.smtp.connectiontimeout]": 3000
+      "[mail.smtp.timeout]": 5000
+      "[mail.smtp.writetimeout]": 5000
+      "[mail.smtp.auth]": ${SMTP_AUTH:false}
+      "[mail.smtp.starttls.enable]": ${SMTP_STARTTLS:true}
+      "[mail.smtp.starttls.required]": ${SMTP_STARTTLS:true}
+      "[mail.smtp.ssl.checkserveridentity]": true
   rabbitmq:
     connection-timeout: ${RABBITMQ_CONNECTION_TIMEOUT:5s}
     publisher-confirm-type: correlated
@@ -70,6 +79,8 @@ management:
       export:
         enabled: false
   health:
+    mail:
+      enabled: false
     rabbit:
       enabled: ${app.rabbit.enabled:false}
 
@@ -111,6 +122,8 @@ app:
     rate-limit:
       fail-closed: ${APP_AI_RATE_LIMIT_FAIL_CLOSED:true}
   auth:
+    recovery:
+      mail-from: ${ACCOUNT_RECOVERY_MAIL_FROM:}
     verify:
       # off: 不校验；mock: 校验 mock 票据；turnstile: 调用 Cloudflare Turnstile siteverify
       mode: ${APP_AUTH_VERIFY_MODE:turnstile}
@@ -146,13 +159,15 @@ app:
       wechat:
         app-id: ${WECHAT_OAUTH_APP_ID:}
         app-secret: ${WECHAT_OAUTH_APP_SECRET:}
-        redirect-uri: ${WECHAT_OAUTH_REDIRECT_URI:http://localhost:9000/api/v1/auth/oauth/callback/wechat}
+        redirect-uri: ${WECHAT_OAUTH_REDIRECT_URI:}
         scope: ${WECHAT_OAUTH_SCOPE:snsapi_login}
     cognito:
       region: ${COGNITO_REGION:ap-southeast-1}
       user-pool-id: ${COGNITO_USER_POOL_ID:}
       app-client-id: ${COGNITO_APP_CLIENT_ID:}
       app-client-secret: ${COGNITO_APP_CLIENT_SECRET:}
+      phone-otp-advertised: ${COGNITO_PHONE_OTP_ADVERTISED:true}
+      email-otp-advertised: ${COGNITO_EMAIL_OTP_ADVERTISED:true}
       email-otp-expire-seconds: ${COGNITO_EMAIL_OTP_EXPIRE_SECONDS:300}
       phone-otp-expire-seconds: ${COGNITO_PHONE_OTP_EXPIRE_SECONDS:300}
       send-cooldown-seconds: ${COGNITO_SEND_COOLDOWN_SECONDS:60}

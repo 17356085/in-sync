@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiIcon from '@/components/UiIcon.vue'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getUserProfile, listUserFollowers, listUserFollowing } from '@/api/users'
@@ -205,23 +206,15 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section class="ui-page">
-    <header class="ui-page-header">
+  <section class="ui-page user-relations">
+    <header class="ui-page-header user-relations__header">
       <div class="flex min-w-0 items-center gap-3">
-        <button
-          type="button"
-          class="ui-button shrink-0 px-3"
-          title="返回"
-          aria-label="返回上一页"
-          @click="safeBack"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-5 w-5">
-            <path fill-rule="evenodd" d="M7.22 12.53a.75.75 0 0 1 0-1.06l5.25-5.25a.75.75 0 1 1 1.06 1.06L9.81 11.5H20.25a.75.75 0 0 1 0 1.5H9.81l3.72 4.22a.75.75 0 1 1-1.06 1.06l-5.25-5.25Z" clip-rule="evenodd" />
-          </svg>
+        <button type="button" class="ui-icon-button user-relations__back shrink-0" title="返回" aria-label="返回上一页" @click="safeBack">
+          <UiIcon name="back" />
+          <span class="sr-only">返回上一页</span>
         </button>
         <div class="min-w-0">
           <h1 class="ui-title truncate">{{ ownerName }} 的{{ title }}</h1>
-          <p class="ui-description">共 {{ list.total || 0 }} 人</p>
           <p v-if="profileError" class="mt-1 flex items-center gap-2 text-xs text-[var(--ui-danger)]" role="alert">
             <span>用户资料加载失败</span>
             <button
@@ -236,17 +229,17 @@ onUnmounted(() => {
           </p>
         </div>
       </div>
-      <nav class="flex flex-wrap rounded-lg bg-[var(--ui-subtle)] p-1 text-sm" aria-label="用户关系">
+      <nav class="user-relations__switcher" aria-label="用户关系">
         <router-link
           :to="{ name: 'user-following', params: { id: userId } }"
-          class="rounded-md px-3 py-1.5 font-medium"
+          class="user-relations__switch"
           :class="relationType === 'following' ? 'bg-[var(--ui-surface)] text-[var(--ui-accent)]' : 'text-[var(--ui-muted)] hover:text-[var(--ui-ink)]'"
         >
           关注
         </router-link>
         <router-link
           :to="{ name: 'user-followers', params: { id: userId } }"
-          class="rounded-md px-3 py-1.5 font-medium"
+          class="user-relations__switch"
           :class="relationType === 'followers' ? 'bg-[var(--ui-surface)] text-[var(--ui-accent)]' : 'text-[var(--ui-muted)] hover:text-[var(--ui-ink)]'"
         >
           粉丝
@@ -254,7 +247,7 @@ onUnmounted(() => {
       </nav>
     </header>
 
-    <section class="ui-panel overflow-hidden">
+    <section class="ui-panel user-relations__panel overflow-hidden">
       <div v-if="loading" class="ui-empty" role="status">正在加载...</div>
       <div v-else-if="error" class="ui-error m-4 flex items-center justify-between gap-3" role="alert">
         <span>{{ error }}</span>
@@ -271,15 +264,15 @@ onUnmounted(() => {
         <h2>{{ page > 1 ? '当前页暂无' : '暂无' }}{{ title }}</h2>
       </div>
 
-      <ul v-else>
-        <li v-for="u in list.items" :key="u.id" class="ui-list-row">
+      <ul v-else class="user-relations__list">
+        <li v-for="u in list.items" :key="u.id" class="ui-list-row user-relations__row">
           <router-link :to="`/users/${u.id}`" class="flex min-w-0 items-center gap-3">
             <img :src="avatarUrl(u)" alt="" class="h-11 w-11 shrink-0 rounded-full object-cover" />
             <div class="min-w-0 flex-1">
               <div class="truncate text-sm font-semibold text-[var(--ui-ink)]">{{ displayName(u) }}</div>
               <div class="mt-0.5 truncate text-xs text-[var(--ui-muted)]">@{{ u.username }}</div>
             </div>
-            <span class="shrink-0 text-xs text-[var(--ui-muted)]">查看主页</span>
+            <span class="user-relations__open" aria-hidden="true"><UiIcon name="next" /></span>
           </router-link>
         </li>
       </ul>
@@ -287,15 +280,46 @@ onUnmounted(() => {
       <div v-if="!loading && !error && (page > 1 || (list.items || []).length > 0)" class="flex flex-col gap-3 border-t border-[var(--ui-border)] px-4 py-4 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div class="text-xs text-[var(--ui-muted)]">共 {{ list.total || 0 }} 人 · 每页 {{ size }} 人</div>
         <div class="ui-pagination-controls">
-          <button type="button" class="ui-button" :disabled="loading || page <= 1" @click="setPage(page - 1)">上一页</button>
+          <button type="button" class="ui-icon-button" aria-label="上一页" title="上一页" :disabled="loading || page <= 1" @click="setPage(page - 1)">
+            <UiIcon name="previous" />
+            <span class="sr-only">上一页</span>
+          </button>
           <label class="ui-page-position ui-muted text-sm">
             <span>第</span>
             <input v-model="inputPage" aria-label="页码" class="ui-field text-center" inputmode="numeric" @keyup.enter="goToInputPage" @blur="goToInputPage" />
             <span>/ {{ totalPages }} 页</span>
           </label>
-          <button type="button" class="ui-button" :disabled="loading || page >= totalPages" @click="setPage(page + 1)">下一页</button>
+          <button type="button" class="ui-icon-button" aria-label="下一页" title="下一页" :disabled="loading || page >= totalPages" @click="setPage(page + 1)">
+            <UiIcon name="next" />
+            <span class="sr-only">下一页</span>
+          </button>
         </div>
       </div>
     </section>
   </section>
  </template>
+
+<style scoped>
+.user-relations__header { align-items: flex-end; }
+.user-relations__back svg { width: 18px; height: 18px; }
+.user-relations__switcher { display: inline-flex; flex-wrap: wrap; gap: 3px; border: 1px solid var(--ui-border); border-radius: 10px; padding: 3px; background: var(--ui-subtle); }
+.user-relations__switch { border-radius: 7px; padding: 7px 13px; color: var(--ui-muted); font-size: .875rem; font-weight: 650; text-decoration: none; }
+.user-relations__switch:hover { color: var(--ui-ink); }
+.user-relations__switch[class*="text-[var(--ui-accent)]"] { background: var(--ui-surface); color: var(--ui-accent); }
+.user-relations__row { padding-block: 16px; }
+.user-relations__row a { color: inherit; text-decoration: none; }
+.user-relations__row a:hover .user-relations__open { color: var(--ui-accent); }
+.user-relations__open { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; color: var(--ui-muted); font-size: .75rem; }
+.user-relations__open svg { width: 16px; height: 16px; }
+@media (min-width: 1280px) {
+  .user-relations__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .user-relations__row:nth-child(odd):not(:only-child) { border-inline-end: 1px solid var(--ui-border); }
+  .user-relations__row:only-child { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  .user-relations__header { align-items: flex-start; }
+  .user-relations__switcher { width: 100%; }
+  .user-relations__switch { flex: 1; text-align: center; }
+  .user-relations__open span { display: none; }
+}
+</style>

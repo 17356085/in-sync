@@ -1,6 +1,7 @@
 package com.example.demo.config;
 
 import com.example.demo.auth.JwtTokenProvider;
+import com.example.demo.auth.JwtTokenProvider.AuthenticatedSession;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -29,20 +30,25 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
-        String token = getTokenFromRequest(request);
+        if (SecurityContextHolder.getContext().getAuthentication() == null) {
+            String token = getTokenFromRequest(request);
+            if (token != null) {
+                AuthenticatedSession session = jwtTokenProvider.getAuthenticatedSessionFromToken(token);
+                if (session != null) {
+                    // 创建认证对象
+                    // principal: userId (方便 Controller 直接获取)
+                    // credentials: null
+                    // authorities: 空列表 (暂时未实现角色)
+                    UsernamePasswordAuthenticationToken authentication =
+                            new UsernamePasswordAuthenticationToken(session.session().userId(), null,
+                                    Collections.emptyList());
+                    // Keep the sid and unchanged Session payload internal to the
+                    // request; controllers do not need to parse the bearer token again.
+                    authentication.setDetails(session);
 
-        if (token != null) {
-            Long userId = jwtTokenProvider.getUserIdFromToken(token);
-            if (userId != null) {
-                // 创建认证对象
-                // principal: userId (方便 Controller 直接获取)
-                // credentials: null
-                // authorities: 空列表 (暂时未实现角色)
-                UsernamePasswordAuthenticationToken authentication =
-                        new UsernamePasswordAuthenticationToken(userId, null, Collections.emptyList());
-
-                // 设置到 SecurityContext
-                SecurityContextHolder.getContext().setAuthentication(authentication);
+                    // 设置到 SecurityContext
+                    SecurityContextHolder.getContext().setAuthentication(authentication);
+                }
             }
         }
 
@@ -51,8 +57,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private String getTokenFromRequest(HttpServletRequest request) {
         String bearerToken = request.getHeader("Authorization");
-        if (bearerToken != null && bearerToken.startsWith("Bearer ")) {
-            return bearerToken.substring(7);
+        if (bearerToken != null && bearerToken.regionMatches(true, 0, "Bearer ", 0, 7)) {
+            String token = bearerToken.substring(7).trim();
+            if (!token.isEmpty()) {
+                return token;
+            }
         }
         return null;
     }

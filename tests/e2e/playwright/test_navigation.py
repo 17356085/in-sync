@@ -4,8 +4,10 @@
 覆盖: 侧边栏导航菜单、分区折叠、标签面板、路由跳转、路由守卫
 """
 
+from urllib.parse import parse_qs, urlsplit
+
 import pytest
-from playwright.sync_api import Page
+from playwright.sync_api import Page, Response, expect
 
 from tests.conftest import BASE_URL
 from tests.e2e.playwright.pages.sidebar_page import SidebarPage
@@ -62,11 +64,9 @@ class TestSidebarNavigation:
         """标签面板展开"""
         sidebar = SidebarPage(page)
         page.goto(f"{BASE_URL}/discover", wait_until="domcontentloaded")
-        page.wait_for_timeout(1500)
 
         sidebar.expand_tags()
-        # 搜索框应该可见
-        assert sidebar.tag_search_input.is_visible()
+        expect(sidebar.tag_search_input).to_be_visible()
 
     @pytest.mark.p2
     @pytest.mark.ui
@@ -74,14 +74,22 @@ class TestSidebarNavigation:
         """标签搜索防抖"""
         sidebar = SidebarPage(page)
         page.goto(f"{BASE_URL}/discover", wait_until="domcontentloaded")
-        page.wait_for_timeout(1500)
 
         sidebar.expand_tags()
-        sidebar.search_tag("编程")
-        page.wait_for_timeout(500)
 
-        # 搜索关键字被输入
-        assert sidebar.tag_search_input.input_value() == "编程"
+        def is_tag_search(response: Response) -> bool:
+            url = urlsplit(response.url)
+            return (
+                response.request.method == "GET"
+                and url.path == "/api/v1/tags"
+                and parse_qs(url.query).get("q") == ["编程"]
+            )
+
+        with page.expect_response(is_tag_search) as response:
+            sidebar.search_tag("编程")
+
+        assert response.value.ok
+        expect(sidebar.tag_search_input).to_have_value("编程")
 
     @pytest.mark.p1
     @pytest.mark.ui

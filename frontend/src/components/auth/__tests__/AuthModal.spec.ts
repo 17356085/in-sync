@@ -6,7 +6,9 @@ import AuthModal from '../AuthModal.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const oauth = vi.hoisted(() => ({ start: vi.fn() }))
+const loginOptions = vi.hoisted(() => ({ get: vi.fn() }))
 vi.mock('@/services/thirdPartyAuth', () => ({ startOAuthAuthorize: oauth.start }))
+vi.mock('@/api/loginOptions', () => ({ getLoginOptions: loginOptions.get }))
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -38,6 +40,7 @@ function mountModal() {
 describe('AuthModal OAuth lifecycle', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    loginOptions.get.mockResolvedValue({ codeChannels: ['phone', 'email'], oauthProviders: ['google'] })
     localStorage.clear()
     sessionStorage.clear()
   })
@@ -46,6 +49,7 @@ describe('AuthModal OAuth lifecycle', () => {
     const pending = deferred<{ ok: boolean; message: string }>()
     oauth.start.mockReturnValueOnce(pending.promise)
     const wrapper = mountModal()
+    await flushPromises()
 
     await wrapper.get('[data-test="oauth"]').trigger('click')
     await wrapper.get('button[aria-label="关闭"]').trigger('click')
@@ -59,6 +63,7 @@ describe('AuthModal OAuth lifecycle', () => {
   it('invalidates a pending password or code login before starting OAuth', async () => {
     oauth.start.mockResolvedValueOnce({ ok: false, message: '登录准备中' })
     const wrapper = mountModal()
+    await flushPromises()
     const auth = useAuthStore()
     const previous = auth.getAuthGeneration()
     await wrapper.get('[data-test="oauth"]').trigger('click')
@@ -73,6 +78,7 @@ describe('AuthModal OAuth lifecycle', () => {
       .mockReturnValueOnce(first.promise)
       .mockResolvedValueOnce({ ok: false, message: '第二次请求失败' })
     const wrapper = mountModal()
+    await flushPromises()
 
     await wrapper.get('[data-test="oauth"]').trigger('click')
     await wrapper.get('[data-test="oauth"]').trigger('click')

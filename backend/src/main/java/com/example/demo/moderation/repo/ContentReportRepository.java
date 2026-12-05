@@ -23,6 +23,8 @@ public interface ContentReportRepository extends JpaRepository<ContentReport, Lo
 
     Page<ContentReport> findByStatus(ReportStatus status, Pageable pageable);
 
+    Page<ContentReport> findByReporterId(Long reporterId, Pageable pageable);
+
     @Query(value = """
             SELECT r.* FROM content_reports r
             LEFT JOIN posts p ON r.target_type='POST' AND p.id=r.target_id

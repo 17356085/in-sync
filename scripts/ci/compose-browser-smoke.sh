@@ -852,7 +852,7 @@ if [[ "$FULL_MODE" == "1" ]]; then
 
   "$PYTHON_BIN" -m pytest -c pytest.ini \
     --collect-only -q -p no:cacheprovider tests >"$FULL_COLLECT_FILE"
-  "$PYTHON_BIN" - "$FULL_COLLECT_FILE" 148 <<'PY'
+  "$PYTHON_BIN" - "$FULL_COLLECT_FILE" 190 <<'PY'
 import re
 import sys
 from pathlib import Path
@@ -874,7 +874,7 @@ PY
   set -e
 
   [[ -f "$FULL_JUNIT_FILE" ]] || die "full Python pytest did not produce a JUnit report: $FULL_JUNIT_FILE"
-  validate_junit "$FULL_JUNIT_FILE" 148 '' 31
+  validate_junit "$FULL_JUNIT_FILE" 190 '' 31
   (( full_status == 0 )) || die "full Python regression exited with status $full_status"
   verify_split_chat_owner
   cp -- "$FULL_JUNIT_FILE" "$JUNIT_FILE"
@@ -889,7 +889,7 @@ PY
     printf 'comment_notification_browser=passed\ndedicated_queue=%s\n' "$comment_queue" \
       > "$ARTIFACT_DIR/comment-events-checks.txt"
   fi
-  printf 'Full Python regression passed for %s: 148 tests, zero skips\n' "$PROJECT"
+  printf 'Full Python regression passed for %s: 190 tests, zero skips\n' "$PROJECT"
   exit 0
 fi
 

@@ -69,11 +69,13 @@ class ThreadsControllerWebMvcTest {
         dto.setTitle("T1");
         dto.setCreatedAt(Instant.parse("2025-01-01T00:00:01Z"));
 
-        when(threadSearchService.list(eq(null), eq(null), eq(null), eq(1), eq(10)))
+        when(threadSearchService.listForViewer(eq(1L), eq(null), eq(null), eq(null), eq(1), eq(10)))
                 .thenReturn(new PageImpl<>(List.of(dto), PageRequest.of(0, 10), 1));
 
         mockMvc.perform(get("/api/v1/threads").param("page", "1").param("size", "10"))
                 .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("private")))
+                .andExpect(header().string(HttpHeaders.VARY, HttpHeaders.AUTHORIZATION))
                 .andExpect(jsonPath("$.page").value(1))
                 .andExpect(jsonPath("$.size").value(10))
                 .andExpect(jsonPath("$.total").value(1))
@@ -83,7 +85,7 @@ class ThreadsControllerWebMvcTest {
 
     @Test
     void list_should_report_effective_page_metadata_when_service_clamps_size() throws Exception {
-        when(threadSearchService.list(eq(null), eq(null), eq(null), eq(2), eq(20)))
+        when(threadSearchService.listForViewer(eq(1L), eq(null), eq(null), eq(null), eq(2), eq(20)))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(1, 10), 11));
 
         mockMvc.perform(get("/api/v1/threads").param("page", "2").param("size", "20"))
@@ -94,7 +96,7 @@ class ThreadsControllerWebMvcTest {
 
     @Test
     void ranking_should_report_effective_page_metadata_for_non_positive_request() throws Exception {
-        when(threadService.ranking(eq(null), eq(0), eq(0)))
+        when(threadService.rankingForViewer(eq(1L), eq(null), eq(0), eq(0)))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 1), 0));
 
         mockMvc.perform(get("/api/v1/threads/ranking").param("page", "0").param("size", "0"))

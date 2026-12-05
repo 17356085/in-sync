@@ -113,9 +113,16 @@ public class PostService {
             evictThreadPostsCache(threadId);
         }
         PageRequest pr = PageRequest.of(pageIndex, limit);
-        Page<PostQueryView> p = "likeCount".equals(normalizedSort)
-                ? postRepository.findByThreadLikeCountDescView(threadId, pr)
-                : postRepository.findByThreadAscView(threadId, pr);
+        Page<PostQueryView> p;
+        if ("likeCount".equals(normalizedSort)) {
+            p = currentUserId == null
+                    ? postRepository.findByThreadLikeCountDescView(threadId, pr)
+                    : postRepository.findByThreadLikeCountDescView(threadId, currentUserId, pr);
+        } else {
+            p = currentUserId == null
+                    ? postRepository.findByThreadAscView(threadId, pr)
+                    : postRepository.findByThreadAscView(threadId, currentUserId, pr);
+        }
         List<PostDto> items = toDtos(p.getContent(), currentUserId);
         Page<PostDto> result = new org.springframework.data.domain.PageImpl<>(items, p.getPageable(), p.getTotalElements());
         if (currentUserId == null) {

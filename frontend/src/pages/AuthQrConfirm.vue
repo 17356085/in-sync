@@ -1,29 +1,23 @@
 <template>
-  <section class="ui-page mx-auto max-w-xl px-4 py-10">
-    <div class="ui-panel p-5 sm:p-6">
-      <div class="space-y-2">
-        <div class="ui-muted text-xs font-semibold uppercase tracking-[0.18em]">QR Confirm</div>
-        <h1 class="ui-title">移动端确认登录</h1>
-        <p class="ui-description mt-1">先扫码，再确认将当前账号用于桌面端登录。</p>
+  <section class="ui-page auth-focused-page qr-confirm-page">
+    <div class="ui-panel auth-panel">
+      <header class="auth-heading">
+        <h1 class="ui-title">确认扫码登录</h1>
+      </header>
+
+      <div v-if="qrId" class="qr-session-status">
+        <span class="ui-tag" :class="statusClass">{{ statusLabel }}</span>
+        <span v-if="countdownLabel" class="ui-muted">{{ countdownLabel }}</span>
       </div>
 
-      <div class="ui-toolbar mt-5 flex-col items-stretch border border-gray-200 bg-[var(--ui-subtle)] p-4 text-sm dark:border-gray-700 sm:flex-row sm:items-center">
-        <div class="min-w-0 break-all"><span class="font-medium">会话：</span>{{ qrId || '缺少 qrId' }}</div>
-        <div class="mt-2 flex items-center gap-2">
-          <span class="ui-tag text-xs font-medium" :class="statusClass">{{ statusLabel }}</span>
-          <span v-if="countdownLabel" class="ui-muted text-xs">{{ countdownLabel }}</span>
-        </div>
-      </div>
-
-      <p v-if="message" class="mt-4 text-sm" :class="messageClass" role="status" aria-live="polite">{{ message }}</p>
+      <p v-if="qrId && message" class="qr-message" :class="messageClass" role="status" aria-live="polite">{{ message }}</p>
 
       <div v-if="!qrId" class="ui-error mt-5 text-sm" role="alert">
-        当前链接缺少二维码会话参数，无法继续确认。
+        此链接无效，请重新扫描二维码。
       </div>
 
-      <div v-else-if="!isLoggedIn" class="mt-5 border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/50 dark:bg-amber-950/30">
-        <div class="text-sm font-medium text-amber-700 dark:text-amber-300">请先登录移动端账号</div>
-        <p class="mt-1 text-sm text-amber-600/90 dark:text-amber-200/80">登录后会继续停留在当前确认页。</p>
+      <div v-else-if="!isLoggedIn" class="qr-login-required">
+        <div class="qr-state-title">请先登录移动端账号</div>
         <div class="mt-4">
           <button type="button" class="ui-button-primary" @click="openLogin">
             先登录
@@ -31,11 +25,10 @@
         </div>
       </div>
 
-      <div v-else class="mt-5 space-y-4">
-        <div class="border-t border-gray-200 pt-5 dark:border-gray-700">
-          <div class="text-sm font-medium">扫码确认</div>
-          <p class="ui-muted mt-1 text-sm">确认后，桌面端会收到当前账号的扫码状态。</p>
-          <div class="mt-4 flex flex-wrap gap-2">
+      <div v-else class="qr-actions-section">
+        <div>
+          <p class="text-sm">在另一台设备登录 <strong>{{ accountName }}</strong></p>
+          <div class="qr-action-row">
             <button
               type="button"
               class="ui-button disabled:cursor-not-allowed"
@@ -55,13 +48,34 @@
           </div>
         </div>
 
-        <div v-if="status === 'CONFIRMED'" class="mt-4 border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300" role="status" aria-live="polite">
+        <div v-if="status === 'CONFIRMED'" class="qr-success-state" role="status" aria-live="polite">
           已确认将当前账号用于桌面端登录，请返回发起登录的页面继续。
         </div>
       </div>
     </div>
   </section>
 </template>
+
+<style scoped>
+.auth-focused-page { max-width: 560px; margin-inline: auto; }
+.auth-panel { display: grid; gap: 22px; padding: 26px 28px; }
+.auth-heading { display: flex; align-items: flex-start; gap: 12px; }
+.qr-session-status { display: flex; align-items: center; gap: 8px; font-size: .8125rem; }
+.qr-message { font-size: .8125rem; line-height: 1.55; }
+.qr-login-required { padding: 14px; border: 1px solid #fcd34d; border-radius: 8px; color: #92400e; background: #fffbeb; }
+.dark .qr-login-required { border-color: #854d0e; color: #fde68a; background: #422006; }
+.qr-state-title { color: var(--ui-ink); font-size: .875rem; font-weight: 700; }
+.qr-login-required .qr-state-title { color: inherit; }
+.qr-actions-section { padding-top: 20px; border-top: 1px solid var(--ui-border); }
+.qr-action-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.qr-success-state { margin-top: 16px; padding: 12px 14px; border: 1px solid #86efac; border-radius: 8px; color: #166534; background: #f0fdf4; font-size: .8125rem; line-height: 1.55; }
+.dark .qr-success-state { border-color: #166534; color: #bbf7d0; background: #052e16; }
+@media (max-width: 560px) {
+  .auth-panel { padding: 22px 16px; }
+  .qr-session-status { flex-wrap: wrap; }
+  .qr-action-row > .ui-button, .qr-action-row > .ui-button-primary { flex: 1 1 auto; }
+}
+</style>
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
@@ -75,6 +89,7 @@ import type { QrLoginStatus, QrLoginStatusResponse } from '@/types'
 const route = useRoute()
 const authStore = useAuthStore()
 const { isLoggedIn } = storeToRefs(authStore)
+const accountName = computed(() => authStore.user?.nickname || authStore.user?.username || '当前账号')
 
 const qrId = computed(() => {
   const raw = route.query.qrId

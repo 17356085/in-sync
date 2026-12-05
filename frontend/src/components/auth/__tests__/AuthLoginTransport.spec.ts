@@ -164,7 +164,6 @@ beforeEach(() => {
   verifyMocks.ensureVerified.mockResolvedValue(proof)
   verifyMocks.resetIfMatches.mockReturnValue(true)
   vi.stubGlobal('alert', vi.fn())
-  window.__authExpiredAlertShown = false
   installAdapter()
 })
 
@@ -174,7 +173,6 @@ afterEach(() => {
   api.defaults.adapter = originalAdapter
   localStorage.clear()
   sessionStorage.clear()
-  window.__authExpiredAlertShown = false
   vi.clearAllTimers()
   vi.useRealTimers()
   vi.unstubAllGlobals()

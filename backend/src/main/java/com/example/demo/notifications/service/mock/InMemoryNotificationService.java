@@ -5,6 +5,8 @@ import com.example.demo.notifications.dto.NotificationPageResponse;
 import com.example.demo.notifications.service.NotificationService;
 import org.springframework.stereotype.Service;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -22,6 +24,7 @@ import java.util.stream.Collectors;
 @Service
 @ConditionalOnProperty(name = "app.notifications.client.mode", havingValue = "mock")
 public class InMemoryNotificationService implements NotificationService {
+    private static final List<NotificationDto> CLOSED_INBOX = List.of();
     private final ConcurrentHashMap<Long, List<NotificationDto>> store = new ConcurrentHashMap<>();
     private final AtomicLong idSequence = new AtomicLong(1000);
 
@@ -62,6 +65,11 @@ public class InMemoryNotificationService implements NotificationService {
     }
 
     @Override
+    public void closeAccount(long userId) {
+        store.put(userId, CLOSED_INBOX);
+    }
+
+    @Override
     public NotificationDto create(Long userId, String type, String title, String content,
                                   Long threadId, Long targetId, String targetType) {
         if (userId == null) {
@@ -78,7 +86,14 @@ public class InMemoryNotificationService implements NotificationService {
                 targetId,
                 normalize(targetType, "")
         );
-        ensureSeed(userId).add(0, notification);
+        store.compute(userId, (id, inbox) -> {
+            if (inbox == CLOSED_INBOX) {
+                throw new ResponseStatusException(HttpStatus.GONE, "通知账号已注销");
+            }
+            List<NotificationDto> current = inbox == null ? new CopyOnWriteArrayList<>() : inbox;
+            current.add(0, notification);
+            return current;
+        });
         return notification;
     }
 

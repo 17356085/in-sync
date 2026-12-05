@@ -37,9 +37,9 @@ class DiscoverPage(BasePage):
     # ═══════════════════════════════════════════════════════════
 
     # 帖子列表容器
-    THREAD_LIST_CSS = ".discover-page > .ui-panel > ul"
+    THREAD_LIST_CSS = ".discover-page .discover-results__list"
     # 帖子卡片（当前 li 使用 ui-list-row，group 在内部 router-link 上）
-    THREAD_CARDS_CSS = ".discover-page > .ui-panel > ul > li.ui-list-row"
+    THREAD_CARDS_CSS = ".discover-page .discover-results__list > li.thread-list-row.ui-list-row"
     ERROR_CSS = ".discover-page [role='alert']"
 
     # 状态指示器
@@ -78,7 +78,7 @@ class DiscoverPage(BasePage):
 
     @property
     def empty_state(self) -> WebElement:
-        return self.driver.find_element(By.CSS_SELECTOR, ".discover-page > .ui-empty")
+        return self.driver.find_element(By.CSS_SELECTOR, ".discover-page .discover-empty")
 
     @property
     def loading_indicator(self) -> WebElement:
@@ -120,7 +120,7 @@ class DiscoverPage(BasePage):
                 not d.find_elements(By.CSS_SELECTOR, ".discover-page [role='status']")
                 and (
                     bool(d.find_elements(By.CSS_SELECTOR, self.THREAD_CARDS_CSS))
-                    or bool(d.find_elements(By.CSS_SELECTOR, ".discover-page > .ui-empty"))
+                    or bool(d.find_elements(By.CSS_SELECTOR, ".discover-page .discover-empty"))
                     or bool(d.find_elements(By.CSS_SELECTOR, self.ERROR_CSS))
                 )
             )

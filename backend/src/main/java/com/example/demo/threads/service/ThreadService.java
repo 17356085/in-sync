@@ -244,6 +244,14 @@ public class ThreadService {
         return list(q, null, sectionId, page, size);
     }
 
+    @Transactional(readOnly = true)
+    public Page<ThreadDto> listForViewer(long viewerId, String q, String tag, Long sectionId, int page, int size) {
+        PageRequest requested = PageRequest.of(Math.max(page, 1) - 1, Math.min(Math.max(size, 1), 10));
+        String normalizedTag = tag == null || tag.isBlank() ? null : tag.trim();
+        var visible = threadRepository.searchNewestView(normalizeQuery(q), normalizedTag, sectionId, viewerId, requested);
+        return new PageImpl<>(dtoMapper.toDtos(visible.getContent()), visible.getPageable(), visible.getTotalElements());
+    }
+
     public void requireNormalThread(Long threadId) {
         ThreadReadState state = threadRepository.findReadStateById(threadId).orElse(null);
         if (state == null || !"NORMAL".equals(state.status())) {
@@ -317,9 +325,17 @@ public class ThreadService {
 
     @Transactional(readOnly = true)
     public Page<ThreadDto> ranking(Long sectionId, int page, int size) {
+        return rankingForViewer(null, sectionId, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ThreadDto> rankingForViewer(Long viewerId, Long sectionId, int page, int size) {
         int limit = Math.min(Math.max(size, 1), 20);
         int pageIndex = Math.max(page, 1) - 1;
-        Page<ThreadRankingView> p = threadRepository.rankingView(sectionId, PageRequest.of(pageIndex, limit));
+        PageRequest requested = PageRequest.of(pageIndex, limit);
+        Page<ThreadRankingView> p = viewerId == null
+                ? threadRepository.rankingView(sectionId, requested)
+                : threadRepository.rankingView(sectionId, viewerId, requested);
         List<ThreadDto> items = dtoMapper.toRankingDtos(p.getContent());
         return new PageImpl<>(items, p.getPageable(), p.getTotalElements());
     }
@@ -337,15 +353,24 @@ public class ThreadService {
     }
 
     public Page<ThreadDto> listByAuthor(Long authorId, String q, Long sectionId, String sort, int page, int size) {
+        return listByAuthorForViewer(authorId, null, q, sectionId, sort, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ThreadDto> listByAuthorForViewer(Long authorId, Long viewerId, String q, Long sectionId,
+            String sort, int page, int size) {
         PageRequest pr = PageRequest.of(Math.max(page, 1) - 1, Math.min(Math.max(size, 1), 10));
         String s = (sort == null || sort.isBlank()) ? "updatedAt" : sort;
         String query = (q == null || q.isBlank()) ? null : q.trim();
-        Long sid = sectionId;
         Page<ThreadQueryView> p;
         if ("createdAt".equalsIgnoreCase(s)) {
-            p = threadRepository.searchByAuthorCreatedDescView(authorId, query, sid, pr);
+            p = viewerId == null
+                    ? threadRepository.searchByAuthorCreatedDescView(authorId, query, sectionId, pr)
+                    : threadRepository.searchByAuthorCreatedDescView(authorId, viewerId, query, sectionId, pr);
         } else {
-            p = threadRepository.searchByAuthorUpdatedDescView(authorId, query, sid, pr);
+            p = viewerId == null
+                    ? threadRepository.searchByAuthorUpdatedDescView(authorId, query, sectionId, pr)
+                    : threadRepository.searchByAuthorUpdatedDescView(authorId, viewerId, query, sectionId, pr);
         }
         return new org.springframework.data.domain.PageImpl<>(dtoMapper.toDtos(p.getContent()), p.getPageable(), p.getTotalElements());
     }

@@ -1,6 +1,7 @@
 package com.example.demo.threads.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.Collection;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 /**
@@ -26,5 +27,13 @@ public final class ThreadCacheInvalidator {
     public void evictThread(Long threadId) {
         evictThreadPosts(threadId);
         evictThreadMetadata(threadId);
+    }
+
+    public void evictAuthorViews(Collection<Long> affectedThreads) {
+        cache.evictLists();
+        for (Long threadId : affectedThreads) {
+            cache.evictDetail(threadId);
+            cache.evictThreadPosts(threadId);
+        }
     }
 }

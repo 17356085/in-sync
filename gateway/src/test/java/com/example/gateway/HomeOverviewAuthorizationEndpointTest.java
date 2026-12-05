@@ -69,25 +69,26 @@ class HomeOverviewAuthorizationEndpointTest {
         assertThat(userA.statusCode()).isEqualTo(200);
         assertPrivateNoStore(userA);
         assertThat(userA.body()).contains(
-                "\"threads\":{\"items\":[{\"id\":\"public-thread\"}",
+                "\"threads\":{\"items\":[{\"id\":\"a-visible-thread\"}",
                 "\"sections\":{\"items\":[{\"id\":\"public-section\"}",
                 "\"profile\":{\"id\":\"user-a\",\"displayName\":\"Alice\"}",
                 "\"following\":{\"items\":[{\"id\":\"a-follow\"}",
                 "\"unreadNotifications\":2",
                 "\"unavailable\":[]");
-        assertThat(userA.body()).doesNotContain("user-b", "Bob", "b-follow");
+        assertThat(userA.body()).doesNotContain("user-b", "Bob", "b-follow", "b-visible-thread", "public-thread");
 
         HttpResponse<String> userB = get(USER_B);
         assertThat(userB.statusCode()).isEqualTo(200);
         assertPrivateNoStore(userB);
         assertThat(userB.body()).contains(
-                "\"threads\":{\"items\":[{\"id\":\"public-thread\"}",
+                "\"threads\":{\"items\":[{\"id\":\"b-visible-thread\"}",
                 "\"sections\":{\"items\":[{\"id\":\"public-section\"}",
                 "\"profile\":{\"id\":\"user-b\",\"displayName\":\"Bob\"}",
                 "\"following\":{\"items\":[{\"id\":\"b-follow\"}",
                 "\"unreadNotifications\":7",
                 "\"unavailable\":[]");
-        assertThat(userB.body()).doesNotContain("user-a", "Alice", "a-follow", "\"unreadNotifications\":2");
+        assertThat(userB.body()).doesNotContain("user-a", "Alice", "a-follow", "a-visible-thread", "public-thread",
+                "\"unreadNotifications\":2");
 
         HttpResponse<String> anonymous = get(null);
         assertThat(anonymous.statusCode()).isEqualTo(200);
@@ -101,12 +102,13 @@ class HomeOverviewAuthorizationEndpointTest {
                 "\"unavailable\":[]");
         assertThat(anonymous.body()).doesNotContain("user-a", "Alice", "user-b", "Bob", "a-follow", "b-follow");
 
-        assertThat(requests(THREADS_URI)).hasSize(1);
+        assertThat(requests(THREADS_URI)).hasSize(3);
         assertThat(requests(SECTIONS_URI)).hasSize(1);
         assertThat(requests(PROFILE_URI)).hasSize(2);
         assertThat(requests(FOLLOWING_URI)).hasSize(2);
         assertThat(requests(NOTIFICATIONS_URI)).hasSize(2);
-        assertThat(requests(THREADS_URI)).allMatch(request -> request.authorization() == null);
+        assertThat(requests(THREADS_URI)).extracting(ObservedRequest::authorization)
+                .containsExactlyInAnyOrder(USER_A, USER_B, null);
         assertThat(requests(SECTIONS_URI)).allMatch(request -> request.authorization() == null);
         assertThat(requests(PROFILE_URI)).extracting(ObservedRequest::authorization)
                 .containsExactlyInAnyOrder(USER_A, USER_B);
@@ -136,7 +138,7 @@ class HomeOverviewAuthorizationEndpointTest {
                 "\"unreadNotifications\":2",
                 "\"unavailable\":[]");
 
-        assertThat(requests(THREADS_URI)).hasSize(1);
+        assertThat(requests(THREADS_URI)).hasSize(5);
         assertThat(requests(SECTIONS_URI)).hasSize(1);
         assertThat(requests(PROFILE_URI)).hasSize(4);
         assertThat(requests(FOLLOWING_URI)).hasSize(4);
@@ -175,7 +177,9 @@ class HomeOverviewAuthorizationEndpointTest {
                     }
                     String body = switch (uri) {
                         case THREADS_URI ->
-                                "{\"items\":[{\"id\":\"public-thread\"}],\"page\":1,\"size\":10,\"total\":1}";
+                                "{\"items\":[{\"id\":\"%s\"}],\"page\":1,\"size\":10,\"total\":1}".formatted(
+                                        USER_A.equals(authorization) ? "a-visible-thread"
+                                                : USER_B.equals(authorization) ? "b-visible-thread" : "public-thread");
                         case SECTIONS_URI ->
                                 "{\"items\":[{\"id\":\"public-section\"}],\"page\":1,\"size\":20,\"total\":1}";
                         case PROFILE_URI -> USER_A.equals(authorization)

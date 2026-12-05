@@ -18,7 +18,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -29,7 +28,6 @@ import java.util.Set;
 
 @Service
 public class UserService {
-    private static final int MAX_PASSWORD_UTF8_BYTES = 72;
     private static final Set<String> PUBLIC_SEARCH_FIELDS = Set.of("username", "nickname");
 
     private final UserRepository userRepository;
@@ -54,7 +52,7 @@ public class UserService {
     }
 
     public UserDto register(RegisterRequest req) {
-        validatePasswordUtf8Length(req.getPassword());
+        PasswordPolicy.requireBcryptLength(req.getPassword());
         authVerifyService.verify(req.getVerifyToken(), req.getVerifyProvider(), req.getVerifyScene(), "register");
         // 唯一性校验
         if (userRepository.existsByUsername(req.getUsername())) {
@@ -91,11 +89,18 @@ public class UserService {
     }
 
     public Page<UserSummaryDto> list(String q, int page, int size, String fields) {
+        return listForViewer(null, q, page, size, fields);
+    }
+
+    public Page<UserSummaryDto> listForViewer(Long viewerId, String q, int page, int size, String fields) {
         PageRequest pr = PageRequest.of(Math.max(page, 1) - 1, Math.min(Math.max(size, 1), 20));
         String keyword = (q == null || q.isBlank()) ? null : q.trim();
         Set<String> selectedFields = resolvePublicSearchFields(fields);
-        Page<User> p = userRepository.searchPublic(keyword, selectedFields.contains("username"),
-                selectedFields.contains("nickname"), pr);
+        boolean includeUsername = selectedFields.contains("username");
+        boolean includeNickname = selectedFields.contains("nickname");
+        Page<User> p = viewerId == null
+                ? userRepository.searchPublic(keyword, includeUsername, includeNickname, pr)
+                : userRepository.searchPublic(keyword, includeUsername, includeNickname, viewerId, pr);
         List<Long> userIds = p.getContent().stream()
                 .map(User::getId)
                 .filter(Objects::nonNull)
@@ -167,29 +172,15 @@ public class UserService {
         if (nextEmail != null && nextEmail.isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "邮箱不能为空");
         if (nextPhone != null && nextPhone.isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "手机号不能为空");
 
-        boolean emailChanged = !Objects.equals(nextEmail, u.getEmail());
-        boolean phoneChanged = !Objects.equals(nextPhone, u.getPhone());
+        if (!Objects.equals(nextEmail, u.getEmail()) || !Objects.equals(nextPhone, u.getPhone())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请在账号安全中验证后更换联系方式");
+        }
 
         // 唯一性校验（排除自身）
         userRepository.findByUsername(nextUsername).ifPresent(other -> {
             if (!other.getId().equals(userId)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "用户名不可重复");
         });
-        if (nextEmail != null) {
-            userRepository.findByEmail(nextEmail).ifPresent(other -> {
-                if (!other.getId().equals(userId)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "邮箱已被使用");
-            });
-        }
-        if (nextPhone != null) {
-            userRepository.findByPhone(nextPhone).ifPresent(other -> {
-                if (!other.getId().equals(userId)) throw new ResponseStatusException(HttpStatus.CONFLICT, "该手机号已被占用");
-            });
-        }
-
         u.setUsername(nextUsername);
-        u.setEmail(nextEmail);
-        u.setPhone(nextPhone);
-        if (emailChanged) u.setEmailVerified(false);
-        if (phoneChanged) u.setPhoneVerified(false);
         User saved = userRepository.save(u);
         return toDto(saved);
     }
@@ -202,18 +193,9 @@ public class UserService {
         String next = (req.getNewPassword() == null) ? "" : req.getNewPassword();
         if (current.isBlank() || next.isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "密码不能为空");
         if (!passwordEncoder.matches(current, u.getPasswordHash())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "当前密码不正确");
-        if (next.length() < 8) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "新密码长度至少8位");
-        if (!next.matches("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).+$")) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "新密码需包含大小写字母和数字");
-        }
-        validatePasswordUtf8Length(next);
+        PasswordPolicy.requireNewPassword(next);
         u.setPasswordHash(passwordEncoder.encode(next));
         userRepository.save(u);
     }
 
-    private void validatePasswordUtf8Length(String password) {
-        if (password != null && password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_UTF8_BYTES) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "密码过长，请减少字符数量");
-        }
-    }
 }

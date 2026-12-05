@@ -66,18 +66,20 @@ class SidebarPage(BasePage):
     # 标签面板
     @property
     def tags_panel(self) -> Locator:
-        """标签面板容器"""
-        return self.sidebar.locator(".rounded-xl.border").nth(1)
+        """发现页讨论索引中的热门标签面板"""
+        return self.page.get_by_role("complementary", name="讨论索引").get_by_role(
+            "region", name="热门标签", exact=True
+        )
 
     @property
     def tags_expand_btn(self) -> Locator:
         """更多标签/收起标签按钮"""
-        return self.sidebar.get_by_role("button", name="更多标签")
+        return self.tags_panel.get_by_role("button", name="更多标签")
 
     @property
     def tag_search_input(self) -> Locator:
         """标签搜索输入框"""
-        return self.sidebar.get_by_placeholder("搜索标签")
+        return self.tags_panel.get_by_role("textbox", name="搜索标签")
 
     @property
     def tag_items(self) -> Locator:
@@ -98,8 +100,8 @@ class SidebarPage(BasePage):
     # 个人中心
     @property
     def my_menu(self) -> Locator:
-        """我的菜单（仅登录可见）"""
-        return self.sidebar.locator("text=我的").first.locator("..")
+        """个人导航（仅登录可见）"""
+        return self.sidebar.get_by_role("navigation", name="个人导航")
 
     # ── 操作 ──────────────────────────────────────────────────
 

@@ -32,6 +32,7 @@ async function createWrapper(loggedIn: boolean, attachTo?: Element) {
       { path: '/my/threads', name: 'my-threads', component: page },
       { path: '/my/posts', name: 'my-posts', component: page },
       { path: '/my/bookmarks', name: 'my-bookmarks', component: page },
+      { path: '/my/reports', name: 'my-reports', component: page },
       { path: '/admin/reports', name: 'admin-reports', component: page },
       { path: '/admin/community', name: 'admin-community', component: page },
       { path: '/history', name: 'history', component: page },
@@ -67,7 +68,7 @@ describe('MobileMe', () => {
     const { wrapper } = await createWrapper(false)
     const loginEvent = vi.spyOn(window, 'dispatchEvent')
 
-    expect(wrapper.text()).toContain('登录后管理你的账户')
+    expect(wrapper.get('h2').text()).toBe('尚未登录')
     const historyButton = wrapper.findAll('button').find((button) => button.text().includes('浏览历史'))
     expect(historyButton).toBeDefined()
     await historyButton!.trigger('click')
@@ -77,7 +78,7 @@ describe('MobileMe', () => {
 
     await wrapper.get('button.mobile-me__primary').trigger('click')
     expect(loginEvent).toHaveBeenCalledWith(expect.objectContaining({ type: 'open-login-modal' }))
-    const aiButton = wrapper.findAll('button').find((button) => button.text().includes('AI 助手'))
+    const aiButton = wrapper.findAll('button').find((button) => button.text().includes('同频助手'))
     expect(aiButton).toBeDefined()
     await aiButton!.trigger('click')
     expect(loginEvent).toHaveBeenCalledWith(expect.objectContaining({ type: 'open-ai-chat' }))
@@ -96,6 +97,7 @@ describe('MobileMe', () => {
     expect(wrapper.find('a[href="/my/threads"]').exists()).toBe(true)
     expect(wrapper.find('a[href="/my/posts"]').exists()).toBe(true)
     expect(wrapper.find('a[href="/my/bookmarks"]').exists()).toBe(true)
+    expect(wrapper.find('a[href="/my/reports"]').text()).toContain('我的举报')
     await nextTick()
     expect(wrapper.find('a[href="/admin/reports"]').exists()).toBe(true)
     expect(wrapper.find('a[href="/admin/community"]').exists()).toBe(true)

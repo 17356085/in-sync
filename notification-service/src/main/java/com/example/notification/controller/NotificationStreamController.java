@@ -1,6 +1,7 @@
 package com.example.notification.controller;
 
 import com.example.notification.security.JwtTokenService;
+import com.example.notification.security.SessionAuthorityClient;
 import com.example.notification.service.NotificationEventLog;
 import com.example.notification.service.NotificationStreamService;
 import org.springframework.http.CacheControl;
@@ -22,11 +23,14 @@ public class NotificationStreamController {
     private final NotificationEventLog events;
     private final NotificationStreamService streams;
     private final JwtTokenService tokens;
+    private final SessionAuthorityClient sessionAuthority;
 
-    public NotificationStreamController(NotificationEventLog events, NotificationStreamService streams, JwtTokenService tokens) {
+    public NotificationStreamController(NotificationEventLog events, NotificationStreamService streams,
+                                        JwtTokenService tokens, SessionAuthorityClient sessionAuthority) {
         this.events = events;
         this.streams = streams;
         this.tokens = tokens;
+        this.sessionAuthority = sessionAuthority;
     }
 
     @GetMapping(value = "/api/v1/notifications/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -34,11 +38,13 @@ public class NotificationStreamController {
             @RequestHeader("Authorization") String authorization,
             @RequestHeader(value = "Last-Event-ID", required = false) String lastEventId) {
         requireOwner(owner);
-        if (!authorization.regionMatches(true, 0, "Bearer ", 0, 7)) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
-        var expiry = tokens.findExpiration(authorization.substring(7).trim()).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        String token = extractBearerToken(authorization);
+        var session = tokens.findSession(token).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        if (session.userId() != owner) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         Long cursor = lastEventId == null ? null : parseCursor(lastEventId);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).header("X-Accel-Buffering", "no")
-                .body(streams.open(owner, expiry, cursor));
+                .body(streams.open(owner, session.expiresAt(), cursor,
+                        () -> sessionAuthority.validate(token, session.userId(), session.expiresAt())));
     }
 
     @GetMapping("/api/v1/notifications/events")
@@ -52,6 +58,15 @@ public class NotificationStreamController {
 
     private static void requireOwner(Long owner) {
         if (owner == null || owner <= 0) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+    }
+
+    private static String extractBearerToken(String authorization) {
+        if (authorization == null || !authorization.regionMatches(true, 0, "Bearer ", 0, 7)) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
+        String token = authorization.substring(7).trim();
+        if (token.isEmpty()) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        return token;
     }
 
     private static long parseCursor(String cursor) {

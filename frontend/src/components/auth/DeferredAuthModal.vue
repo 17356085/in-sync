@@ -23,7 +23,9 @@
         {{ loadError || '正在加载登录窗口…' }}
       </p>
       <div class="mt-5 flex justify-end gap-2">
-        <button ref="closeButton" type="button" class="ui-button" aria-label="关闭" @click="requestClose">关闭</button>
+        <button ref="closeButton" type="button" class="ui-icon-button" aria-label="关闭" title="关闭" @click="requestClose">
+          <UiIcon name="close" />
+        </button>
         <button v-if="loadError" ref="retryButton" type="button" class="ui-button-primary" @click="retry">重试</button>
       </div>
     </section>
@@ -39,6 +41,7 @@
 
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, ref, shallowRef, type Component } from 'vue'
+import UiIcon from '@/components/UiIcon.vue'
 
 type AuthModalModule = { default: Component }
 

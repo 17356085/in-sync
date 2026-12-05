@@ -43,7 +43,7 @@ public class UserSettingsService {
 
     @Transactional(readOnly = true)
     public boolean shouldDeliver(Long userId, String type) {
-        if (userId == null) return false;
+        if (userId == null || repository.isClosedAccount(userId)) return false;
         return repository.findById(userId).map(settings -> switch (type) {
             case "reply" -> settings.isReplyEnabled();
             case "mention" -> settings.isMentionEnabled();

@@ -292,11 +292,6 @@ function providerLabel(provider: string): string {
   return labels[providerKey(provider)] || displayProvider
 }
 
-function statusLabel(account: ConnectedAccount): string {
-  if (!account.connected) return '尚未关联到当前账号。'
-  return canDisconnect(account) ? '该第三方账号已与当前账号关联。' : '该账号已关联，当前服务暂不支持安全解绑。'
-}
-
 function onAuthStateChanged(): void {
   if (disposed) return
   // An explicit event represents a fresh session even when its token is reused.
@@ -334,12 +329,12 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section aria-labelledby="connected-settings-title" class="space-y-4">
-    <h2 id="connected-settings-title" class="text-base font-semibold" tabindex="-1">第三方关联</h2>
-    <p class="ui-muted border border-gray-200 bg-[var(--ui-subtle)] p-4 text-sm leading-6 dark:border-gray-700">
-      可使用本地邮箱或手机号及密码验证后解绑。仅通过验证码或第三方登录的账号暂不支持解绑；绑定功能尚未开放。
-    </p>
-    <p v-if="disconnectFeedback" class="text-sm" role="status" aria-live="polite">{{ disconnectFeedback }}</p>
+  <section aria-labelledby="connected-settings-title" class="settings-section settings-section-last">
+    <h2 id="connected-settings-title" tabindex="-1" class="sr-only">第三方关联</h2>
+    <div class="connected-note">
+      <span>绑定功能尚未开放。解绑需用邮箱或手机号及密码验证。</span>
+    </div>
+    <p v-if="disconnectFeedback" class="settings-feedback" role="status" aria-live="polite">{{ disconnectFeedback }}</p>
     <div>
       <div v-if="connectedLoading" class="ui-muted text-sm" role="status" aria-live="polite">正在加载关联状态...</div>
       <div v-else-if="connectedError" class="ui-error flex items-center justify-between gap-3 text-sm" role="alert">
@@ -349,21 +344,21 @@ onBeforeUnmount(() => {
         </button>
       </div>
       <div v-else-if="!(connected.items || []).length" class="ui-empty border border-dashed border-gray-200 dark:border-gray-700">
-        暂无已关联账号。当前页面暂不提供绑定操作。
+        暂无已关联账号
       </div>
-      <ul v-else class="divide-y divide-gray-200 text-sm dark:divide-gray-700" aria-label="已关联账号状态">
-        <li v-for="account in connected.items || []" :key="account.provider" class="ui-list-row px-0 py-4">
-          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <div class="font-medium">{{ providerLabel(account.provider) }}</div>
-              <div class="ui-muted mt-1 text-xs">{{ statusLabel(account) }}</div>
+      <ul v-else class="connected-list" aria-label="已关联账号状态">
+        <li v-for="account in connected.items || []" :key="account.provider" class="connected-row">
+          <div class="connected-row-main">
+            <div class="connected-provider">
+              <div>{{ providerLabel(account.provider) }}</div>
+              <div v-if="account.connected && !canDisconnect(account)" class="ui-muted">当前服务暂不支持安全解绑</div>
             </div>
-            <div class="flex items-center gap-3">
-              <span :class="account.connected === true ? 'text-[var(--ui-accent)]' : 'ui-muted'" class="ui-tag w-fit text-[11px]">
+            <div class="connected-row-actions">
+              <span :class="account.connected === true ? 'connected-status-active' : 'ui-muted'" class="ui-tag">
                 {{ account.connected === true ? '已关联' : '未关联' }}
               </span>
               <button v-if="canDisconnect(account) && disconnectProvider !== providerKey(account.provider)" type="button"
-                      class="ui-button min-h-11 px-3 text-xs" :disabled="disconnectProvider !== null || disconnectPending"
+                      class="ui-button connected-disconnect-button" :disabled="disconnectProvider !== null || disconnectPending"
                       :aria-label="`解绑 ${providerLabel(account.provider)}`" @click="beginDisconnect(account, $event)">
                 解绑
               </button>
@@ -378,3 +373,25 @@ onBeforeUnmount(() => {
     </div>
   </section>
 </template>
+
+<style scoped>
+.settings-section { display: grid; gap: 16px; }
+.settings-section-last { padding-bottom: 0; }
+.settings-section-heading h2 { color: var(--ui-ink); font-size: 1rem; font-weight: 700; line-height: 1.4; }
+.settings-section-heading p { max-width: 64ch; margin-top: 4px; color: var(--ui-muted); font-size: .8125rem; line-height: 1.55; }
+.connected-note { display: grid; gap: 3px; padding: 12px 14px; border: 1px solid var(--ui-border); border-radius: 8px; color: var(--ui-muted); background: color-mix(in srgb, var(--ui-subtle) 48%, var(--ui-surface)); font-size: .8125rem; line-height: 1.55; }
+.settings-feedback { color: var(--ui-ink); font-size: .8125rem; }
+.connected-list { border-top: 1px solid var(--ui-border); }
+.connected-row { padding: 16px 0; border-bottom: 1px solid var(--ui-border); }
+.connected-row-main { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.connected-provider { min-width: 0; }
+.connected-provider > div:first-child { color: var(--ui-ink); font-size: .875rem; font-weight: 650; }
+.connected-provider > div:last-child { margin-top: 4px; font-size: .75rem; line-height: 1.5; }
+.connected-row-actions { display: flex; flex: none; align-items: center; gap: 10px; }
+.connected-status-active { color: var(--ui-accent); }
+.connected-disconnect-button { min-height: 36px; padding-inline: 10px; font-size: .75rem; }
+@media (max-width: 520px) {
+  .connected-row-main { align-items: flex-start; flex-direction: column; }
+  .connected-row-actions { width: 100%; justify-content: space-between; }
+}
+</style>

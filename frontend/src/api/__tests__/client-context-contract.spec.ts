@@ -24,8 +24,6 @@ type StorageSnapshot = Array<[string, string]>
 let previousActivePinia: ReturnType<typeof getActivePinia>
 let previousLocalStorage: StorageSnapshot
 let previousSessionStorage: StorageSnapshot
-let previousAuthExpiredAlertShown: boolean | undefined
-let hadAuthExpiredAlertShown = false
 let alertMock: ReturnType<typeof vi.fn>
 
 function snapshotStorage(storage: Storage): StorageSnapshot {
@@ -68,13 +66,10 @@ beforeEach(() => {
   previousActivePinia = getActivePinia()
   previousLocalStorage = snapshotStorage(localStorage)
   previousSessionStorage = snapshotStorage(sessionStorage)
-  hadAuthExpiredAlertShown = Object.prototype.hasOwnProperty.call(window, '__authExpiredAlertShown')
-  previousAuthExpiredAlertShown = window.__authExpiredAlertShown
 
   localStorage.clear()
   sessionStorage.clear()
   setActivePinia(undefined)
-  window.__authExpiredAlertShown = false
   alertMock = vi.fn()
   vi.stubGlobal('alert', alertMock)
 })
@@ -87,8 +82,6 @@ afterEach(() => {
 
   restoreStorage(localStorage, previousLocalStorage)
   restoreStorage(sessionStorage, previousSessionStorage)
-  if (hadAuthExpiredAlertShown) window.__authExpiredAlertShown = previousAuthExpiredAlertShown
-  else delete window.__authExpiredAlertShown
   setActivePinia(previousActivePinia)
 })
 

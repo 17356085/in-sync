@@ -138,7 +138,8 @@ describe('AuthQrConfirm lifecycle ownership', () => {
 
     scan.resolve(statusResponse('qr-a', 'SCANNED', { message: '旧会话已扫码' }))
     await settle()
-    expect(wrapper.text()).toContain('qr-b')
+    expect(router.currentRoute.value.query.qrId).toBe('qr-b')
+    expect(wrapper.text()).not.toContain('qr-b')
     expect(wrapper.text()).toContain('待确认')
     expect(wrapper.text()).not.toContain('旧会话已扫码')
 

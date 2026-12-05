@@ -48,15 +48,14 @@ function mountChat(): VueWrapper {
 async function openChat(wrapper: VueWrapper): Promise<void> {
   await nextTick()
   if (!wrapper.find('[role="dialog"]').exists()) {
-    await wrapper.get('button[aria-label="找小祥聊天"]').trigger('click')
+    await wrapper.get('[data-testid="chat-launcher"]').trigger('click')
   }
   await nextTick()
 }
 
 async function sendMessage(wrapper: VueWrapper, content: string): Promise<void> {
   await wrapper.get('input[aria-label="聊天消息"]').setValue(content)
-  const sendButton = wrapper.findAll('button').find((button) => button.text() === '发送')
-  await sendButton?.trigger('click')
+  await wrapper.get('[data-testid="chat-send"]').trigger('click')
   await nextTick()
 }
 
@@ -120,10 +119,32 @@ describe('AiChat settings placement and session ownership', () => {
     await nextTick()
     await new Promise(resolve => setTimeout(resolve, 0))
     expect(wrapper.get('input[aria-label="聊天消息"]').element).toBe(document.activeElement)
-    await wrapper.get('button[aria-label="关闭聊天"]').trigger('click')
+    await wrapper.get('[data-testid="chat-close"]').trigger('click')
     expect(document.activeElement).toBe(opener)
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
     opener.remove()
+  })
+
+  it('opens from the floating launcher, focuses the composer, and restores launcher focus on Escape', async () => {
+    seedSession('launcher-focus-token', 5)
+    const wrapper = mountChat()
+    const launcher = wrapper.get<HTMLButtonElement>('[data-testid="chat-launcher"]')
+    launcher.element.focus()
+
+    await launcher.trigger('click')
+    await nextTick()
+    await nextTick()
+
+    expect(wrapper.get('input[aria-label="聊天消息"]').element).toBe(document.activeElement)
+    expect(wrapper.get('[role="dialog"]').attributes('aria-labelledby')).toBe('ai-chat-title')
+    expect(wrapper.find('img').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('在线')
+
+    await wrapper.get('[role="dialog"]').trigger('keydown', { key: 'Escape' })
+    await nextTick()
+
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="chat-launcher"]').element)
   })
 
   it('keeps guest chat login-only and never starts a stream', async () => {
@@ -132,8 +153,8 @@ describe('AiChat settings placement and session ownership', () => {
     const wrapper = mountChat()
     await openChat(wrapper)
 
-    expect(wrapper.text()).toContain('登录后才能和小祥聊天')
-    await wrapper.get('button[aria-label="登录后聊天"]').trigger('click')
+    expect(wrapper.get('[data-testid="chat-login"]').text()).toBe('登录')
+    await wrapper.get('[data-testid="chat-login"]').trigger('click')
 
     expect(login).toHaveBeenCalledOnce()
     expect(createChatStreamMock).not.toHaveBeenCalled()
@@ -150,7 +171,7 @@ describe('AiChat settings placement and session ownership', () => {
     streams[0].onComplete()
     await nextTick()
 
-    await wrapper.get('button[aria-label="关闭聊天"]').trigger('click')
+    await wrapper.get('[data-testid="chat-close"]').trigger('click')
     await openChat(wrapper)
     expect(wrapper.text()).toContain('A message')
     expect(wrapper.text()).toContain('A reply')
@@ -164,7 +185,7 @@ describe('AiChat settings placement and session ownership', () => {
     await openChat(wrapper)
     expect(wrapper.text()).not.toContain('A message')
     expect(wrapper.text()).not.toContain('A reply')
-    expect(wrapper.text()).toContain('……你是谁？如果是无关紧要的事，请不要打扰我。')
+    expect(wrapper.text()).toContain('想梳理什么问题？')
   })
 
   it('rejects storage-only token drift before sending', async () => {
@@ -190,7 +211,7 @@ describe('AiChat settings placement and session ownership', () => {
     streams[0].onComplete()
     await nextTick()
 
-    await wrapper.get('button[aria-label="关闭聊天"]').trigger('click')
+    await wrapper.get('[data-testid="chat-close"]').trigger('click')
     localStorage.setItem('accessToken', 'actor-b')
     window.dispatchEvent(new CustomEvent('open-ai-chat'))
     await nextTick()
@@ -198,7 +219,7 @@ describe('AiChat settings placement and session ownership', () => {
     expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
     expect(wrapper.text()).not.toContain('account history')
     expect(wrapper.text()).not.toContain('account reply')
-    expect(wrapper.text()).toContain('……你是谁？如果是无关紧要的事，请不要打扰我。')
+    expect(wrapper.text()).toContain('想梳理什么问题？')
   })
 
   it('syncs storage-only drift before opening from the floating launcher', async () => {
@@ -211,14 +232,14 @@ describe('AiChat settings placement and session ownership', () => {
     streams[0].onComplete()
     await nextTick()
 
-    await wrapper.get('button[aria-label="关闭聊天"]').trigger('click')
+    await wrapper.get('[data-testid="chat-close"]').trigger('click')
     localStorage.setItem('accessToken', 'actor-b')
-    await wrapper.get('button[aria-label="找小祥聊天"]').trigger('click')
+    await wrapper.get('[data-testid="chat-launcher"]').trigger('click')
     await nextTick()
 
     expect(wrapper.text()).not.toContain('launcher history')
     expect(wrapper.text()).not.toContain('launcher reply')
-    expect(wrapper.text()).toContain('……你是谁？如果是无关紧要的事，请不要打扰我。')
+    expect(wrapper.text()).toContain('想梳理什么问题？')
   })
 
   it('preserves same-token unknown-to-known hydration without an auth-generation reset', async () => {
@@ -278,7 +299,7 @@ describe('AiChat settings placement and session ownership', () => {
     expect(wrapper.text()).not.toContain('A private')
     expect(wrapper.text()).not.toContain('A late')
     expect(wrapper.text()).toContain('B new reply')
-    expect(wrapper.findAll('button').some(button => button.text() === '停止')).toBe(true)
+    expect(wrapper.findAll('button').some(button => button.text() === '停止生成')).toBe(true)
   })
 
   it('clears active history when storage drift is first observed by a stream callback', async () => {
@@ -295,7 +316,7 @@ describe('AiChat settings placement and session ownership', () => {
     await openChat(wrapper)
     expect(wrapper.text()).not.toContain('A private message')
     expect(wrapper.text()).not.toContain('must not appear')
-    expect(wrapper.text()).toContain('登录后才能和小祥聊天')
+    expect(wrapper.get('[data-testid="chat-login"]').text()).toBe('登录')
   })
 
   it('preserves the stream when same-owner display metadata changes', async () => {
@@ -324,7 +345,7 @@ describe('AiChat settings placement and session ownership', () => {
       streams[0].onComplete()
     })
 
-    await wrapper.get('button[aria-label="关闭聊天"]').trigger('click')
+    await wrapper.get('[data-testid="chat-close"]').trigger('click')
     await openChat(wrapper)
     expect(wrapper.text()).toContain('keep this user message')
     expect(wrapper.text()).not.toContain('late reply')
@@ -370,7 +391,7 @@ describe('AiChat settings placement and session ownership', () => {
     const wrapper = mountChat()
     await openChat(wrapper)
     await sendMessage(wrapper, 'first')
-    const stopButton = wrapper.findAll('button').find((button) => button.text() === '停止')
+    const stopButton = wrapper.findAll('button').find((button) => button.text() === '停止生成')
     await stopButton?.trigger('click')
     await sendMessage(wrapper, 'second')
 
@@ -379,7 +400,7 @@ describe('AiChat settings placement and session ownership', () => {
     await nextTick()
     expect(wrapper.text()).toContain('second')
     expect(wrapper.text()).not.toContain('old reply')
-    expect(wrapper.findAll('button').some((button) => button.text() === '停止')).toBe(true)
+    expect(wrapper.findAll('button').some((button) => button.text() === '停止生成')).toBe(true)
   })
 
   it('handles synchronous stream callbacks and synchronous creation failures', async () => {
@@ -398,6 +419,6 @@ describe('AiChat settings placement and session ownership', () => {
       throw new Error('synchronous transport failure')
     })
     await sendMessage(wrapper, 'fails safely')
-    expect(wrapper.text()).toContain('呜呜，连接出错了，请稍后再试...')
+    expect(wrapper.text()).toContain('暂时无法连接 AI 服务，请稍后再试。')
   })
 })

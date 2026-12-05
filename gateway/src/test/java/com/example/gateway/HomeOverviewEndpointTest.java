@@ -86,7 +86,7 @@ class HomeOverviewEndpointTest {
                 || request.authorization().equals("Bearer user-a"));
         assertThat(REQUESTS.stream()
                 .filter(request -> request.uri().startsWith("/api/v1/threads?page=1"))
-                .findFirst().orElseThrow().authorization()).isNull();
+                .findFirst().orElseThrow().authorization()).isEqualTo("Bearer user-a");
         assertThat(REQUESTS.stream()
                 .filter(request -> request.uri().equals("/api/v1/users/me"))
                 .findFirst().orElseThrow().authorization()).isEqualTo("Bearer user-a");

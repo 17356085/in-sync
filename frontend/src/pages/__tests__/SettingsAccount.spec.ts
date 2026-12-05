@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SettingsAccount from '../SettingsAccount.vue'
 import { getMyBasicInfo, updateMyBasicInfo, updateMyPassword } from '@/api/settings'
 import { useAuthStore } from '@/stores/auth'
-import type { BasicInfoPayload, BasicInfoResponse } from '@/types'
+import type { BasicInfoResponse } from '@/types'
 
 const mocks = vi.hoisted(() => ({
   getMyBasicInfo: vi.fn(),
@@ -25,9 +25,6 @@ const updateMyPasswordMock = vi.mocked(updateMyPassword)
 const account: BasicInfoResponse = { id: 1, username: 'blue_user', phone: '13800138000', email: 'blue@example.com' }
 const accountB: BasicInfoResponse = { id: 2, username: 'green_user', phone: '13900139000', email: 'green@example.com' }
 
-function accountPayload(value: Pick<BasicInfoResponse, 'username' | 'phone' | 'email'>): BasicInfoPayload {
-  return { username: value.username, phone: value.phone, email: value.email }
-}
 
 function serverAccount(overrides: Partial<BasicInfoResponse> = {}): BasicInfoResponse {
   return { ...account, ...overrides }
@@ -79,7 +76,7 @@ function createWrapper(options: { token?: string; user?: { id: number; username:
     accessToken: options.token ?? 'token-a',
     user: options.user === undefined ? { id: 1, username: 'blue_user' } : options.user,
   })
-  const wrapper = mount(SettingsAccount, { global: { plugins: [pinia] } })
+  const wrapper = mount(SettingsAccount, { global: { plugins: [pinia], stubs: { RouterLink: true } } })
   wrappers.push(wrapper)
   return { wrapper, auth }
 }
@@ -133,6 +130,16 @@ describe('SettingsAccount', () => {
     expect((wrapper.find('#settings-account-username').element as HTMLInputElement).value).toBe('blue_user')
   })
 
+  it('shows contacts as read-only and links to the security center', async () => {
+    const { wrapper } = createWrapper()
+    await flushPromises()
+
+    expect(wrapper.get('#settings-account-contacts').text()).toContain(account.email)
+    expect(wrapper.get('#settings-account-contacts').text()).toContain(account.phone)
+    expect(wrapper.get('#settings-account-contacts').find('input').exists()).toBe(false)
+    expect(wrapper.get('#settings-account-security').attributes('to')).toBe('/settings/security')
+  })
+
   it('loads an account without a phone and saves another field without inventing one', async () => {
     const noPhone: BasicInfoResponse = { ...account, phone: null }
     getMyBasicInfoMock.mockResolvedValueOnce(noPhone)
@@ -140,41 +147,14 @@ describe('SettingsAccount', () => {
     const { wrapper, auth } = createWrapper()
     await flushPromises()
 
-    expect((wrapper.get('#settings-account-phone').element as HTMLInputElement).value).toBe('')
-    expect((wrapper.get('#settings-account-phone').element as HTMLInputElement).required).toBe(false)
-    expect(wrapper.text()).toContain('手机号（可稍后添加）')
+    expect(wrapper.get('#settings-account-contacts').text()).toContain('手机号未设置')
     await wrapper.get('#settings-account-username').setValue('renamed_user')
     await wrapper.findAll('button').find(button => button.text() === '保存修改')!.trigger('click')
     await flushPromises()
 
-    expect(updateMyBasicInfoMock).toHaveBeenCalledWith({ username: 'renamed_user', phone: null, email: account.email })
+    expect(updateMyBasicInfoMock).toHaveBeenCalledWith({ username: 'renamed_user' })
     expect(wrapper.get('[role="status"]').text()).toContain('保存成功')
     expect(auth.user?.phone).toBeNull()
-  })
-
-  it('can add a phone to an account that did not have one', async () => {
-    getMyBasicInfoMock.mockResolvedValueOnce({ ...account, phone: null })
-    updateMyBasicInfoMock.mockResolvedValueOnce({ ...account, phone: '13900139000' })
-    const { wrapper } = createWrapper()
-    await flushPromises()
-
-    await wrapper.get('#settings-account-phone').setValue('13900139000')
-    expect(wrapper.text()).toContain('新的邮箱或手机号暂不能用于验证码登录')
-    await wrapper.findAll('button').find(button => button.text() === '保存修改')!.trigger('click')
-    await flushPromises()
-
-    expect(updateMyBasicInfoMock).toHaveBeenCalledWith({ username: account.username, phone: '13900139000', email: account.email })
-    expect((wrapper.get('#settings-account-phone').element as HTMLInputElement).value).toBe('13900139000')
-  })
-
-  it('does not silently clear a previously supplied phone', async () => {
-    const { wrapper } = createWrapper()
-    await flushPromises()
-    await wrapper.get('#settings-account-phone').setValue('')
-    await wrapper.findAll('button').find(button => button.text() === '保存修改')!.trigger('click')
-
-    expect(updateMyBasicInfoMock).not.toHaveBeenCalled()
-    expect(wrapper.get('#settings-account-phone-error').text()).toContain('请输入手机号')
   })
 
   it('loads an account without an email and saves another field without inventing one', async () => {
@@ -184,40 +164,13 @@ describe('SettingsAccount', () => {
     const { wrapper, auth } = createWrapper()
     await flushPromises()
 
-    expect((wrapper.get('#settings-account-email').element as HTMLInputElement).value).toBe('')
-    expect((wrapper.get('#settings-account-email').element as HTMLInputElement).required).toBe(false)
     await wrapper.get('#settings-account-username').setValue('renamed_user')
     await wrapper.findAll('button').find(button => button.text() === '保存修改')!.trigger('click')
     await flushPromises()
 
-    expect(updateMyBasicInfoMock).toHaveBeenCalledWith({ username: 'renamed_user', phone: account.phone, email: null })
+    expect(updateMyBasicInfoMock).toHaveBeenCalledWith({ username: 'renamed_user' })
     expect(wrapper.get('[role="status"]').text()).toContain('保存成功')
     expect(auth.user?.email).toBeNull()
-  })
-
-  it('can add an email to an account that did not have one', async () => {
-    getMyBasicInfoMock.mockResolvedValueOnce({ ...account, email: null })
-    updateMyBasicInfoMock.mockResolvedValueOnce({ ...account, email: 'new@example.test' })
-    const { wrapper } = createWrapper()
-    await flushPromises()
-
-    await wrapper.get('#settings-account-email').setValue('new@example.test')
-    expect(wrapper.text()).toContain('新的邮箱或手机号暂不能用于验证码登录')
-    await wrapper.findAll('button').find(button => button.text() === '保存修改')!.trigger('click')
-    await flushPromises()
-
-    expect(updateMyBasicInfoMock).toHaveBeenCalledWith({ username: account.username, phone: account.phone, email: 'new@example.test' })
-    expect((wrapper.get('#settings-account-email').element as HTMLInputElement).value).toBe('new@example.test')
-  })
-
-  it('does not silently clear a previously supplied email', async () => {
-    const { wrapper } = createWrapper()
-    await flushPromises()
-    await wrapper.get('#settings-account-email').setValue('')
-    await wrapper.findAll('button').find(button => button.text() === '保存修改')!.trigger('click')
-
-    expect(updateMyBasicInfoMock).not.toHaveBeenCalled()
-    expect(wrapper.get('#settings-account-email-error').text()).toContain('请输入邮箱')
   })
 
   it('supports an OAuth account with neither contact provided', async () => {
@@ -227,13 +180,13 @@ describe('SettingsAccount', () => {
     const { wrapper } = createWrapper()
     await flushPromises()
 
-    expect(wrapper.text()).toContain('手机号（可稍后添加）')
-    expect(wrapper.text()).toContain('电子邮箱（可稍后添加）')
+    expect(wrapper.get('#settings-account-contacts').text()).toContain('手机号未设置')
+    expect(wrapper.get('#settings-account-contacts').text()).toContain('电子邮箱未设置')
     await wrapper.get('#settings-account-username').setValue('renamed_user')
     await wrapper.findAll('button').find(button => button.text() === '保存修改')!.trigger('click')
     await flushPromises()
 
-    expect(updateMyBasicInfoMock).toHaveBeenCalledWith({ username: 'renamed_user', phone: null, email: null })
+    expect(updateMyBasicInfoMock).toHaveBeenCalledWith({ username: 'renamed_user' })
     expect(wrapper.get('[role="status"]').text()).toContain('保存成功')
   })
 
@@ -267,23 +220,6 @@ describe('SettingsAccount', () => {
 
     expect((wrapper.get('#settings-account-username').element as HTMLInputElement).value).toBe('blue_user')
     expect(auth.user).toBeNull()
-  })
-
-  it('warns before changing a contact and clears the warning when reverted or saved', async () => {
-    const { wrapper } = createWrapper()
-    await flushPromises()
-    const warning = '新的邮箱或手机号暂不能用于验证码登录'
-    expect(wrapper.text()).not.toContain(warning)
-    await wrapper.get('#settings-account-email').setValue('new@example.com')
-    expect(wrapper.text()).toContain(warning)
-    await wrapper.get('#settings-account-email').setValue(account.email)
-    expect(wrapper.text()).not.toContain(warning)
-    await wrapper.get('#settings-account-phone').setValue('13900139000')
-    expect(wrapper.text()).toContain(warning)
-    updateMyBasicInfoMock.mockResolvedValueOnce({ ...account, phone: '13900139000' })
-    await wrapper.findAll('button').find(button => button.text() === '保存修改')!.trigger('click')
-    await flushPromises()
-    expect(wrapper.text()).not.toContain(warning)
   })
 
   it('does not claim or synthesize a successful save when PATCH returns a malformed UserDto', async () => {
@@ -378,8 +314,6 @@ describe('SettingsAccount', () => {
 
     for (const id of [
       'settings-account-username',
-      'settings-account-phone',
-      'settings-account-email',
       'settings-account-current-password',
       'settings-account-new-password',
       'settings-account-confirm-password',
@@ -397,27 +331,12 @@ describe('SettingsAccount', () => {
     updateMyBasicInfoMock.mockResolvedValueOnce(serverAccount({ username: 'new_user' }))
     await wrapper.findAll('button').filter((button) => button.text().includes('保存修改'))[0].trigger('click')
     await flushPromises()
-    expect(updateMyBasicInfoMock).toHaveBeenCalledWith({ username: 'new_user', phone: '13800138000', email: 'blue@example.com' })
+    expect(updateMyBasicInfoMock).toHaveBeenCalledWith({ username: 'new_user' })
     expect(wrapper.emitted('dirty-change')).toContainEqual([false])
-  })
-
-  it('blocks empty phone and email values before the backend-required update', async () => {
-    const { wrapper } = createWrapper()
-    await flushPromises()
-
-    await wrapper.get('#settings-account-phone').setValue('')
-    await wrapper.get('#settings-account-email').setValue('')
-    await wrapper.findAll('button').filter((button) => button.text().includes('保存修改'))[0].trigger('click')
-
-    expect(wrapper.get('#settings-account-phone-error').text()).toContain('请输入手机号')
-    expect(wrapper.get('#settings-account-email-error').text()).toContain('请输入邮箱')
-    expect(updateMyBasicInfoMock).not.toHaveBeenCalled()
   })
 
   it.each([
     ['username', '用户名格式不正确', 'settings-account-username-error'],
-    ['phone', '手机号格式不正确', 'settings-account-phone-error'],
-    ['email', '邮箱格式不正确', 'settings-account-email-error'],
   ] as const)('keeps the parsed non-duplicate server message for the %s field', async (field, message, errorId) => {
     const { wrapper } = createWrapper()
     await flushPromises()
@@ -435,8 +354,6 @@ describe('SettingsAccount', () => {
 
   it.each([
     ['username', '用户名已被使用', 'settings-account-username-error'],
-    ['phone', '手机号已被使用', 'settings-account-phone-error'],
-    ['email', '邮箱已被使用', 'settings-account-email-error'],
   ] as const)('keeps the exact duplicate server message for the %s field', async (field, message, errorId) => {
     const { wrapper } = createWrapper()
     await flushPromises()
@@ -450,17 +367,16 @@ describe('SettingsAccount', () => {
     expect(wrapper.get('[role="status"]').text()).toBe(message)
   })
 
-  it.each([21, 64])('allows an existing %i-character username when saving another account field', async length => {
+  it.each([21, 64])('allows an existing %i-character username on the account form', async length => {
     const username = 'u'.repeat(length)
     getMyBasicInfoMock.mockResolvedValueOnce({ ...account, username })
-    updateMyBasicInfoMock.mockResolvedValueOnce({ ...account, username, phone: '13900000000' })
+    updateMyBasicInfoMock.mockResolvedValueOnce({ ...account, username })
     const { wrapper } = createWrapper()
     await flushPromises()
-    await wrapper.get('#settings-account-phone').setValue('13900000000')
     await wrapper.findAll('button').find(button => button.text() === '保存修改')!.trigger('click')
     await flushPromises()
 
-    expect(updateMyBasicInfoMock).toHaveBeenCalledWith(accountPayload({ ...account, username, phone: '13900000000' }))
+    expect(updateMyBasicInfoMock).toHaveBeenCalledWith({ username })
     expect(wrapper.text()).toContain('保存成功')
   })
 
@@ -471,40 +387,6 @@ describe('SettingsAccount', () => {
     await wrapper.findAll('button').find(button => button.text() === '保存修改')!.trigger('click')
     expect(updateMyBasicInfoMock).not.toHaveBeenCalled()
     expect(wrapper.get('#settings-account-username-error').text()).toContain('3-64')
-  })
-
-  it('allows a 255-character email when saving account profile', async () => {
-    const email = `${'a'.repeat(63)}@${'b'.repeat(63)}.${'c'.repeat(63)}.${'d'.repeat(63)}`
-    expect(email).toHaveLength(255)
-    updateMyBasicInfoMock.mockResolvedValueOnce({ ...account, email })
-    const { wrapper } = createWrapper()
-    await flushPromises()
-
-    await wrapper.get('#settings-account-email').setValue(email)
-    await wrapper.findAll('button').find(button => button.text() === '保存修改')!.trigger('click')
-    await flushPromises()
-
-    expect(wrapper.get('#settings-account-email').attributes('maxlength')).toBeUndefined()
-    expect((wrapper.get('#settings-account-email').element as HTMLInputElement).value).toBe(email)
-    expect(updateMyBasicInfoMock).toHaveBeenCalledWith(accountPayload({ ...account, email }))
-    expect(wrapper.text()).toContain('保存成功')
-  })
-
-  it('rejects a 256-character email before saving without truncating the input', async () => {
-    const email = `${'a'.repeat(64)}@${'b'.repeat(63)}.${'c'.repeat(63)}.${'d'.repeat(63)}`
-    expect(email).toHaveLength(256)
-    const response = deferred<typeof account>()
-    updateMyBasicInfoMock.mockReturnValueOnce(response.promise)
-    const { wrapper } = createWrapper()
-    await flushPromises()
-
-    await wrapper.get('#settings-account-email').setValue(email)
-    await wrapper.findAll('button').find(button => button.text() === '保存修改')!.trigger('click')
-
-    expect(updateMyBasicInfoMock).not.toHaveBeenCalled()
-    expect(wrapper.get('#settings-account-email').attributes('maxlength')).toBeUndefined()
-    expect((wrapper.get('#settings-account-email').element as HTMLInputElement).value).toBe(email)
-    expect(wrapper.get('#settings-account-email-error').text()).toBe('邮箱长度不能超过 255 个字符')
   })
 
   it('ignores old loads across account switches and ABA, then applies only the final load', async () => {
@@ -698,24 +580,24 @@ describe('SettingsAccount', () => {
     updateMyBasicInfoMock.mockReset()
     updateMyBasicInfoMock
       .mockReturnValueOnce(response.promise)
-      .mockResolvedValueOnce(serverAccount({ username: 'mixeduser', phone: '13900000000', email: 'draft@example.com' }))
+      .mockResolvedValueOnce(serverAccount({ username: 'draft_user', phone: '13900000000', email: 'canonical@example.com' }))
     const { wrapper } = createWrapper()
     await flushPromises()
     await wrapper.get('#settings-account-username').setValue('MixedUser')
     await wrapper.findAll('button').filter((button) => button.text().includes('保存修改'))[0].trigger('click')
-    await wrapper.get('#settings-account-email').setValue('draft@example.com')
+    await wrapper.get('#settings-account-username').setValue('draft_user')
 
     response.resolve(serverAccount({ username: 'mixeduser', phone: '13900000000', email: 'canonical@example.com' }))
     await flushPromises()
 
-    expect((wrapper.get('#settings-account-username').element as HTMLInputElement).value).toBe('mixeduser')
-    expect((wrapper.get('#settings-account-phone').element as HTMLInputElement).value).toBe('13900000000')
-    expect((wrapper.get('#settings-account-email').element as HTMLInputElement).value).toBe('draft@example.com')
+    expect((wrapper.get('#settings-account-username').element as HTMLInputElement).value).toBe('draft_user')
+    expect(wrapper.get('#settings-account-contacts').text()).toContain('13900000000')
+    expect(wrapper.get('#settings-account-contacts').text()).toContain('canonical@example.com')
     expect(wrapper.emitted('dirty-change')).toContainEqual([true])
 
     await wrapper.findAll('button').filter((button) => button.text().includes('保存修改'))[0].trigger('click')
     await flushPromises()
-    expect(updateMyBasicInfoMock).toHaveBeenLastCalledWith({ username: 'mixeduser', phone: '13900000000', email: 'draft@example.com' })
+    expect(updateMyBasicInfoMock).toHaveBeenLastCalledWith({ username: 'draft_user' })
     expect(wrapper.emitted('dirty-change')).toContainEqual([false])
   })
 

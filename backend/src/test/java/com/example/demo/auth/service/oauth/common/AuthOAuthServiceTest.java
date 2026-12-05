@@ -15,6 +15,7 @@ import com.example.demo.auth.service.github.GithubOAuthHandler;
 import com.example.demo.auth.service.google.GoogleOAuthClient;
 import com.example.demo.auth.service.google.GoogleOAuthHandler;
 import com.example.demo.auth.service.wechat.WechatOAuthHandler;
+import com.example.demo.auth.service.wechat.WechatOAuthClient;
 import com.example.demo.user.connected.service.mock.InMemoryConnectedAccountsService;
 import com.example.demo.user.entity.User;
 import com.example.demo.user.entity.UserProfile;
@@ -564,7 +565,7 @@ class AuthOAuthServiceTest {
     }
 
     @Test
-    void shouldBuildWechatCallbackPendingRedirect() {
+    void shouldBuildWechatCallbackWithOneTimeBrowserProof() {
         UserRepository userRepository = mock(UserRepository.class);
         UserProfileRepository userProfileRepository = mock(UserProfileRepository.class);
         InMemoryConnectedAccountsService connectedAccountsService = new InMemoryConnectedAccountsService();
@@ -594,16 +595,25 @@ class AuthOAuthServiceTest {
                 passwordEncoder,
                 jwtTokenProvider
         );
-        WechatOAuthHandler handler = new WechatOAuthHandler(service);
+        WechatOAuthClient client = mock(WechatOAuthClient.class);
+        when(client.isConfigured()).thenReturn(true);
+        when(client.exchangeForExternalId("wechat-code")).thenReturn("wechat-app-id:verified-open-id");
+        OAuthUserProvisioningService provisioning = mock(OAuthUserProvisioningService.class);
+        User user = new User();
+        user.setId(9001L);
+        user.setUsername("wechat-user");
+        when(provisioning.resolveOrCreateWechatUser("wechat-app-id:verified-open-id")).thenReturn(user);
+        WechatOAuthHandler handler = new WechatOAuthHandler(service, client, provisioning);
 
-        String authorizeUrl = service.buildAuthorizeRedirect(OAuthProvider.wechat, "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
+        String authorizeUrl = handler.buildAuthorizeRedirect("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
         String state = authorizeUrl.substring(authorizeUrl.indexOf("state=") + 6, authorizeUrl.indexOf("#wechat_redirect"));
 
         String redirect = handler.handleCallback("wechat-code", state, null);
 
         assertTrue(redirect.startsWith("http://localhost:5173/auth/oauth/callback?provider=wechat"));
-        assertTrue(redirect.contains("status=error"));
-        assertTrue(redirect.contains("error="));
+        assertTrue(redirect.contains("status=success"));
+        assertTrue(redirect.contains("code="));
+        assertTrue(handler.handleCallback("wechat-code", state, null).contains("status=error"));
     }
 
     private GithubOAuthClient mockGithubClient() {

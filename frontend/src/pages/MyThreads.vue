@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import ThreadListRow from '@/components/ThreadListRow.vue'
+import UiIcon from '@/components/UiIcon.vue'
 import { onMounted } from 'vue'
 import { listMyThreads, deleteThread } from '@/api/my'
 import { formatRelativeTime } from '@/composables/time'
 import { useSectionOptions } from '@/composables/useSectionOptions'
 import { useOwnedContentList } from '@/composables/useOwnedContentList'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import { firstContentImage } from '@/utils/contentImage'
 import { markdownExcerpt } from '@/utils/markdownExcerpt'
 import type { Thread } from '@/types'
 
@@ -52,13 +55,16 @@ onMounted(() => {
 function excerpt(item: Thread): string {
   return markdownExcerpt(item.content || item.contentMd, 160) || '暂无内容摘要'
 }
+
 </script>
 
 <template>
-  <section class="ui-page">
+  <section class="ui-page owned-content owned-content--threads">
     <h1 class="sr-only">我的帖子</h1>
-    <header class="ui-page-header">
-      <div class="flex flex-wrap items-center gap-2">
+    <section class="ui-panel owned-content__panel overflow-hidden">
+      <form class="ui-toolbar owned-content__tools" @submit.prevent="query.page=1; load()">
+        <input v-model="query.q" class="ui-field owned-content__search" placeholder="搜索我的帖子" aria-label="搜索我的帖子" />
+        <button type="submit" class="ui-icon-button owned-content__submit" aria-label="搜索" title="搜索"><UiIcon name="search" /></button>
         <select v-model="query.sort" class="ui-field w-auto" aria-label="帖子排序" @change="query.page=1; load()">
           <option value="updatedAt">最近更新</option>
           <option value="createdAt">最新创建</option>
@@ -67,19 +73,12 @@ function excerpt(item: Thread): string {
           <option value="">全部分区</option>
           <option v-for="s in sections" :key="s.id" :value="String(s.id)">{{ s.name }}</option>
         </select>
-        <span v-if="sectionsLoading" class="ui-muted text-xs" role="status" aria-live="polite">正在加载分区...</span>
+        <span v-if="sectionsLoading" class="sr-only" role="status">正在加载分区...</span>
         <div v-else-if="sectionsError" class="ui-error flex flex-wrap items-center gap-2 text-xs" role="alert" aria-live="assertive">
           <span>{{ sectionsError }}</span>
-          <button type="button" class="ui-button min-h-11 px-3 py-1 text-xs" @click="loadSections">重试加载分区</button>
+          <button type="button" class="ui-button min-h-11 px-3 py-1 text-xs" @click="loadSections">重试</button>
         </div>
-      </div>
-    </header>
-
-    <section class="ui-panel overflow-hidden">
-      <div class="ui-toolbar">
-        <input v-model="query.q" class="ui-field min-w-[220px] flex-1" placeholder="搜索我的帖子..." aria-label="搜索我的帖子" @keyup.enter="query.page=1; load()" />
-        <button type="button" class="ui-button-primary" @click="query.page=1; load()">搜索</button>
-      </div>
+      </form>
 
       <div v-if="loading" class="ui-empty" role="status">正在加载...</div>
       <template v-else>
@@ -90,46 +89,45 @@ function excerpt(item: Thread): string {
       </template>
       <div v-if="!loading && !error && (list.items || []).length === 0" class="ui-empty" role="status">
         <h2>暂无帖子</h2>
-        <p>发布第一个主题，开始一段新的讨论。</p>
+        <router-link to="/threads/new" class="ui-button-primary mt-4">发布帖子</router-link>
       </div>
       <ul v-else-if="!loading && (list.items || []).length > 0">
-        <li v-for="item in (list.items||[])" :key="item.id" class="ui-list-row">
-          <div class="min-w-0">
-            <div class="mb-2 flex flex-wrap items-center gap-2 text-xs text-[var(--ui-muted)]">
-              <span class="ui-tag">{{ item.sectionName || ('#' + item.sectionId) }}</span>
-              <span>创建 {{ formatRelativeTime(item.createdAt) }}</span>
-              <span>更新 {{ formatRelativeTime(item.updatedAt || item.createdAt) }}</span>
-            </div>
-            <router-link :to="'/threads/' + item.id" class="block">
-              <h2 class="line-clamp-2 text-base font-bold text-[var(--ui-ink)] hover:text-[var(--ui-accent)]">{{ item.title }}</h2>
-            </router-link>
-            <p class="mt-2 line-clamp-2 text-sm leading-6 text-[var(--ui-muted)]">{{ excerpt(item) }}</p>
-            <div class="mt-3 flex flex-wrap items-center gap-3 text-xs text-[var(--ui-muted)]">
-              <span>回复 {{ Number(item.replyCount || 0) }}</span>
-              <span>点赞 {{ Number(item.likeCount || 0) }}</span>
-            </div>
-          </div>
-          <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ui-border)] pt-3">
+        <ThreadListRow v-for="item in (list.items||[])" :key="item.id" :to="'/threads/' + item.id" :title="item.title"
+          :excerpt="excerpt(item)" :image-url="firstContentImage(item.content || item.contentMd) || firstContentImage(item.contentHtml)">
+          <template #meta>
+            <span v-if="item.sectionName || item.sectionId" class="ui-tag">{{ item.sectionName || ('#' + item.sectionId) }}</span>
+            <time :datetime="item.createdAt">创建 {{ formatRelativeTime(item.createdAt) }}</time>
+            <time v-if="item.updatedAt && item.updatedAt !== item.createdAt" :datetime="item.updatedAt">更新 {{ formatRelativeTime(item.updatedAt) }}</time>
+            <span>回复 {{ Number(item.replyCount || 0) }}</span>
+            <span>点赞 {{ Number(item.likeCount || 0) }}</span>
+          </template>
+          <template #actions>
             <div class="text-xs text-[var(--ui-muted)]">ID: {{ item.id }}</div>
             <div class="flex flex-wrap items-center gap-2">
-              <router-link :to="'/threads/' + item.id" class="ui-button">查看</router-link>
-              <router-link :to="'/threads/' + item.id + '/edit'" class="ui-button">编辑</router-link>
-              <button type="button" class="ui-button border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900/60 dark:text-red-300 dark:hover:bg-red-950/30" @click="askRemove(item.id)">删除</button>
+              <router-link :to="'/threads/' + item.id" class="ui-icon-button" aria-label="查看帖子" title="查看帖子"><UiIcon name="eye" /><span class="sr-only">查看</span></router-link>
+              <router-link :to="'/threads/' + item.id + '/edit'" class="ui-icon-button" aria-label="编辑帖子" title="编辑帖子"><UiIcon name="edit" /><span class="sr-only">编辑</span></router-link>
+              <button type="button" class="ui-icon-button text-[var(--ui-danger)] hover:bg-[var(--ui-danger-soft)]" aria-label="删除" title="删除" @click="askRemove(item.id)"><UiIcon name="trash" /><span class="sr-only">删除</span></button>
             </div>
-          </div>
-        </li>
+          </template>
+        </ThreadListRow>
       </ul>
 
       <footer class="flex flex-col gap-3 border-t border-[var(--ui-border)] px-4 py-4 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div class="text-xs text-[var(--ui-muted)]">共 {{ list.total || 0 }} 条 · 每页 {{ query.size }} 条</div>
         <div class="ui-pagination-controls">
-          <button type="button" class="ui-button" :disabled="loading || (query.page || 1) <= 1" @click="prevPage">上一页</button>
+          <button type="button" class="ui-icon-button" aria-label="上一页" title="上一页" :disabled="loading || (query.page || 1) <= 1" @click="prevPage">
+            <UiIcon name="previous" />
+            <span class="sr-only">上一页</span>
+          </button>
           <label class="ui-page-position ui-muted text-sm">
             <span>第</span>
             <input v-model="inputPage" aria-label="页码" class="ui-field text-center" inputmode="numeric" @keyup.enter="goToInputPage" @blur="goToInputPage" />
             <span>/ {{ totalPages }} 页</span>
           </label>
-          <button type="button" class="ui-button" :disabled="loading || (query.page || 1) >= totalPages" @click="nextPage">下一页</button>
+          <button type="button" class="ui-icon-button" aria-label="下一页" title="下一页" :disabled="loading || (query.page || 1) >= totalPages" @click="nextPage">
+            <UiIcon name="next" />
+            <span class="sr-only">下一页</span>
+          </button>
         </div>
       </footer>
     </section>
@@ -148,4 +146,15 @@ function excerpt(item: Thread): string {
 </template>
 
 <style scoped>
+.owned-content__tools { gap: 8px; }
+.owned-content__search { min-width: min(100%, 11rem); flex: 1; }
+.owned-content__submit { flex: none; }
+
+@media (max-width: 640px) {
+  .owned-content__tools { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .owned-content__search { grid-area: 1 / 1 / 2 / -1; padding-right: 44px; }
+  .owned-content__submit { grid-area: 1 / 2; justify-self: end; }
+  .owned-content__tools select { width: 100%; min-width: 0; }
+  .owned-content__tools [role="alert"] { grid-column: 1 / -1; }
+}
 </style>

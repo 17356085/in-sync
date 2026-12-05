@@ -18,6 +18,8 @@ import type {
   FinishPhoneCodeLoginRequest,
   FinishEmailCodeLoginRequest,
   LoginResponse,
+  PasswordResetConfirmation,
+  PasswordResetRequest,
   LoginWithEmailPasswordRequest,
   LoginWithPhonePasswordRequest,
   QrLoginSession,
@@ -196,6 +198,32 @@ export async function loginWithEmailPassword({
   } catch (e) {
     // 非 Mock 模式：直接抛出错误，避免写入伪令牌
     throw e as ApiError
+  }
+}
+
+/**
+ * Request a password-reset code. The server intentionally returns the same
+ * accepted response for every syntactically valid address, so this API does
+ * not use the local auth mock or inspect account eligibility.
+ */
+export async function requestPasswordReset({ email }: PasswordResetRequest): Promise<void> {
+  const response = await api.post('/auth/password-reset/request', {
+    email: email.trim().toLowerCase(),
+  })
+  if (response.status !== 202) {
+    throw new AuthProtocolError('密码重置请求响应格式错误')
+  }
+}
+
+/** Confirm a password reset. Only the documented 204 confirms completion. */
+export async function confirmPasswordReset({ email, code, newPassword }: PasswordResetConfirmation): Promise<void> {
+  const response = await api.post('/auth/password-reset/confirm', {
+    email: email.trim().toLowerCase(),
+    code: code.trim(),
+    newPassword,
+  })
+  if (response.status !== 204) {
+    throw new AuthProtocolError('密码重置结果未确认，请稍后重试')
   }
 }
 

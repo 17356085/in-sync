@@ -1,13 +1,10 @@
 <template>
-  <div :class="embedded ? 'h-full px-0 py-0' : 'px-4 py-6'">
-    <div class="border border-dashed border-gray-300 p-5 text-center dark:border-gray-700" :class="embedded ? 'h-full border-none bg-transparent p-0 dark:bg-transparent' : ''">
-      <div class="space-y-3">
+  <div :class="embedded ? 'pt-2' : 'px-4 py-6'">
+    <div class="space-y-2 text-center">
+        <AuthQrCode :value="scanUrl" :status="status" />
+        <p v-if="scanUrl && status === 'PENDING'" class="ui-muted text-xs">用已登录同频的手机扫码</p>
 
-        <div class="mx-auto w-fit max-w-full border border-gray-200 bg-white p-2 dark:border-gray-700 dark:bg-gray-900">
-          <AuthQrCode :value="session?.qrUrl || ''" :status="status" />
-        </div>
-
-        <div class="flex items-center justify-center gap-2">
+        <div class="flex flex-wrap items-center justify-center gap-1">
           <span
             v-if="status !== 'PENDING'"
             class="ui-tag text-[11px] font-medium"
@@ -16,30 +13,18 @@
             {{ statusLabel }}
           </span>
           <span v-if="countdownLabel" class="ui-muted text-xs">{{ countdownLabel }}</span>
-        </div>
-
-        <p v-if="shouldShowMessage && message" class="text-[11px] leading-4" :class="messageClass">{{ message }}</p>
-
-        <div class="flex items-center justify-center gap-2">
           <button
             v-if="session?.qrId"
             type="button"
-            class="ui-button min-h-9 p-2 text-sm"
+            class="ui-icon-button"
             @click="openConfirmPage"
             aria-label="打开确认页"
             title="打开确认页"
           >
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" class="h-4 w-4">
-              <path d="M14 5h5v5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M10 14 19 5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M19 14v4a1 1 0 0 1-1 1h-12a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
+            <UiIcon name="link" />
           </button>
-          <button type="button" class="ui-button min-h-9 p-2 text-sm" @click="refreshSession" aria-label="刷新二维码" title="刷新二维码">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" class="h-4 w-4">
-              <path d="M20 11a8 8 0 1 0 2 5.3" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M20 4v7h-7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
+          <button type="button" class="ui-icon-button" @click="refreshSession" aria-label="刷新二维码" title="刷新二维码">
+            <UiIcon name="refresh" />
           </button>
           <button
             v-if="useMock"
@@ -51,8 +36,7 @@
             模拟确认登录
           </button>
         </div>
-
-      </div>
+        <p v-if="shouldShowMessage && message" class="text-xs leading-4" :class="messageClass">{{ message }}</p>
     </div>
   </div>
 </template>
@@ -64,6 +48,7 @@ import { cancelQrLoginSession, confirmQrLoginSession, createQrLoginSession, exch
 import { useAuthStore, type AuthOperationContext } from '@/stores/auth'
 import type { QrLoginSession, QrLoginStatus } from '@/types'
 import AuthQrCode from './AuthQrCode.vue'
+import UiIcon from '@/components/UiIcon.vue'
 
 const props = withDefaults(defineProps<{
   embedded?: boolean
@@ -103,6 +88,11 @@ const confirmPageUrl = computed(() => {
   } catch (_) {
     return `/auth/qr/confirm?qrId=${encodeURIComponent(session.value.qrId)}`
   }
+})
+
+const scanUrl = computed(() => {
+  const url = session.value?.qrUrl
+  return url && !url.startsWith('magicalbum://auth/qr/') ? url : confirmPageUrl.value
 })
 
 const statusLabel = computed(() => {

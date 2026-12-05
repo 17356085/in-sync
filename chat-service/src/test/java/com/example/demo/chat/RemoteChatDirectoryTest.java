@@ -2,6 +2,7 @@ package com.example.demo.chat;
 
 import com.example.demo.chat.remote.RemoteChatDirectory;
 import com.example.demo.chat.service.ChatDirectory.Decision;
+import com.example.demo.chat.service.ChatDirectory.Profile;
 import com.example.demo.chat.service.ChatDirectory.Purpose;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -69,8 +70,8 @@ class RemoteChatDirectoryTest {
         });
         RemoteChatDirectory directory = new RemoteChatDirectory(mock(JdbcTemplate.class), baseUrl(), TOKEN);
 
-        assertThat(directory.displayNames(List.of(1L, 2L)))
-                .containsExactly(Map.entry(1L, "昵称"));
+        assertThat(directory.profiles(List.of(1L, 2L)))
+                .containsExactly(Map.entry(1L, new Profile("昵称", "https://example.invalid/a")));
         assertThat(body).hasValue("{\"userIds\":[\"1\",\"2\"]}");
     }
 

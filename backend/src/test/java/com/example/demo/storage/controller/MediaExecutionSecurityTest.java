@@ -10,8 +10,11 @@ import com.example.demo.storage.service.MediaRequestPublisher;
 import com.example.demo.storage.service.MediaUploadReconciler;
 import com.example.demo.storage.service.MediaUploadRegistrationService;
 import com.example.demo.storage.service.MediaUploadService;
+import com.example.demo.user.entity.User;
+import com.example.demo.user.repo.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -60,6 +63,7 @@ class MediaExecutionSecurityTest {
             """;
     @Autowired MockMvc mvc;
     @Autowired JwtTokenProvider tokens;
+    @Autowired UserRepository users;
     @MockitoBean DistributedRateLimiter limiter;
     @MockitoBean MediaJobService jobs;
     @MockitoBean MediaUploadRegistrationService registry;
@@ -68,12 +72,30 @@ class MediaExecutionSecurityTest {
     @MockitoBean MediaMaintenance maintenance;
     @MockitoBean MediaUploadReconciler uploadReconciler;
 
+    private long ownerId;
+    private long otherId;
+
+    @BeforeEach
+    void seedUsers() {
+        ownerId = existingOrCreateUser("media-owner").getId();
+        otherId = existingOrCreateUser("media-other").getId();
+    }
+
+    private User existingOrCreateUser(String username) {
+        return users.findByUsername(username).orElseGet(() -> {
+            User user = new User();
+            user.setUsername(username);
+            user.setPasswordHash("{noop}fixture");
+            return users.saveAndFlush(user);
+        });
+    }
+
     @Test
     void anonymousAndUserTokensCannotClaimInternalJobs() throws Exception {
         mvc.perform(post("/internal/media/v1/jobs/" + JOB + "/claim").contentType("application/json").content(ENVELOPE))
                 .andExpect(status().isUnauthorized());
         mvc.perform(post("/internal/media/v1/jobs/" + JOB + "/claim").contentType("application/json").content(ENVELOPE)
-                        .header("Authorization", "Bearer " + tokens.generateToken(7L, "owner")))
+                        .header("Authorization", "Bearer " + tokens.generateToken(ownerId, "media-owner")))
                 .andExpect(status().isUnauthorized());
         org.mockito.Mockito.verifyNoInteractions(jobs);
     }
@@ -95,18 +117,18 @@ class MediaExecutionSecurityTest {
 
     @Test
     void ownerCancelReturnsFullStateForTheAuthenticatedOwner() throws Exception {
-        when(registry.findOwned(7L, ASSET)).thenReturn(new MediaAssetStatus(ASSET, "/uploads/original.png", "READY", JOB, "CANCELLED"));
+        when(registry.findOwned(ownerId, ASSET)).thenReturn(new MediaAssetStatus(ASSET, "/uploads/original.png", "READY", JOB, "CANCELLED"));
         mvc.perform(post("/api/v1/uploads/assets/" + ASSET + "/cancel")
-                        .header("Authorization", "Bearer " + tokens.generateToken(7L, "owner")))
+                        .header("Authorization", "Bearer " + tokens.generateToken(ownerId, "media-owner")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.assetId").value(ASSET))
                 .andExpect(jsonPath("$.url").value("/uploads/original.png"))
                 .andExpect(jsonPath("$.processingStatus").value("CANCELLED"));
-        verify(jobs).cancelOwned(ASSET, 7L);
+        verify(jobs).cancelOwned(ASSET, ownerId);
     }
 
     @Test
     void processingCapabilityIsReportedForRegisteredUploadAndOwnerRead() throws Exception {
-        when(uploads.upload(eq(7L), any(MultipartFile.class))).thenReturn(Map.of(
+        when(uploads.upload(eq(ownerId), any(MultipartFile.class))).thenReturn(Map.of(
                 "url", "/uploads/original.png",
                 "assetId", ASSET,
                 "status", "READY",
@@ -114,13 +136,13 @@ class MediaExecutionSecurityTest {
                 "jobId", JOB,
                 "futureField", "preserved"));
         var ownerStatus = new MediaAssetStatus(ASSET, "/uploads/original.png", "READY", JOB, "PENDING");
-        when(registry.findOwned(7L, ASSET)).thenReturn(ownerStatus);
-        when(registry.findOwned(8L, ASSET))
+        when(registry.findOwned(ownerId, ASSET)).thenReturn(ownerStatus);
+        when(registry.findOwned(otherId, ASSET))
                 .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "媒体资源不存在"));
 
         mvc.perform(multipart("/api/v1/uploads/images")
                         .file(new MockMultipartFile("file", "image.png", "image/png", new byte[]{1}))
-                        .header("Authorization", "Bearer " + tokens.generateToken(7L, "owner")))
+                        .header("Authorization", "Bearer " + tokens.generateToken(ownerId, "media-owner")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.assetId").value(ASSET))
                 .andExpect(jsonPath("$.processingStatus").value("PENDING"))
@@ -128,7 +150,7 @@ class MediaExecutionSecurityTest {
                 .andExpect(jsonPath("$.processingEnabled").value(true));
 
         String statusBody = mvc.perform(get("/api/v1/uploads/assets/" + ASSET)
-                        .header("Authorization", "Bearer " + tokens.generateToken(7L, "owner")))
+                        .header("Authorization", "Bearer " + tokens.generateToken(ownerId, "media-owner")))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", containsString("no-store")))
                 .andExpect(jsonPath("$.assetId").value(ASSET))
@@ -141,10 +163,10 @@ class MediaExecutionSecurityTest {
         assertThat(actual).isEqualTo(mapper.valueToTree(ownerStatus));
 
         mvc.perform(get("/api/v1/uploads/assets/" + ASSET)
-                        .header("Authorization", "Bearer " + tokens.generateToken(8L, "other")))
+                        .header("Authorization", "Bearer " + tokens.generateToken(otherId, "media-other")))
                 .andExpect(status().isNotFound());
 
-        verify(registry).findOwned(7L, ASSET);
-        verify(registry).findOwned(8L, ASSET);
+        verify(registry).findOwned(ownerId, ASSET);
+        verify(registry).findOwned(otherId, ASSET);
     }
 }

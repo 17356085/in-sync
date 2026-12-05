@@ -9,6 +9,7 @@ import com.example.demo.user.repo.UserRepository;
 import com.example.demo.user.repo.UserProfileRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
@@ -37,7 +38,7 @@ public class UserProfileService {
     }
 
     public ProfileDto getProfile(Long userId, Long viewerId) {
-        User u = userRepository.findById(userId)
+        User u = userRepository.findById(userId).filter(user -> !user.isClosed())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "用户不存在"));
         UserProfile up = profileRepository.findById(userId).orElse(null);
         ProfileDto dto;
@@ -85,8 +86,14 @@ public class UserProfileService {
             UserProfile profile = profileMap.get(userId);
             ProfileDto dto = new ProfileDto();
             dto.setId(user.getId());
-            dto.setUsername(nullToEmpty(user.getUsername()));
-            if (profile != null) {
+            dto.setUsername(user.isClosed() ? User.CLOSED_DISPLAY_NAME : nullToEmpty(user.getUsername()));
+            if (user.isClosed()) {
+                dto.setNickname(User.CLOSED_DISPLAY_NAME);
+                dto.setAvatarUrl("");
+                dto.setBio("");
+                dto.setHomepageUrl("");
+                dto.setLocation("");
+            } else if (profile != null) {
                 dto.setNickname(nullToEmpty(profile.getNickname()));
                 dto.setAvatarUrl(nullToEmpty(profile.getAvatarUrl()));
                 dto.setBio(nullToEmpty(profile.getBio()));
@@ -135,9 +142,12 @@ public class UserProfileService {
             UserProfile profile = profileMap.get(userId);
             UserSummaryDto dto = new UserSummaryDto();
             dto.setId(user.getId());
-            dto.setUsername(user.getUsername());
+            dto.setUsername(user.isClosed() ? User.CLOSED_DISPLAY_NAME : user.getUsername());
             dto.setCreatedAt(user.getCreatedAt());
-            if (profile != null) {
+            if (user.isClosed()) {
+                dto.setNickname(User.CLOSED_DISPLAY_NAME);
+                dto.setAvatarUrl("");
+            } else if (profile != null) {
                 dto.setNickname(nullToEmpty(profile.getNickname()));
                 dto.setAvatarUrl(nullToEmpty(profile.getAvatarUrl()));
             } else {
@@ -148,9 +158,10 @@ public class UserProfileService {
         }
     }
 
+    @Transactional
     public ProfileDto updateProfile(Long userId, ProfileDto payload) {
         ProfileDto p = (payload == null) ? new ProfileDto() : payload;
-        userRepository.findById(userId)
+        userRepository.findByIdForAccountUpdate(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "用户不存在"));
         UserProfile up = profileRepository.findById(userId).orElseGet(UserProfile::new);
         up.setUserId(userId);

@@ -163,7 +163,7 @@ class PostServiceCacheTest {
         when(view.getId()).thenReturn(1L);
         when(view.getThreadId()).thenReturn(7L);
         when(view.getContent()).thenReturn("Current");
-        when(postRepository.findByThreadAscView(7L, PageRequest.of(0, 20)))
+        when(postRepository.findByThreadAscView(7L, 99L, PageRequest.of(0, 20)))
                 .thenReturn(new PageImpl<>(List.of(view), PageRequest.of(0, 20), 1));
         when(postLikeRepository.findPostIdsLikedByUser(99L, List.of(1L))).thenReturn(List.of(1L));
 

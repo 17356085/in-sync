@@ -1,21 +1,16 @@
 <template>
-  <div class="border-t border-gray-200 px-4 py-3 dark:border-gray-700">
-    <div class="ui-muted flex items-center gap-3 text-[11px] uppercase tracking-[0.18em]">
-      <span class="h-px flex-1 bg-gray-200 dark:bg-gray-700"></span>
-      <span>第三方登录</span>
-      <span class="h-px flex-1 bg-gray-200 dark:bg-gray-700"></span>
-    </div>
-    <div class="mt-3 flex flex-wrap items-center justify-center gap-2">
+  <div v-if="serverConfirmed" class="px-4 pb-1 pt-2 sm:px-5" role="group" aria-label="其他登录方式">
+    <p class="ui-muted text-center text-xs">{{ hasAvailableProvider ? '其他登录方式' : '第三方登录尚未配置' }}</p>
+    <div class="mx-auto mt-2 grid max-w-xs grid-cols-4 gap-1.5 sm:gap-2">
       <button
         v-for="provider in providers"
         :key="provider.id"
         type="button"
-        class="ui-button inline-flex h-10 w-10 min-h-10 p-0"
-        :class="provider.enabled ? 'border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-700' : 'border-gray-200 text-gray-400 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-500 dark:hover:bg-gray-700'"
+        class="ui-button min-h-11 min-w-0 flex-col gap-1 px-1 py-1.5 text-xs disabled:opacity-50"
         :disabled="!provider.enabled"
         :aria-label="`${provider.label} 登录`"
-        :title="provider.enabled ? `${provider.label} 登录` : `${provider.label} 登录准备中`"
-        @click="emit('select', provider.id)"
+        :title="provider.enabled ? `${provider.label} 登录` : `${provider.label} 登录暂未配置`"
+        @click="selectProvider(provider.id, provider.enabled)"
       >
         <svg v-if="provider.id === 'github'" viewBox="0 0 24 24" class="h-5 w-5 fill-current" aria-hidden="true">
           <path d="M12 2C6.48 2 2 6.58 2 12.22c0 4.5 2.87 8.32 6.84 9.67.5.1.68-.22.68-.5 0-.24-.01-1.04-.01-1.88-2.78.62-3.37-1.22-3.37-1.22-.46-1.2-1.11-1.52-1.11-1.52-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.9 1.57 2.36 1.12 2.94.86.09-.67.35-1.12.63-1.38-2.22-.26-4.56-1.15-4.56-5.12 0-1.13.39-2.05 1.03-2.77-.1-.26-.45-1.3.1-2.72 0 0 .84-.27 2.75 1.06A9.3 9.3 0 0 1 12 6.84c.85 0 1.71.12 2.51.36 1.9-1.33 2.74-1.06 2.74-1.06.56 1.42.21 2.46.1 2.72.64.72 1.03 1.64 1.03 2.77 0 3.98-2.34 4.86-4.57 5.11.36.32.68.94.68 1.9 0 1.37-.01 2.47-.01 2.8 0 .28.18.61.69.5A10.25 10.25 0 0 0 22 12.22C22 6.58 17.52 2 12 2z"/>
@@ -36,29 +31,32 @@
           <path fill="#07C160" d="M8.06 8.03c-2.5 0-4.53 1.65-4.53 3.7 0 1.19.69 2.24 1.77 2.92l-.45 1.68 1.96-1.02c.4.08.82.12 1.25.12 2.5 0 4.52-1.65 4.52-3.7s-2.02-3.7-4.52-3.7zm-1.7 2.95a.55.55 0 1 1 0-1.1.55.55 0 0 1 0 1.1zm3.4 0a.55.55 0 1 1 0-1.1.55.55 0 0 1 0 1.1z"/>
           <path fill="#07C160" d="M16.3 9.18c-2.82 0-5.1 1.86-5.1 4.15 0 2.29 2.28 4.15 5.1 4.15.47 0 .93-.05 1.37-.15l2.14 1.12-.5-1.88c1.17-.76 1.9-1.93 1.9-3.24 0-2.3-2.29-4.15-5.1-4.15zm-1.91 3.31a.62.62 0 1 1 0-1.24.62.62 0 0 1 0 1.24zm3.82 0a.62.62 0 1 1 0-1.24.62.62 0 0 1 0 1.24z"/>
         </svg>
+        <span>{{ provider.label }}</span>
       </button>
     </div>
-    <p class="ui-muted mt-2 text-center text-[10px] leading-4">
-      {{ footerText }}
-    </p>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
 import { getOAuthProviderConfigs } from '@/services/thirdPartyAuth'
 import type { OAuthProvider } from '@/types'
+import { computed } from 'vue'
+
+const props = withDefaults(defineProps<{
+  availableProviders: OAuthProvider[]
+  serverConfirmed?: boolean
+}>(), {
+  serverConfirmed: false,
+})
 
 const emit = defineEmits<{
   select: [provider: OAuthProvider]
 }>()
 
-const providers = getOAuthProviderConfigs()
+const providers = computed(() => getOAuthProviderConfigs(props.availableProviders))
+const hasAvailableProvider = computed(() => providers.value.some(provider => provider.enabled))
 
-const footerText = computed(() => {
-  const readyProviders = providers.filter((provider) => provider.enabled)
-  if (!readyProviders.length) return 'OAuth 入口准备中'
-  if (readyProviders.length === 1) return `${readyProviders[0].label} 授权入口已预留`
-  return `${readyProviders.map((provider) => provider.label).join(' / ')} 授权入口已预留`
-})
+function selectProvider(provider: OAuthProvider, enabled: boolean): void {
+  if (enabled) emit('select', provider)
+}
 </script>

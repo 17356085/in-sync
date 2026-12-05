@@ -2,10 +2,12 @@ package com.example.notification.service;
 
 import com.example.notification.entity.Notification;
 import com.example.notification.repo.NotificationRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Isolates the unique-key insert in its own transaction. A concurrent
@@ -29,6 +31,16 @@ public class NotificationCreateTransaction {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Notification insert(Notification notification) {
+        if (events != null && events.lockCursor(notification.getUserId()).accountClosed()) {
+            throw new ResponseStatusException(HttpStatus.GONE, "账号已关闭");
+        }
+        if (notification.getIdempotencyKey() != null) {
+            Notification existing = notificationRepository.findByIdempotencyKey(notification.getIdempotencyKey())
+                    .orElse(null);
+            if (existing != null) {
+                return existing;
+            }
+        }
         Notification saved = notificationRepository.save(notification);
         if (events != null) events.append(saved.getUserId(), saved.getId(), "created");
         return saved;

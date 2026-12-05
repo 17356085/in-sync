@@ -38,30 +38,32 @@ def test_touch_navigation_targets_and_reading_space(phone: Page) -> None:
         box = button.bounding_box()
         assert box and box["width"] >= 48 and box["height"] >= 48
     expect(phone.locator(".community-header").get_by_role("button", name="登出")).to_be_hidden()
-    expect(phone.get_by_role("button", name="找小祥聊天")).to_be_hidden()
+    expect(phone.get_by_role("button", name="打开同频助手", exact=True)).to_be_hidden()
     nav.get_by_role("link", name="我的", exact=True).tap()
     expect(phone).to_have_url(BASE_URL + "/me")
     expect(nav.get_by_role("link", name="我的", exact=True)).to_have_attribute("aria-current", "page")
 
 
-def test_touch_composer_focus_preview_and_publish_feedback(phone: Page) -> None:
+def test_touch_composer_live_markdown_and_publish_feedback(phone: Page) -> None:
     install_fixtures(phone)
     phone.goto(BASE_URL + "/discover", wait_until="networkidle")
     phone.locator(".mobile-create").tap()
     expect(phone).to_have_url(BASE_URL + "/threads/new")
-    editor = phone.locator("textarea").first
+    editor = phone.get_by_role("textbox", name="帖子正文", exact=True)
     expect(editor).to_be_visible()
     expect(phone.get_by_role("button", name="返回编辑", exact=True)).to_be_hidden()
     box = editor.bounding_box()
     assert box and box["y"] < phone.viewport_size["height"] - 80
-    editor.fill("手机触屏撰写的正文")
+    editor.fill("手机触屏撰写的 **正文**")
     nav = phone.get_by_role("navigation", name="移动端导航")
     expect(nav).to_be_hidden()
-    phone.get_by_role("button", name="正文预览", exact=True).tap()
-    expect(editor).to_be_hidden()
-    expect(phone.locator(".prose")).to_contain_text("手机触屏撰写的正文")
-    phone.get_by_role("button", name="返回编辑", exact=True).tap()
-    expect(editor).to_have_value("手机触屏撰写的正文")
+    source_toggle = phone.get_by_test_id("markdown-source-toggle")
+    source_toggle.tap()
+    expect(editor).to_be_visible()
+    expect(editor).to_have_text("手机触屏撰写的 **正文**")
+    source_toggle.tap()
+    expect(editor.locator(".cm-md-strong")).to_have_text("正文")
+    expect(editor).to_have_text("手机触屏撰写的 正文")
     phone.get_by_role("button", name="发布", exact=True).filter(visible=True).tap()
     error = phone.get_by_text("请完整填写分区、标题与内容", exact=True).filter(visible=True)
     expect(error).to_be_visible()
@@ -100,9 +102,27 @@ def test_account_theme_chat_and_logout_cancel(phone: Page) -> None:
     phone.get_by_role("button", name="切换为黑夜模式", exact=True).tap()
     expect(phone.locator("html")).to_have_class("dark")
     assert phone.evaluate("localStorage.getItem('theme')") == "dark"
-    phone.get_by_role("button", name="AI 助手", exact=False).tap()
-    expect(phone.get_by_role("dialog", name="小祥聊天")).to_be_visible()
-    phone.get_by_role("button", name="关闭聊天", exact=True).tap()
+    assistant = phone.get_by_role("button", name="同频助手", exact=True)
+    assistant.tap()
+    dialog = phone.get_by_role("dialog", name="同频助手", exact=True)
+    expect(dialog).to_be_visible()
+    composer = dialog.get_by_role("textbox", name="聊天消息")
+    nav = phone.get_by_role("navigation", name="移动端导航")
+    expect(composer).to_be_focused()
+    expect(nav).to_be_hidden()
+    composer.blur()
+    expect(nav).to_be_visible()
+    # Measure both surfaces in the same frame after the focus and viewport updates.
+    phone.wait_for_function(
+        """() => {
+            const panel = document.querySelector('.chat-window')
+            const navigation = document.querySelector('.mobile-navigation')
+            return panel && navigation?.getClientRects().length &&
+                panel.getBoundingClientRect().bottom <= navigation.getBoundingClientRect().top
+        }""",
+        timeout=5000,
+    )
+    dialog.get_by_role("button", name="关闭同频助手", exact=True).tap()
     trigger = phone.get_by_role("button", name="退出登录", exact=True)
     trigger.tap()
     expect(phone.get_by_role("dialog")).to_be_visible()

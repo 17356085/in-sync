@@ -1,37 +1,36 @@
 <template>
-  <section class="ui-page">
+  <section class="ui-page user-profile">
     <div v-if="loading && !profileLoaded" class="ui-panel ui-empty" role="status">加载中...</div>
     <div v-else-if="error && !profileLoaded" class="ui-error flex items-center justify-between gap-3" role="alert">
       <span>{{ error }}</span>
       <button type="button" class="ui-button shrink-0" :disabled="profileReadPending" @click="retryProfile">重试</button>
     </div>
-    <section v-else class="ui-panel space-y-6 p-4 sm:p-6">
+    <section v-else class="ui-panel user-profile__panel space-y-6 p-4 sm:p-6">
       <div v-if="error" class="ui-error flex items-center justify-between gap-3" role="alert">
         <span>{{ error }}</span>
         <button type="button" class="ui-button shrink-0" :disabled="profileReadPending" @click="retryProfile">重试</button>
       </div>
-      <header class="ui-page-header mb-0">
-        <div class="flex min-w-0 items-start gap-4">
-          <button type="button" class="ui-button shrink-0 px-3" @click="safeBack()" aria-label="返回上一页" title="返回上一页">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-5 w-5">
-              <path fill-rule="evenodd" d="M7.22 12.53a.75.75 0 0 1 0-1.06l5.25-5.25a.75.75 0 1 1 1.06 1.06L9.81 11.5H20.25a.75.75 0 0 1 0 1.5H9.81l3.72 4.22a.75.75 0 1 1-1.06 1.06l-5.25-5.25Z" clip-rule="evenodd" />
-            </svg>
+      <header class="ui-page-header user-profile__header mb-0">
+        <div class="user-profile__identity-row flex min-w-0 items-start gap-4">
+          <button type="button" class="ui-icon-button user-profile__back shrink-0" @click="safeBack()" aria-label="返回上一页" title="返回上一页">
+            <UiIcon name="back" />
+            <span class="sr-only">返回上一页</span>
           </button>
           <div class="flex min-w-0 items-center gap-4">
             <template v-if="profile.avatarUrl">
-              <img :src="normalizeImageUrl(profile.avatarUrl)" alt="头像" class="h-20 w-20 shrink-0 rounded-full border-4 border-[var(--ui-subtle)] object-cover" />
+              <img :src="normalizeImageUrl(profile.avatarUrl)" alt="头像" class="user-profile__avatar h-20 w-20 shrink-0 rounded-full border-4 border-[var(--ui-subtle)] object-cover" />
             </template>
             <template v-else>
-              <div class="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-[var(--ui-subtle)] text-2xl text-[var(--ui-muted)]">
+              <div class="user-profile__avatar flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-[var(--ui-subtle)] text-2xl text-[var(--ui-muted)]">
                 {{ String(profile.nickname || profile.username || 'U').slice(0,1).toUpperCase() }}
               </div>
             </template>
             <div class="min-w-0">
               <h1 class="ui-title truncate">{{ profile.nickname || profile.username || '未命名用户' }}</h1>
-              <p v-if="profile.username" class="ui-description">{{ profile.username }}</p>
-              <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                <router-link :to="{ name: 'user-followers', params: { id: userId } }" class="ui-tag">粉丝 {{ Number(profile.followerCount || 0) }}</router-link>
-                <router-link :to="{ name: 'user-following', params: { id: userId } }" class="ui-tag">关注 {{ Number(profile.followingCount || 0) }}</router-link>
+              <p v-if="profile.nickname && profile.username && profile.username !== profile.nickname" class="ui-description">{{ profile.username }}</p>
+              <div class="user-profile__stats mt-2 flex flex-wrap items-center gap-2 text-xs" aria-label="用户关系统计">
+                <router-link :to="{ name: 'user-followers', params: { id: userId } }" class="user-profile__stat ui-tag">粉丝 {{ Number(profile.followerCount || 0) }}</router-link>
+                <router-link :to="{ name: 'user-following', params: { id: userId } }" class="user-profile__stat ui-tag">关注 {{ Number(profile.followingCount || 0) }}</router-link>
                 <span v-if="!isMe && profile.followingMe" class="ui-tag">关注了你</span>
               </div>
               <div v-if="profile.homepageUrl" class="mt-2 truncate text-sm text-[var(--ui-accent)]">
@@ -41,19 +40,19 @@
             </div>
           </div>
         </div>
-        <div class="flex flex-wrap items-center gap-2 self-start">
-          <router-link v-if="isMe" to="/settings" class="ui-button-primary">编辑资料</router-link>
+        <div class="user-profile__actions flex flex-wrap items-center gap-2 self-start">
+          <router-link v-if="isMe" to="/settings" class="ui-button-primary"><svg class="user-profile__action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m5 16.5-.7 3.2 3.2-.7L18 8.5 15.5 6 5 16.5Z" stroke-width="1.7" stroke-linejoin="round" /><path d="m14.5 7 2.5 2.5" stroke-width="1.7" stroke-linecap="round" /></svg>编辑资料</router-link>
           <button v-else type="button" class="ui-button" :class="followedByMe === true ? 'text-[var(--ui-muted)]' : 'ui-button-primary'" :disabled="followButtonDisabled" @click="toggleFollow">
             {{ followSaving ? '处理中...' : (followedByMe === true ? '已关注' : '关注') }}
           </button>
           <router-link v-if="!isMe && userId" :to="{ name: 'messages', query: { peer: String(userId) } }" class="ui-button">
-            发私信
+            <svg class="user-profile__action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6a2.5 2.5 0 0 1-2.5 2.5h-4.1L8 19v-4H7.5A2.5 2.5 0 0 1 5 12.5v-6Z" stroke-width="1.7" stroke-linejoin="round" /></svg>发私信
           </router-link>
           <FriendRequestActions v-if="!isMe && isLoggedIn && userId" :peer="userId" @unfriended="handleFriendUnfriended" />
         </div>
       </header>
 
-      <section class="border-t border-[var(--ui-border)] pt-5">
+      <section class="user-profile__section border-t border-[var(--ui-border)] pt-5">
         <h2 class="text-sm font-semibold text-[var(--ui-muted)]">个人介绍</h2>
         <UserProfileBio v-if="profile.bio && String(profile.bio).trim()" :bio="String(profile.bio)" />
         <template v-else>
@@ -66,7 +65,7 @@
         <div v-if="followError" class="ui-error mt-3" role="alert">{{ followError }}</div>
       </section>
 
-      <section class="border-t border-[var(--ui-border)] pt-5">
+      <section class="user-profile__section user-profile__threads border-t border-[var(--ui-border)] pt-5">
         <h2 class="mb-2 text-sm font-semibold text-[var(--ui-muted)]">Ta的帖子</h2>
         <div v-if="threadsLoading" class="ui-empty" role="status">正在加载...</div>
         <template v-else>
@@ -91,13 +90,19 @@
           <div class="mt-3 flex flex-col gap-3 border-t border-[var(--ui-border)] pt-3 text-sm sm:flex-row sm:items-center sm:justify-between">
             <div class="text-xs text-[var(--ui-muted)]">共 {{ threads.total || 0 }} 条 · 每页 {{ size }} 条</div>
             <div class="ui-pagination-controls">
-              <button type="button" class="ui-button" :disabled="page<=1" @click="prevPage">上一页</button>
+              <button type="button" class="ui-icon-button" aria-label="上一页" title="上一页" :disabled="page<=1" @click="prevPage">
+                <UiIcon name="previous" />
+                <span class="sr-only">上一页</span>
+              </button>
               <label class="ui-page-position ui-muted text-sm">
                 <span>第</span>
                 <input v-model="inputPage" aria-label="页码" class="ui-field text-center" inputmode="numeric" @keyup.enter="goToInputPage" @blur="goToInputPage" />
                 <span>/ {{ totalPages }} 页</span>
               </label>
-              <button type="button" class="ui-button" :disabled="page>=totalPages" @click="nextPage">下一页</button>
+              <button type="button" class="ui-icon-button" aria-label="下一页" title="下一页" :disabled="page>=totalPages" @click="nextPage">
+                <UiIcon name="next" />
+                <span class="sr-only">下一页</span>
+              </button>
             </div>
           </div>
         </template>
@@ -107,6 +112,7 @@
 </template>
 
 <script setup lang="ts">
+import UiIcon from '@/components/UiIcon.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { followUser, getUserProfile, listUserThreads, unfollowUser } from '@/api/users'
@@ -669,4 +675,31 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+.user-profile__panel { overflow: hidden; }
+.user-profile__header { align-items: flex-start; }
+.user-profile__identity-row { flex: 1; }
+.user-profile__back svg { width: 18px; height: 18px; }
+.user-profile__avatar { border-color: var(--ui-border); }
+.user-profile__stats { gap: 6px; }
+.user-profile__stat { gap: 5px; text-decoration: none; }
+.user-profile__stat strong { color: var(--ui-ink); font-size: .8rem; }
+.user-profile__stat span { color: var(--ui-muted); }
+.user-profile__actions { justify-content: flex-end; }
+.user-profile__action-icon { width: 17px; height: 17px; flex: 0 0 auto; }
+.user-profile__section h2 { letter-spacing: .01em; }
+.user-profile__threads :deep(.ui-list-row) { padding-block: 16px; }
+.user-profile__threads :deep(.ui-list-row a) { text-decoration: none; }
+.user-profile__threads :deep(.ui-list-row a:hover .font-medium) { color: var(--ui-accent); }
+@media (max-width: 720px) {
+  .user-profile__header { flex-direction: column; }
+  .user-profile__identity-row { width: 100%; }
+  .user-profile__actions { width: 100%; justify-content: flex-start; padding-left: 48px; }
+}
+@media (max-width: 480px) {
+  .user-profile__identity-row { gap: 10px; }
+  .user-profile__identity-row > div:last-child { gap: 10px; }
+  .user-profile__avatar { width: 64px; height: 64px; font-size: 1.25rem; }
+  .user-profile__actions { padding-left: 0; }
+  .user-profile__actions > * { flex: 1; }
+}
 </style>

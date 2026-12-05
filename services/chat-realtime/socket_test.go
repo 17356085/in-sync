@@ -33,6 +33,22 @@ func TestHealthTracksBrokerAvailability(t *testing.T) {
 	checkStatus(http.StatusServiceUnavailable)
 }
 
+func TestValidSessionRequiresPositiveIdentityAndFutureExpiry(t *testing.T) {
+	now := time.Unix(100, 0)
+	if !validSession(session{UserID: 7, ExpiresAt: 101}, now) {
+		t.Fatal("future session should be valid")
+	}
+	for _, value := range []session{
+		{UserID: 0, ExpiresAt: 101},
+		{UserID: 7, ExpiresAt: 100},
+		{UserID: 7, ExpiresAt: 99},
+	} {
+		if validSession(value, now) {
+			t.Fatalf("session %+v should be rejected", value)
+		}
+	}
+}
+
 func TestMetricsTracksRealtimeState(t *testing.T) {
 	clients := &hub{clients: make(map[int64]map[chan struct{}]struct{})}
 	handler := realtimeHandler(context.Background(), clients, nil, nil)

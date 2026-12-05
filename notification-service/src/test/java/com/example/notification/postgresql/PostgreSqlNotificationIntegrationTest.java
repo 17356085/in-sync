@@ -81,6 +81,8 @@ class PostgreSqlNotificationIntegrationTest {
         properties.add("spring.flyway.locations", () -> "classpath:db/postgresql");
         properties.add("app.security.jwt.secret", () -> SECRET);
         properties.add("app.security.jwt.issuer", () -> ISSUER);
+        properties.add("app.security.internal-service-token", () -> "closure-pg-synthetic-credential-0123456789");
+        properties.add("app.security.user-session-validation-url", () -> "");
     }
 
     @BeforeEach
@@ -92,7 +94,7 @@ class PostgreSqlNotificationIntegrationTest {
 
     @Test
     void startupRunsPostgresMigrationsAndUsesGeneratedIdentity() {
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("4");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("5");
         assertThat(jdbc.queryForObject(
                 "SELECT is_identity FROM information_schema.columns "
                         + "WHERE table_schema = current_schema() AND table_name = 'notifications' AND column_name = 'id'",
@@ -117,6 +119,26 @@ class PostgreSqlNotificationIntegrationTest {
         NotificationDto created = notifications.create(request(1_000L, UUID.randomUUID(), "generated"));
         assertThat(created.getId()).isPositive();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notifications", Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    void accountClosurePurgesOnlyItsOwnerAndRejectsLateDelivery() {
+        long owner = 1_010L;
+        long peer = 1_011L;
+        var own = request(owner, UUID.randomUUID(), "own inbox");
+        notifications.create(own);
+        notifications.create(request(peer, UUID.randomUUID(), "peer inbox"));
+
+        notifications.closeAccount(owner);
+        notifications.closeAccount(owner);
+
+        assertThat(notifications.accountExport(owner).items()).isEmpty();
+        assertThat(events.after(owner, 0, 100)).isEmpty();
+        assertThat(notifications.accountExport(peer).items()).hasSize(1);
+        assertThat(events.after(peer, 0, 100)).hasSize(1);
+        assertThatThrownBy(() -> notifications.create(own))
+                .isInstanceOfSatisfying(ResponseStatusException.class, error ->
+                        assertThat(error.getStatusCode().value()).isEqualTo(410));
     }
 
     @Test

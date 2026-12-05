@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import UiIcon from '@/components/UiIcon.vue'
 import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { getMyBasicInfo, updateMyBasicInfo, updateMyPassword } from '@/api/settings'
 import { useAuthStore } from '@/stores/auth'
 import { getStoredAccessToken, hasRealToken } from '@/utils/authStorage'
-import { isValidUsername, isValidPhone, isValidEmail, isStrongPassword, getPasswordError } from '@/utils/validators'
+import { isValidUsername, isStrongPassword, getPasswordError } from '@/utils/validators'
 import type { ApiError, BasicInfoPayload, BasicInfoResponse, Id } from '@/types'
 
 interface PasswordForm {
@@ -15,8 +16,6 @@ interface PasswordForm {
 
 interface AccountErrors {
   username: string
-  phone: string
-  email: string
   currentPassword: string
   newPassword: string
   confirmPassword: string
@@ -63,7 +62,7 @@ const authStore = useAuthStore()
 const { token, user } = storeToRefs(authStore)
 const profile = reactive<AccountForm>({ ...EMPTY_ACCOUNT })
 const profileBaseline = ref(accountSnapshot(profile))
-const errors = reactive<AccountErrors>({ username: '', phone: '', email: '', currentPassword: '', newPassword: '', confirmPassword: '' })
+const errors = reactive<AccountErrors>({ username: '', currentPassword: '', newPassword: '', confirmPassword: '' })
 const savingProfile = ref(false)
 const savingPassword = ref(false)
 const accountLoading = ref(false)
@@ -218,13 +217,6 @@ function passwordHasValue(): boolean {
 }
 
 const accountDirty = computed(() => accountSnapshot(profile) !== profileBaseline.value || passwordHasValue())
-const baselineHasPhone = computed(() => Boolean((JSON.parse(profileBaseline.value) as AccountForm).phone.trim()))
-const baselineHasEmail = computed(() => Boolean((JSON.parse(profileBaseline.value) as AccountForm).email.trim()))
-const contactChanged = computed(() => {
-  if (!accountLoaded.value) return false
-  const baseline = JSON.parse(profileBaseline.value) as AccountForm
-  return profile.phone.trim() !== baseline.phone.trim() || profile.email.trim() !== baseline.email.trim()
-})
 watch(accountDirty, (dirty) => {
   emit('dirty-change', dirty)
 }, { immediate: true })
@@ -236,8 +228,6 @@ function getApiErrorMessage(error: unknown, fallback = ''): string {
 
 function clearErrors(): void {
   errors.username = ''
-  errors.phone = ''
-  errors.email = ''
   errors.currentPassword = ''
   errors.newPassword = ''
   errors.confirmPassword = ''
@@ -418,16 +408,11 @@ async function reloadProfile(): Promise<void> {
 
 function validateProfile(): boolean {
   clearErrors()
-  let ok = true
-  if (!isValidUsername(profile.username)) { errors.username = '3-64 位字母、数字或下划线'; ok = false }
-  const phone = String(profile.phone || '').trim()
-  const email = String(profile.email || '').trim()
-  if (!phone && baselineHasPhone.value) { errors.phone = '请输入手机号'; ok = false }
-  else if (phone && !isValidPhone(phone)) { errors.phone = '请输入有效手机号（1 开头的 11 位）'; ok = false }
-  if (!email && baselineHasEmail.value) { errors.email = '请输入邮箱'; ok = false }
-  else if (email.length > 255) { errors.email = '邮箱长度不能超过 255 个字符'; ok = false }
-  else if (email && !isValidEmail(email)) { errors.email = '邮箱格式不正确'; ok = false }
-  return ok
+  if (!isValidUsername(profile.username)) {
+    errors.username = '3-64 位字母、数字或下划线'
+    return false
+  }
+  return true
 }
 
 async function onSaveProfile(): Promise<void> {
@@ -449,7 +434,10 @@ async function onSaveProfile(): Promise<void> {
   profileMessage.value = ''
   profileMessageError.value = false
   try {
-    const data = await updateMyBasicInfo({ ...submitted, phone: submitted.phone || null, email: submitted.email || null })
+    // Contacts are managed by the security center after they are verified. Do
+    // not send them back through the general account PATCH, even when the
+    // server response includes their current values.
+    const data = await updateMyBasicInfo({ username: submitted.username })
     if (!isCurrentOperation(context, sequence, profileSaveSeq)) return
     assertResponseOwner(data)
     const server = validateBasicInfoResponse(data)
@@ -483,8 +471,6 @@ async function onSaveProfile(): Promise<void> {
     }
     const msg = getApiErrorMessage(error)
     if (/用户名/.test(msg)) errors.username = msg
-    if (/邮箱/.test(msg)) errors.email = msg
-    if (/手机号/.test(msg)) errors.phone = msg
     setProfileMessage(msg || '保存失败', true)
   } finally {
     clearStateOnSessionDrift(context, sequence, profileSaveSeq)
@@ -578,8 +564,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="space-y-5">
-    <div v-if="accountLoadError" role="alert" aria-live="assertive" class="ui-error flex flex-col gap-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+  <div class="settings-tab-content">
+    <div v-if="accountLoadError" role="alert" aria-live="assertive" class="ui-error settings-inline-error">
       <span>{{ accountLoadError }}</span>
       <button type="button" class="ui-button self-start px-3 py-1.5 text-xs sm:self-auto" :disabled="accountLoading" @click="reloadProfile">
         {{ accountLoading ? '重试中...' : '重试' }}
@@ -587,36 +573,18 @@ onBeforeUnmount(() => {
     </div>
     <div v-if="accountLoading && !accountLoaded" class="ui-muted text-sm" role="status" aria-live="polite">正在加载账户信息...</div>
 
-    <section class="space-y-4 border-b border-gray-200 pb-6 dark:border-gray-700">
-      <fieldset :disabled="!accountLoaded || accountLoading" class="space-y-3">
-        <legend class="text-base font-semibold">账户信息</legend>
-        <div>
-          <label for="settings-account-username" class="mb-1 block text-sm font-medium">账户名</label>
+    <section class="settings-section" aria-labelledby="settings-account-profile-title">
+      <h2 id="settings-account-profile-title" class="sr-only">账户信息</h2>
+      <fieldset :disabled="!accountLoaded || accountLoading" class="settings-form-stack">
+        <legend class="sr-only">账户信息</legend>
+        <div class="settings-field">
+          <label for="settings-account-username">账户名</label>
           <input id="settings-account-username" v-model.trim="profile.username" type="text" maxlength="64" placeholder="3-64 位字母、数字或下划线"
                  :aria-invalid="errors.username ? 'true' : 'false'" :aria-describedby="errors.username ? 'settings-account-username-error' : undefined"
-                 class="ui-field text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]" />
+                 class="ui-field text-sm" />
           <p v-if="errors.username" id="settings-account-username-error" role="alert" aria-live="assertive" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ errors.username }}</p>
         </div>
-        <div>
-          <label for="settings-account-phone" class="mb-1 block text-sm font-medium">手机号{{ baselineHasPhone ? '' : '（可稍后添加）' }}</label>
-          <input id="settings-account-phone" v-model.trim="profile.phone" type="tel" :required="baselineHasPhone" placeholder="1 开头的 11 位手机号"
-                 :aria-invalid="errors.phone ? 'true' : 'false'" :aria-describedby="errors.phone ? 'settings-account-phone-error' : undefined"
-                 class="ui-field text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]" />
-          <p v-if="errors.phone" id="settings-account-phone-error" role="alert" aria-live="assertive" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ errors.phone }}</p>
-        </div>
-        <div>
-          <label for="settings-account-email" class="mb-1 block text-sm font-medium">电子邮箱{{ baselineHasEmail ? '' : '（可稍后添加）' }}</label>
-          <input id="settings-account-email" v-model.trim="profile.email" type="email" :required="baselineHasEmail" placeholder="name@example.com"
-                 :aria-invalid="errors.email ? 'true' : 'false'" :aria-describedby="errors.email ? 'settings-account-email-error' : undefined"
-                 class="ui-field text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]" />
-          <p v-if="errors.email" id="settings-account-email-error" role="alert" aria-live="assertive" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ errors.email }}</p>
-        </div>
-
-        <p v-if="contactChanged" role="status" aria-live="polite" class="ui-muted text-sm">
-          更换后，新的邮箱或手机号暂不能用于验证码登录。请先确认其他登录方式可用，以免无法登录原账号。
-        </p>
-
-        <div class="flex flex-col items-stretch gap-2 pt-2 sm:flex-row sm:items-center sm:justify-end">
+        <div class="settings-form-actions">
           <span v-if="profileMessage" role="status" aria-live="polite" :class="['text-xs sm:mr-auto', profileMessageError ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-300']">{{ profileMessage }}</span>
           <button type="button" class="ui-button" @click="reloadProfile">重置</button>
           <button type="button" class="ui-button-primary"
@@ -625,32 +593,61 @@ onBeforeUnmount(() => {
       </fieldset>
     </section>
 
-    <section class="space-y-4">
-      <fieldset :disabled="!accountLoaded || accountLoading" class="space-y-3">
-        <legend class="text-base font-semibold">修改密码</legend>
+    <section id="settings-account-contacts" class="settings-section">
+      <div class="settings-section-heading">
         <div>
-          <label for="settings-account-current-password" class="mb-1 block text-sm font-medium">当前密码</label>
+          <h2>联系方式</h2>
+          <p>邮箱和手机号只能在账号安全中心更换或验证。</p>
+        </div>
+      </div>
+      <dl class="settings-contact-grid">
+        <div class="settings-contact-value">
+          <dt>电子邮箱</dt>
+          <dd>{{ profile.email || '未设置' }}</dd>
+        </div>
+        <div class="settings-contact-value">
+          <dt>手机号</dt>
+          <dd>{{ profile.phone || '未设置' }}</dd>
+        </div>
+      </dl>
+      <router-link id="settings-account-security" to="/settings/security" class="ui-button inline-flex">
+        <UiIcon name="settings" />
+        管理账号安全
+      </router-link>
+    </section>
+
+    <section class="settings-section" aria-labelledby="settings-account-password-title">
+      <div class="settings-section-heading">
+        <div>
+          <h2 id="settings-account-password-title">修改密码</h2>
+        </div>
+        <span class="settings-sensitive-badge">敏感操作</span>
+      </div>
+      <fieldset :disabled="!accountLoaded || accountLoading" class="settings-form-stack">
+        <legend class="sr-only">修改密码</legend>
+        <div class="settings-field">
+          <label for="settings-account-current-password">当前密码</label>
           <input id="settings-account-current-password" v-model="pwd.current" type="password" autocomplete="current-password" placeholder="请输入当前密码"
                  :aria-invalid="errors.currentPassword ? 'true' : 'false'" :aria-describedby="errors.currentPassword ? 'settings-account-current-password-error' : undefined"
-                 class="ui-field text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]" />
+                 class="ui-field text-sm" />
           <p v-if="errors.currentPassword" id="settings-account-current-password-error" role="alert" aria-live="assertive" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ errors.currentPassword }}</p>
         </div>
-        <div>
-          <label for="settings-account-new-password" class="mb-1 block text-sm font-medium">新密码</label>
+        <div class="settings-field">
+          <label for="settings-account-new-password">新密码</label>
           <input id="settings-account-new-password" v-model="pwd.next" type="password" autocomplete="new-password" placeholder="至少 8 位且含大小写字母和数字"
                  :aria-invalid="errors.newPassword ? 'true' : 'false'" :aria-describedby="errors.newPassword ? 'settings-account-new-password-error' : undefined"
-                 class="ui-field text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]" />
+                 class="ui-field text-sm" />
           <p v-if="errors.newPassword" id="settings-account-new-password-error" role="alert" aria-live="assertive" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ errors.newPassword }}</p>
         </div>
-        <div>
-          <label for="settings-account-confirm-password" class="mb-1 block text-sm font-medium">确认新密码</label>
+        <div class="settings-field">
+          <label for="settings-account-confirm-password">确认新密码</label>
           <input id="settings-account-confirm-password" v-model="pwd.confirm" type="password" autocomplete="new-password" placeholder="再次输入新密码"
                  :aria-invalid="errors.confirmPassword ? 'true' : 'false'" :aria-describedby="errors.confirmPassword ? 'settings-account-confirm-password-error' : undefined"
-                 class="ui-field text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ui-accent-soft)]" />
+                 class="ui-field text-sm" />
           <p v-if="errors.confirmPassword" id="settings-account-confirm-password-error" role="alert" aria-live="assertive" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ errors.confirmPassword }}</p>
         </div>
 
-        <div class="flex flex-col items-stretch gap-2 pt-2 sm:flex-row sm:items-center sm:justify-end">
+        <div class="settings-form-actions">
           <span v-if="passwordMessage" role="status" aria-live="polite" :class="['text-xs sm:mr-auto', passwordMessageError ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-300']">{{ passwordMessage }}</span>
           <button type="button" class="ui-button" @click="resetPwdForm">清空</button>
           <button type="button" class="ui-button-primary"
@@ -658,8 +655,45 @@ onBeforeUnmount(() => {
         </div>
       </fieldset>
     </section>
+
+    <section class="settings-section settings-section-last" aria-labelledby="settings-account-recovery-title">
+      <div class="settings-section-heading">
+        <div>
+          <h2 id="settings-account-recovery-title">找回邮箱</h2>
+          <p>验证当前保存的邮箱后，它才能用于找回密码。</p>
+        </div>
+      </div>
+      <div>
+        <router-link id="settings-account-recovery-email" to="/settings/recovery-email" class="ui-button">
+          验证找回邮箱
+        </router-link>
+      </div>
+    </section>
   </div>
 </template>
 
 <style scoped>
+.settings-tab-content { display: grid; gap: 24px; }
+.settings-inline-error { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.settings-section { display: grid; gap: 16px; padding-bottom: 24px; border-bottom: 1px solid var(--ui-border); }
+.settings-section-last { padding-bottom: 0; border-bottom: 0; }
+.settings-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.settings-section-heading h2 { color: var(--ui-ink); font-size: 1rem; font-weight: 700; line-height: 1.4; }
+.settings-section-heading p { max-width: 64ch; margin-top: 4px; color: var(--ui-muted); font-size: .8125rem; line-height: 1.55; }
+.settings-form-stack { display: grid; gap: 14px; max-width: 54rem; }
+.settings-field { display: grid; gap: 6px; }
+.settings-field > label { color: var(--ui-ink); font-size: .8125rem; font-weight: 650; }
+.settings-form-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+.settings-contact-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.settings-contact-value { min-width: 0; padding: 11px 12px; border: 1px solid var(--ui-border); border-radius: 8px; background: color-mix(in srgb, var(--ui-subtle) 48%, var(--ui-surface)); }
+.settings-contact-value dt { color: var(--ui-muted); font-size: .75rem; }
+.settings-contact-value dd { margin-top: 4px; overflow-wrap: anywhere; color: var(--ui-ink); font-size: .875rem; font-weight: 650; }
+.settings-sensitive-badge { flex: none; border: 1px solid color-mix(in srgb, #a16207 34%, var(--ui-border)); border-radius: 999px; padding: 4px 8px; color: #854d0e; background: #fefce8; font-size: .7rem; font-weight: 650; }
+.dark .settings-sensitive-badge { color: #fde68a; background: #422006; border-color: #854d0e; }
+@media (max-width: 560px) {
+  .settings-section-heading { display: block; }
+  .settings-sensitive-badge { display: inline-flex; margin-top: 10px; }
+  .settings-contact-grid { grid-template-columns: 1fr; }
+  .settings-form-actions > .ui-button, .settings-form-actions > .ui-button-primary { flex: 1 1 auto; }
+}
 </style>

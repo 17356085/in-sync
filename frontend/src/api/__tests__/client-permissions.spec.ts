@@ -23,7 +23,6 @@ afterEach(() => {
   authState.currentToken = 'valid-user-token'
   authState.generation = 0
   authState.handleUnauthorized.mockClear()
-  window.__authExpiredAlertShown = false
   vi.clearAllTimers()
   vi.unstubAllGlobals()
 })
@@ -39,7 +38,6 @@ describe('API permission response', () => {
 
   it.each(['/auth/qr/scan', '/auth/qr/confirm', '/threads?next=/auth/login', '/auth/login/extra'])(
   'still expires an invalid bearer on protected path %s', async (path) => {
-    window.__authExpiredAlertShown = true
     api.defaults.adapter = async (config) => { throw { config, response: { status: 401 } } }
     await expect(api.post(path)).rejects.toMatchObject({ response: { status: 401 } })
     expect(authState.handleUnauthorized).toHaveBeenCalledOnce()
@@ -91,7 +89,6 @@ describe('API permission response', () => {
   })
 
   it('clears the current session when its authenticated request receives 401', async () => {
-    window.__authExpiredAlertShown = true
     api.defaults.adapter = async (config) => {
       throw { config, response: { status: 401 } }
     }

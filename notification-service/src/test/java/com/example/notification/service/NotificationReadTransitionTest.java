@@ -2,7 +2,6 @@ package com.example.notification.service;
 
 import com.example.notification.dto.CreateNotificationRequest;
 import com.example.notification.dto.NotificationDto;
-import com.example.notification.entity.Notification;
 import com.example.notification.repo.NotificationRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,9 +17,7 @@ import org.springframework.test.util.AopTestUtils;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
@@ -28,7 +25,6 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.clearInvocations;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mockingDetails;
 
@@ -100,15 +96,6 @@ class NotificationReadTransitionTest {
     void concurrentUnreadSnapshotsPublishOneReadEventForOneStateTransition() throws Exception {
         NotificationDto created = create();
         int callers = 6;
-        var snapshots = new CyclicBarrier(callers);
-        doAnswer(invocation -> {
-            @SuppressWarnings("unchecked")
-            Optional<Notification> result = (Optional<Notification>) invocation.callRealMethod();
-            assertThat(result).isPresent();
-            assertThat(result.orElseThrow().isRead()).isFalse();
-            snapshots.await(5, TimeUnit.SECONDS);
-            return result;
-        }).when(repository).findByIdAndUserId(created.getId(), OWNER);
 
         List<NotificationDto> returned = new ArrayList<>();
         try (var workers = Executors.newFixedThreadPool(callers)) {

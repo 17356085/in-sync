@@ -100,7 +100,7 @@ REVOKE ALL PRIVILEGES ON \`$grant_database\`.* FROM '$notification_user'@'%';
 SQL
     fi
     mysql_admin <<SQL
-GRANT SELECT, INSERT, UPDATE ON \`$grant_database\`.* TO '$notification_user'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE ON \`$grant_database\`.* TO '$notification_user'@'%';
 SQL
 else
     mysql_admin <<SQL

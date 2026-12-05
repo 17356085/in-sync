@@ -39,7 +39,9 @@ class ThreadDetailPage(BasePage):
     LIKE_BTN_XPATH = "//section[@aria-label='帖子互动']//button[.//span[normalize-space(.)='点赞' or normalize-space(.)='已点赞']]"
 
     # 评论区
-    COMMENT_INPUT_CSS = "#thread-comments textarea[placeholder*='支持基础 Markdown']"
+    # The composer keeps this accessible name while its user-facing
+    # placeholder is allowed to change with the copy/design language.
+    COMMENT_INPUT_CSS = "#thread-comments textarea[aria-label='评论内容']"
     COMMENT_SUBMIT_XPATH = "//section[@id='thread-comments']//button[normalize-space(.)='发送评论']"
     COMMENT_CARDS_CSS = "#thread-comments ul > li.ui-list-row"
     ERROR_CSS = "[role='alert']"
@@ -105,8 +107,11 @@ class ThreadDetailPage(BasePage):
 
     def fill_comment(self, text: str) -> None:
         """填写评论"""
-        self.comment_input.clear()
-        self.comment_input.send_keys(text)
+        input_element = WebDriverWait(self.driver, 10).until(
+            EC.element_to_be_clickable((By.CSS_SELECTOR, self.COMMENT_INPUT_CSS))
+        )
+        input_element.clear()
+        input_element.send_keys(text)
 
     def submit_comment(self) -> None:
         """提交评论"""

@@ -19,8 +19,8 @@ vi.mock('@/api/sections', () => ({ listSections: mocks.listSections }))
 vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ push: mocks.push }) }))
 
 const editorStub = {
-  props: ['modelValue', 'maxLength', 'uploadImage', 'disabled', 'previewDefaultCollapsed', 'mobilePreviewExclusive'],
-  template: '<textarea :value="modelValue" :maxlength="maxLength" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+  props: ['modelValue', 'id', 'live', 'maxLength', 'uploadImage', 'disabled'],
+  template: '<textarea :id="id" :value="modelValue" :maxlength="maxLength" @input="$emit(\'update:modelValue\', $event.target.value)" />',
 }
 
 function createWrapper() {
@@ -48,13 +48,13 @@ describe('ThreadEdit content boundaries', () => {
     vi.useRealTimers()
   })
 
-  it('starts the post editor in mobile-first edit mode', async () => {
+  it('uses the live editor surface for writing', async () => {
     mocks.getThread.mockResolvedValue({ id: 42, title: '原帖子', content: '正文' })
     const wrapper = createWrapper()
     await flushPromises()
     expect(wrapper.findComponent(MarkdownTextareaEditor).props()).toMatchObject({
-      previewDefaultCollapsed: true,
-      mobilePreviewExclusive: true,
+      live: true,
+      id: 'thread-edit-content',
     })
     wrapper.unmount()
   })

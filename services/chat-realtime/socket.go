@@ -115,7 +115,7 @@ func serveSocket(ctx context.Context, clients *hub, verify verifier, conn *webso
 	authContext, span := tracerForContext(authContext).Start(authContext, "chat.realtime.authenticate",
 		trace.WithSpanKind(trace.SpanKindServer))
 	identity, err := verify(authContext, token)
-	valid := err == nil && identity.UserID > 0 && identity.ExpiresAt > time.Now().Unix()
+	valid := err == nil && validSession(identity, time.Now())
 	if !valid {
 		span.SetStatus(codes.Error, "session rejected")
 	}
@@ -154,11 +154,22 @@ func serveSocket(ctx context.Context, clients *hub, verify verifier, conn *webso
 				return
 			}
 		case <-heartbeat.C:
+			if !time.Now().Before(expiration) {
+				return
+			}
+			refreshed, verifyErr := verify(authContext, token)
+			if verifyErr != nil || refreshed.UserID != identity.UserID || !validSession(refreshed, time.Now()) {
+				return
+			}
 			if writeSignal(conn, "heartbeat") != nil {
 				return
 			}
 		}
 	}
+}
+
+func validSession(value session, now time.Time) bool {
+	return value.UserID > 0 && value.ExpiresAt > now.Unix()
 }
 
 func writeSignal(conn *websocket.Conn, signal string) error {

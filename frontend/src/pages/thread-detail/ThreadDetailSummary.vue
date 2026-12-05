@@ -12,6 +12,7 @@ import {
   type AiSummaryStatus,
 } from '@/api/ai'
 import { useAuthStore } from '@/stores/auth'
+import UiIcon from '@/components/UiIcon.vue'
 import type { Id } from '@/types'
 
 const props = defineProps<{
@@ -45,7 +46,6 @@ const aiStatus = computed<AiSummaryStatus | ''>(() => aiData.value?.status || ''
 const canManage = computed(() => aiData.value?.canManage ?? canManageFallback.value)
 const isPending = computed(() => aiStatus.value === 'PENDING' || aiStatus.value === 'PROCESSING')
 const canCancel = computed(() => isPending.value && Boolean(activeTaskId.value || aiData.value?.taskId))
-const showSection = computed(() => Boolean(aiData.value || aiLoading.value || aiMessage.value))
 const mockProvider = computed(() => aiData.value?.provider?.toLowerCase() === 'mock')
 const stateMessage = computed(() => {
   if (aiStatus.value === 'PENDING') return '摘要任务已排队，完成后会自动更新。'
@@ -61,7 +61,19 @@ const stateMessage = computed(() => {
   if (aiStatus.value === 'IDLE' && !aiSummary.value) return '还没有可用摘要。'
   return ''
 })
-const displayMessage = computed(() => aiMessage.value || stateMessage.value)
+const hasSummary = computed(() => aiStatus.value === 'COMPLETED' && Boolean(aiSummary.value))
+const hasMeaningfulStatus = computed(() => aiStatus.value === 'PENDING'
+  || aiStatus.value === 'PROCESSING'
+  || aiStatus.value === 'FAILED'
+  || aiStatus.value === 'CANCELLED'
+  || aiStatus.value === 'SUPERSEDED')
+const showSection = computed(() => hasSummary.value
+  || canManage.value
+  || pollingPaused.value
+  || Boolean(aiLoading.value)
+  || Boolean(aiMessage.value)
+  || hasMeaningfulStatus.value)
+const compactSummary = computed(() => !hasSummary.value && !canManage.value && !pollingPaused.value)
 
 let epoch = 0
 let disposed = false
@@ -498,59 +510,109 @@ onBeforeUnmount(() => {
 <template>
   <section
     v-if="showSection"
-    class="border-b border-[var(--ui-border)] bg-[var(--ui-accent-soft)] px-5 py-4 sm:px-8"
+    class="thread-detail-summary border-b border-[var(--ui-border)]"
+    :class="{ 'thread-detail-summary--compact': compactSummary }"
     aria-label="AI 智能摘要"
   >
-    <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-2">
-        <span class="ui-tag !rounded-full !bg-[var(--ui-surface)] !text-[var(--ui-accent)]">AI 摘要</span>
-        <span v-if="mockProvider" class="ui-muted text-xs" role="note">测试模式</span>
+    <div class="thread-detail-summary-inner">
+      <div class="summary-heading flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="summary-label">AI 摘要</span>
+          <span v-if="mockProvider" class="ui-muted text-xs" role="note">测试模式</span>
+        </div>
+        <div v-if="canManage || pollingPaused" class="flex flex-wrap items-center justify-end gap-2">
+          <template v-if="canManage">
+            <button
+              v-if="canCancel"
+              type="button"
+              class="ui-button min-h-11 px-3 py-1 text-xs"
+              :disabled="aiBusy"
+              @click="handleCancelSummary"
+            >
+              {{ aiBusy ? '处理中...' : '停止生成' }}
+            </button>
+            <button
+              v-else-if="!isPending && !pollingPaused"
+              type="button"
+              class="ui-button min-h-11 px-3 py-1 text-xs"
+              :disabled="aiBusy"
+              @click="handleGenerateSummary(aiStatus === 'FAILED')"
+            >
+              {{ aiStatus === 'FAILED' ? '重试生成' : aiStatus === 'IDLE' ? '生成 AI 摘要' : '重新生成' }}
+            </button>
+          </template>
+          <button
+            v-if="pollingPaused"
+            type="button"
+            class="ui-button min-h-11 px-3 py-1 text-xs"
+            :disabled="aiBusy"
+            @click="refreshSummary"
+          >
+            <UiIcon name="refresh" />
+            刷新状态
+          </button>
+        </div>
       </div>
-      <div v-if="canManage || pollingPaused" class="flex flex-wrap items-center justify-end gap-2">
-        <template v-if="canManage">
-          <button
-            v-if="canCancel"
-            type="button"
-            class="ui-button min-h-11 px-3 py-1 text-xs"
-            :disabled="aiBusy"
-            @click="handleCancelSummary"
-          >
-            {{ aiBusy ? '处理中...' : '停止生成' }}
-          </button>
-          <button
-            v-else-if="!isPending && !pollingPaused"
-            type="button"
-            class="ui-button min-h-11 px-3 py-1 text-xs"
-            :disabled="aiBusy"
-            @click="handleGenerateSummary(aiStatus === 'FAILED')"
-          >
-            {{ aiStatus === 'FAILED' ? '重试生成' : aiStatus === 'IDLE' ? '生成 AI 摘要' : '重新生成' }}
-          </button>
-        </template>
-        <button
-          v-if="pollingPaused"
-          type="button"
-          class="ui-button min-h-11 px-3 py-1 text-xs"
-          :disabled="aiBusy"
-          @click="refreshSummary"
-        >
-          刷新状态
-        </button>
+      <div class="summary-body">
+        <p v-if="hasSummary" class="text-[var(--ui-ink)]">{{ aiSummary }}</p>
+        <p v-else-if="aiLoading && isPending" role="status" aria-live="polite">
+          {{ aiStatus === 'PROCESSING' ? '正在生成摘要，请稍候...' : '摘要任务已排队，请稍候...' }}
+        </p>
+        <p v-else-if="!aiMessage || aiMessage === stateMessage" role="status" aria-live="polite">{{ stateMessage }}</p>
+        <p v-if="aiMessage && aiMessage !== stateMessage" role="alert">{{ aiMessage }}</p>
       </div>
     </div>
-    <p v-if="aiStatus === 'COMPLETED' && aiSummary" class="max-w-3xl text-sm leading-6 text-[var(--ui-ink)]">
-      {{ aiSummary }}
-    </p>
-    <p v-else class="max-w-3xl text-sm leading-6 text-[var(--ui-ink)]" role="status" aria-live="polite">
-      {{ aiLoading && isPending ? (aiStatus === 'PROCESSING' ? '正在生成摘要，请稍候...' : '摘要任务已排队，请稍候...') : displayMessage }}
-    </p>
-    <p v-if="aiMessage && aiMessage !== stateMessage" class="ui-muted mt-2 text-xs" role="alert">
-      {{ aiMessage }}
-    </p>
   </section>
-  <section v-else-if="canManage" class="flex justify-end border-b border-[var(--ui-border)] px-5 py-3 sm:px-8">
-    <button type="button" class="ui-button min-h-11 px-3 py-1 text-xs" @click="handleGenerateSummary()">
-      生成 AI 摘要
-    </button>
+  <section v-else-if="canManage" class="thread-detail-summary-empty" aria-label="AI 智能摘要">
+    <div class="thread-detail-summary-inner flex justify-end">
+      <button type="button" class="ui-button min-h-11 px-3 py-1 text-xs" @click="handleGenerateSummary()">
+        生成 AI 摘要
+      </button>
+    </div>
   </section>
 </template>
+
+<style scoped>
+.thread-detail-summary {
+  padding: .75rem var(--thread-reading-inset);
+  background: var(--ui-subtle);
+}
+
+.thread-detail-summary-inner { display: grid; gap: .375rem; }
+.summary-label { color: var(--ui-muted); font-size: .75rem; font-weight: 650; }
+.summary-body { max-width: 52rem; color: var(--ui-muted); font-size: .875rem; line-height: 1.55; }
+.summary-body p + p { margin-top: .375rem; }
+
+.thread-detail-summary--compact .thread-detail-summary-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .25rem .75rem;
+}
+
+.thread-detail-summary--compact {
+  padding-block: .375rem .25rem;
+  border-bottom-color: transparent;
+  background: transparent;
+}
+
+.thread-detail-summary--compact .summary-heading {
+  display: inline-flex;
+  flex: none;
+}
+
+.thread-detail-summary--compact .summary-body {
+  max-width: none;
+}
+
+.thread-detail-summary--compact .summary-body p {
+  display: inline;
+}
+
+.thread-detail-summary-empty {
+  padding: .375rem var(--thread-reading-inset) .5rem;
+  background: var(--ui-surface);
+}
+
+.thread-detail-summary-empty .thread-detail-summary-inner { display: flex; }
+</style>

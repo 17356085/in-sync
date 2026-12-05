@@ -29,64 +29,72 @@ function normalizeBaseUrl(url: string | undefined): string {
   return String(url || '').replace(/\/+$/, '')
 }
 
-function buildDefaultAuthorizeUrl(provider: OAuthProvider): string {
+function buildDefaultAuthorizeUrl(provider: OAuthProvider, allowSameOriginFallback = false): string {
   const apiBase = normalizeBaseUrl(import.meta.env.VITE_API_BASE_URL)
-  return apiBase ? `${apiBase}/auth/oauth/authorize?provider=${provider}` : ''
+  if (apiBase) return `${apiBase}/auth/oauth/authorize?provider=${provider}`
+  return allowSameOriginFallback ? `/api/v1/auth/oauth/authorize?provider=${provider}` : ''
 }
 
-function getAuthorizeUrl(provider: OAuthProvider): string {
+function getAuthorizeUrl(provider: OAuthProvider, allowSameOriginFallback = false): string {
   if (provider === 'github') {
-    return String(import.meta.env.VITE_AUTH_OAUTH_GITHUB_AUTHORIZE_URL || '').trim() || buildDefaultAuthorizeUrl(provider)
+    return String(import.meta.env.VITE_AUTH_OAUTH_GITHUB_AUTHORIZE_URL || '').trim() || buildDefaultAuthorizeUrl(provider, allowSameOriginFallback)
   }
   if (provider === 'google') {
-    return String(import.meta.env.VITE_AUTH_OAUTH_GOOGLE_AUTHORIZE_URL || '').trim() || buildDefaultAuthorizeUrl(provider)
+    return String(import.meta.env.VITE_AUTH_OAUTH_GOOGLE_AUTHORIZE_URL || '').trim() || buildDefaultAuthorizeUrl(provider, allowSameOriginFallback)
   }
   if (provider === 'apple') {
-    return String(import.meta.env.VITE_AUTH_OAUTH_APPLE_AUTHORIZE_URL || '').trim() || buildDefaultAuthorizeUrl(provider)
+    return String(import.meta.env.VITE_AUTH_OAUTH_APPLE_AUTHORIZE_URL || '').trim() || buildDefaultAuthorizeUrl(provider, allowSameOriginFallback)
   }
-  return String(import.meta.env.VITE_AUTH_OAUTH_WECHAT_AUTHORIZE_URL || '').trim() || buildDefaultAuthorizeUrl(provider)
+  return String(import.meta.env.VITE_AUTH_OAUTH_WECHAT_AUTHORIZE_URL || '').trim() || buildDefaultAuthorizeUrl(provider, allowSameOriginFallback)
 }
 
-export function getOAuthProviderConfigs(): OAuthProviderConfig[] {
+export function getOAuthProviderConfigs(availableProviders?: readonly OAuthProvider[]): OAuthProviderConfig[] {
+  const serverAuthoritative = availableProviders !== undefined
   const githubEnabled = isEnabled(import.meta.env.VITE_AUTH_OAUTH_GITHUB_ENABLED, false)
   const googleEnabled = isEnabled(import.meta.env.VITE_AUTH_OAUTH_GOOGLE_ENABLED, false)
   const appleEnabled = isEnabled(import.meta.env.VITE_AUTH_OAUTH_APPLE_ENABLED, false)
   const wechatEnabled = isEnabled(import.meta.env.VITE_AUTH_OAUTH_WECHAT_ENABLED, false)
+  const isAvailable = (provider: OAuthProvider, legacyEnabled: boolean): boolean =>
+    serverAuthoritative ? availableProviders.includes(provider) : legacyEnabled
+  const authorizeUrl = (provider: OAuthProvider): string => getAuthorizeUrl(provider, serverAuthoritative)
 
   return [
     {
       id: 'github',
       label: 'GitHub',
-      enabled: githubEnabled,
-      authorizeUrl: getAuthorizeUrl('github'),
-      status: githubEnabled ? 'ready' : 'planned',
+      enabled: isAvailable('github', githubEnabled),
+      authorizeUrl: authorizeUrl('github'),
+      status: isAvailable('github', githubEnabled) ? 'ready' : 'planned',
     },
     {
       id: 'google',
       label: 'Google',
-      enabled: googleEnabled,
-      authorizeUrl: getAuthorizeUrl('google'),
-      status: googleEnabled ? 'ready' : 'planned',
+      enabled: isAvailable('google', googleEnabled),
+      authorizeUrl: authorizeUrl('google'),
+      status: isAvailable('google', googleEnabled) ? 'ready' : 'planned',
     },
     {
       id: 'apple',
       label: 'Apple',
-      enabled: appleEnabled,
-      authorizeUrl: getAuthorizeUrl('apple'),
-      status: appleEnabled ? 'ready' : 'planned',
+      enabled: isAvailable('apple', appleEnabled),
+      authorizeUrl: authorizeUrl('apple'),
+      status: isAvailable('apple', appleEnabled) ? 'ready' : 'planned',
     },
     {
       id: 'wechat',
       label: '微信',
-      enabled: wechatEnabled,
-      authorizeUrl: getAuthorizeUrl('wechat'),
-      status: wechatEnabled ? 'ready' : 'planned',
+      enabled: isAvailable('wechat', wechatEnabled),
+      authorizeUrl: authorizeUrl('wechat'),
+      status: isAvailable('wechat', wechatEnabled) ? 'ready' : 'planned',
     },
   ]
 }
 
-export function getOAuthProviderConfig(provider: OAuthProvider): OAuthProviderConfig | undefined {
-  return getOAuthProviderConfigs().find((item) => item.id === provider)
+export function getOAuthProviderConfig(
+  provider: OAuthProvider,
+  availableProviders?: readonly OAuthProvider[],
+): OAuthProviderConfig | undefined {
+  return getOAuthProviderConfigs(availableProviders).find((item) => item.id === provider)
 }
 
 function appendBrowserProof(url: string, challenge: string): string {
@@ -104,8 +112,9 @@ export async function startOAuthAuthorize(
   provider: OAuthProvider,
   redirectPath: string,
   isCurrent: () => boolean = () => true,
+  availableProviders?: readonly OAuthProvider[],
 ): Promise<OAuthAuthorizeResult> {
-  const config = getOAuthProviderConfig(provider)
+  const config = getOAuthProviderConfig(provider, availableProviders)
   if (!config) {
     return { ok: false, message: '未找到对应的第三方登录配置' }
   }

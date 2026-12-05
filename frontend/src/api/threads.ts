@@ -57,8 +57,8 @@ export async function listThreads({
   return normalizeThreadResult(data, page, size, '/threads')
 }
 
-export async function getThread(id: Id): Promise<Thread> {
-  const { data } = await api.get(`/threads/${id}`)
+export async function getThread(id: Id, signal?: AbortSignal): Promise<Thread> {
+  const { data } = await api.get(`/threads/${id}`, signal ? { signal } : undefined)
   return normalizeThread(data)
 }
 

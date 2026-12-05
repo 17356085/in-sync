@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiIcon from '@/components/UiIcon.vue'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { listUsers } from '@/api/users'
@@ -190,20 +191,20 @@ watch(page, (val) => {
 </script>
 
 <template>
-  <section class="ui-page">
+  <section class="ui-page users-search">
     <h1 class="sr-only">搜索用户</h1>
-
-    <div v-if="q || (!loading && !error && total)" class="ui-toolbar mb-4 rounded-lg border border-[var(--ui-border)]">
-      <template v-if="q">
-        <span class="text-sm text-[var(--ui-muted)]">搜索关键字：</span>
-        <span class="ui-tag">{{ q }}</span>
-      </template>
-      <span v-if="!loading && !error && total" class="ui-tag">共 {{ total }} 位用户</span>
+    <div v-if="q || (!loading && !error && total)" class="users-search__summary" aria-live="polite">
+      <span v-if="q" class="users-search__query">
+        <UiIcon name="search" class="h-4 w-4 shrink-0" />
+        <span class="sr-only">搜索关键字：</span><span class="min-w-0 break-all">{{ q }}</span>
+      </span>
+      <span v-if="!loading && !error && total">共 {{ total }} 位用户</span>
     </div>
 
-    <div v-if="loading" class="ui-panel ui-empty" role="status">
-      <div class="ui-skeleton mx-auto mb-3 h-8 w-8 rounded-full"></div>
-      <div>正在加载...</div>
+    <div v-if="loading" class="ui-panel users-search__state" role="status">
+      <div class="ui-skeleton h-10 w-10 rounded-full"></div>
+      <div class="ui-skeleton h-4 w-36"></div>
+      <span class="sr-only">正在加载...</span>
     </div>
 
     <div v-else>
@@ -212,62 +213,48 @@ watch(page, (val) => {
         <button type="button" class="ui-button" @click="load">重试</button>
       </div>
       
-      <div v-else-if="items.length === 0" class="ui-panel ui-empty" role="status">
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mx-auto mb-4 text-gray-300 dark:text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+      <div v-else-if="items.length === 0" class="ui-panel users-search__state" role="status">
+        <svg class="users-search__empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+          <circle cx="10.8" cy="10.8" r="5.8" stroke-width="1.7" />
+          <path d="m15.2 15.2 4.2 4.2M8.5 10.8h4.6M10.8 8.5v4.6" stroke-width="1.7" stroke-linecap="round" />
         </svg>
-        <h2>{{ page > 1 ? '当前页暂无用户' : '暂无匹配用户' }}</h2>
-        <p>{{ page > 1 ? '可返回上一页查看。' : '换个关键词试试。' }}</p>
-      </div>
-      
-      <div v-else class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        <div v-for="u in items" :key="u.id"
-             class="ui-panel group relative flex flex-col items-center p-6">
-          
-          <router-link :to="'/users/' + u.id" class="absolute inset-0 z-10" :aria-label="`查看 ${u.nickname || u.username || '用户'} 的主页`"></router-link>
-          
-          <!-- Avatar -->
-          <div class="relative mb-4">
-            <img v-if="u.avatarUrl" :src="normalizeImageUrl(u.avatarUrl)" alt="avatar" 
-                 class="h-20 w-20 rounded-full border-4 border-[var(--ui-subtle)] object-cover" />
-            <div v-else class="flex h-20 w-20 items-center justify-center rounded-full bg-[var(--ui-subtle)] text-2xl font-bold text-[var(--ui-muted)]">
-              {{ String(u.nickname || u.username || 'U').slice(0,1).toUpperCase() }}
-            </div>
-          </div>
-          
-          <!-- Info -->
-          <div class="w-full text-center">
-            <h3 class="mb-0.5 truncate px-2 text-lg font-bold text-[var(--ui-ink)]">
-              {{ u.nickname || u.username }}
-            </h3>
-            <div class="mb-3 truncate px-2 text-sm text-[var(--ui-muted)]">
-              @{{ u.username }}
-            </div>
-            
-            <div class="mb-3 h-px w-full bg-[var(--ui-border)]"></div>
-            
-            <div class="text-xs text-[var(--ui-muted)]">
-              注册于 {{ formatAbsoluteDate(u.createdAt) || '未知日期' }}
-            </div>
-          </div>
-          
-          <!-- Hover Effect: View Profile Button (Visual cue) -->
-          <div class="pointer-events-none mt-4">
-             <span class="ui-tag">查看主页</span>
-          </div>
+        <div>
+          <h2>{{ page > 1 ? '当前页暂无用户' : '暂无匹配用户' }}</h2>
+          <p>{{ page > 1 ? '可返回上一页查看。' : '换个关键词试试。' }}</p>
         </div>
       </div>
       
+      <ul v-else class="users-search__results ui-panel" aria-label="用户搜索结果">
+        <li v-for="u in items" :key="u.id" class="users-search__result">
+          <router-link :to="'/users/' + u.id" class="users-search__person" :aria-label="`查看 ${u.nickname || u.username || '用户'} 的主页`">
+            <span class="users-search__avatar" aria-hidden="true">
+              <img v-if="u.avatarUrl" :src="normalizeImageUrl(u.avatarUrl)" alt="" />
+              <span v-else>{{ String(u.nickname || u.username || 'U').slice(0, 1).toUpperCase() }}</span>
+            </span>
+            <span class="users-search__details">
+              <strong class="truncate">{{ u.nickname || u.username }}</strong>
+              <span class="truncate">@{{ u.username }}</span>
+              <span class="users-search__date">注册于 {{ formatAbsoluteDate(u.createdAt) || '未知日期' }}</span>
+            </span>
+            <span class="users-search__open" aria-hidden="true">
+              <UiIcon name="next" />
+            </span>
+          </router-link>
+        </li>
+      </ul>
       <!-- Pagination -->
       <div v-if="showPagination" class="mt-6 flex flex-col gap-3 border-t border-[var(--ui-border)] pt-4 sm:flex-row sm:items-center sm:justify-between">
         <div class="text-xs text-[var(--ui-muted)]">共 {{ total }} 条 · 每页 {{ size }} 条</div>
         <div class="ui-pagination-controls">
-        <button 
-          class="ui-button"
+        <button
+          class="ui-icon-button"
+          aria-label="上一页"
+          title="上一页"
           :disabled="page<=1" 
           @click="prevPage"
         >
-          上一页
+          <UiIcon name="previous" />
+          <span class="sr-only">上一页</span>
         </button>
         <label class="ui-page-position ui-muted text-sm">
           <span>第</span>
@@ -281,12 +268,15 @@ watch(page, (val) => {
           />
           <span>/ {{ totalPages }} 页</span>
         </label>
-        <button 
-          class="ui-button"
+        <button
+          class="ui-icon-button"
+          aria-label="下一页"
+          title="下一页"
           :disabled="page >= totalPages"
           @click="nextPage"
         >
-          下一页
+          <UiIcon name="next" />
+          <span class="sr-only">下一页</span>
         </button>
         </div>
       </div>
@@ -295,4 +285,112 @@ watch(page, (val) => {
 </template>
 
 <style scoped>
+.users-search__summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+  color: var(--ui-muted);
+  font-size: .8rem;
+}
+
+.users-search__query {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 32px;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  padding: 4px 10px;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+}
+
+.users-search__state {
+  display: flex;
+  min-height: 12rem;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.users-search__state h2 { margin-bottom: 4px; font-size: 1rem; font-weight: 650; }
+.users-search__state p { color: var(--ui-muted); font-size: .875rem; }
+
+.users-search__empty-icon {
+  width: 42px;
+  height: 42px;
+  color: var(--ui-muted);
+}
+
+.users-search__results { overflow: hidden; }
+.users-search__result + .users-search__result { border-top: 1px solid var(--ui-border); }
+
+.users-search__person {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px;
+  color: var(--ui-ink);
+  text-decoration: none;
+  transition: background-color 180ms ease-out;
+}
+
+.users-search__person:hover { background: var(--ui-subtle); }
+
+.users-search__avatar {
+  display: inline-flex;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid var(--ui-border);
+  border-radius: 50%;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.users-search__avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+.users-search__details {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 2px;
+}
+
+.users-search__details > strong { font-size: .95rem; }
+.users-search__details > span { color: var(--ui-muted); font-size: .8rem; }
+.users-search__details .users-search__date { margin-top: 4px; font-size: .75rem; }
+
+.users-search__open {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  color: var(--ui-muted);
+}
+
+.users-search__open svg { width: 18px; height: 18px; }
+
+@media (min-width: 1280px) {
+  .users-search__results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .users-search__result { border-bottom: 1px solid var(--ui-border); }
+  .users-search__result:nth-child(odd):not(:only-child) { border-inline-end: 1px solid var(--ui-border); }
+  .users-search__result:only-child { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  .users-search__header { align-items: flex-start; }
+  .users-search__person { padding-inline: 16px; }
+}
 </style>

@@ -3,6 +3,7 @@ package com.example.demo.moderation.controller;
 import com.example.demo.admin.security.AdminAccessService;
 import com.example.demo.auth.JwtTokenProvider;
 import com.example.demo.moderation.dto.CreateReportRequest;
+import com.example.demo.moderation.dto.ReportHistoryResponse;
 import com.example.demo.moderation.dto.ReportResolutionResponse;
 import com.example.demo.moderation.dto.ReportResponse;
 import com.example.demo.moderation.dto.ResolveReportRequest;
@@ -36,6 +37,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -125,6 +127,56 @@ class ContentReportControllerWebMvcTest {
                 .andExpect(jsonPath("$.items[0].reviewerId").doesNotExist())
                 .andExpect(jsonPath("$.items[0].resolvedAt").doesNotExist());
         verify(adminAccessService).requireAdmin(42L);
+    }
+
+    @Test
+    void mine_list_uses_authenticated_reporter_and_exposes_only_history_fields() throws Exception {
+        authenticateAs(7L);
+        ReportHistoryResponse response = new ReportHistoryResponse(
+                31L,
+                ReportTargetType.POST,
+                21L,
+                ReportReason.SPAM,
+                ReportStatus.HIDDEN,
+                Instant.parse("2026-10-07T00:00:00Z"),
+                Instant.parse("2026-10-07T01:00:00Z")
+        );
+        when(reportService.listMine(eq(7L), eq(1), eq(20)))
+                .thenReturn(new PageImpl<>(List.of(response), PageRequest.of(0, 20), 1));
+
+        mockMvc.perform(get("/api/v1/reports/mine")
+                        .param("page", "1")
+                        .param("size", "20")
+                        .param("reporterId", "999"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.allOf(
+                        org.hamcrest.Matchers.containsString("no-store"),
+                        org.hamcrest.Matchers.containsString("private")
+                )))
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(31))
+                .andExpect(jsonPath("$.items[0].targetType").value("POST"))
+                .andExpect(jsonPath("$.items[0].targetId").value(21))
+                .andExpect(jsonPath("$.items[0].reason").value("SPAM"))
+                .andExpect(jsonPath("$.items[0].status").value("HIDDEN"))
+                .andExpect(jsonPath("$.items[0].createdAt").exists())
+                .andExpect(jsonPath("$.items[0].resolvedAt").exists())
+                .andExpect(jsonPath("$.items[0].reporterId").doesNotExist())
+                .andExpect(jsonPath("$.items[0].reviewerId").doesNotExist())
+                .andExpect(jsonPath("$.items[0].detail").doesNotExist())
+                .andExpect(jsonPath("$.items[0].resolutionReason").doesNotExist());
+
+        verify(reportService).listMine(7L, 1, 20);
+    }
+
+    @Test
+    void mine_list_requires_authentication() throws Exception {
+        mockMvc.perform(get("/api/v1/reports/mine"))
+                .andExpect(status().isUnauthorized());
+
+        verify(reportService, org.mockito.Mockito.never()).listMine(any(), any(Integer.class), any(Integer.class));
     }
 
     @Test

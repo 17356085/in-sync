@@ -1,15 +1,15 @@
 <template>
   <div class="flex flex-wrap items-center justify-between gap-4">
-    <div class="text-xs text-gray-500 dark:text-gray-400">
+    <div class="text-xs ui-muted">
       <span v-if="total != null">共 {{ total }} 条 · 每页 {{ size }} 条</span>
     </div>
     <div class="ui-pagination-controls">
       <button
         type="button"
-        class="ui-button disabled:opacity-50"
+        class="ui-icon-button" aria-label="上一页" title="上一页"
         :disabled="page <= 1"
         @click="$emit('update:page', page - 1)"
-      >上一页</button>
+      ><UiIcon name="previous" /><span class="sr-only">上一页</span></button>
       <label class="ui-page-position ui-muted text-sm">
         <span>第</span>
         <input
@@ -24,16 +24,17 @@
       </label>
       <button
         type="button"
-        class="ui-button disabled:opacity-50"
+        class="ui-icon-button" aria-label="下一页" title="下一页"
         :disabled="page >= totalPages"
         @click="$emit('update:page', page + 1)"
-      >下一页</button>
+      ><UiIcon name="next" /><span class="sr-only">下一页</span></button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import UiIcon from '@/components/UiIcon.vue'
 
 interface PaginationProps {
   page?: number
